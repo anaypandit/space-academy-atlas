@@ -279,64 +279,80 @@ function ohio(api){
    box(x,-25.03,.049,92.03,.055,0,ice,11);
    for(let y=-69;y<21;y+=2.4)glow(x,y,.8,2.87,0,.24)
   }
-  // Faceted backing panels of the Mars chamber and its sweeping curved vault.
-  box(left-.28,-48.75,.54,139.5,-.36,18.63,paper);
+  // The laboratory drawing fans the ribs from the high left wall to a
+  // shorter gallery header. The shoulder tightens under the sloping end
+  // of the roof. Interpolate the panels, roof lights and tracks together.
   box(-14,21.25,68,.5,-.2,24.42,paper);
   box(9.25,-71.53,23.53,.38,-.1,24.32,paper);
   box(19.86,-25.27,.48,92.45,-.2,24.42,paper);
-  const vault=(n,y)=>{
-   // A tangent quarter arch becomes a gently lit, shallow soffit.
-   const a=pi*.5*Math.min(1,n/8);
-   return [left+5.84*(1-cos(a))+Math.max(0,n-8)*3.68,y,18.25+5.84*sin(a)]
+  const land=[corner,-67,-54.2,-34.6,-23,-9.4,2.9,13.4,19.85,end];
+  const spring=[17.15,17.17,17.34,18.25,19.32,19.14,18.4,18.25,18.25,18.25];
+  const radius=[2.98,3.30,3.70,4.68,5.45,5.48,5.84,5.84,5.84,5.84];
+  const crown=[19.75,20.24,23.38,24.05,24.09,24.09,24.09,24.09,24.09,24.09];
+  const curve=n=>pi*.5*Math.min(n/8,1);
+  const vault=(i,n,drop=0,side=0)=>{
+   const a=curve(n),run=Math.max(0,(n-8)/11),r=radius[i];
+   const x=left+r*(1-cos(a))+(right-left-r)*run;
+   const y=lerp(bay[i],land[i],(x-left)/(right-left));
+   const z=spring[i]+r*sin(a)+(crown[i]-spring[i]-r)*run;
+   return [x+drop*cos(a),y+side,z-drop*sin(a)]
   };
-  const cut=(q,t)=>Math.min(end,lerp(north(q),end,t));
-  const rel=(n,t)=>{
-   let [u,,z]=vault(n,0);
-   return [u,cut(u,t),z]
-  };
-  for(let j=0;j<19;j++)for(let k=0;k<12;k++){
-   const aa=rel(j,k/12),bb=rel(j+1,k/12),cc=rel(j+1,(k+1)/12),dd=rel(j,(k+1)/12);
-   const mid=(a,b,r)=>a.map((v,i)=>lerp(v,b[i],r));
-   const seam=(a,b)=>beam([a[0],a[1],a[2]-.02],[b[0],b[1],b[2]-.02],.014,0x9f978f,9,3);
-   if(j>=9&&j<=16&&(k===1||k===3)){
-    const l=mid(aa,dd,.69),r=mid(bb,cc,.69);
-    face(aa,bb,r,l,paper);face(l,r,cc,dd,0xa5ccef,18);
-    for(let [v,V] of [[l,r],[r,dd],[cc,dd],[l,dd]])beam(v,V,.069,steel)
-   }else{
-    surf(9,()=>{tri(aa,bb,dd,k%2?0xe3d9cd:0xe5dbd0);tri(dd,bb,cc,0xe0d5c8)});
-    if(j>=6)seam(bb,dd)
-   }
-   seam(aa,dd);seam(aa,bb)
-  }
-  for(const y of bay){
-   box(-47.88,y,.22,.54,.005,18.25,slate,7);
-   box(-47.75,y,.036,.062,0,18.22,amber,11);
+  const mixPoint=(a,b,f)=>a.map((v,j)=>lerp(v,b[j],f));
+  const seam=(a,b)=>beam([a[0],a[1],a[2]-.012],[b[0],b[1],b[2]-.012],.012,0xada397,9,3);
+  for(let i=0;i<bay.length-1;i++){
+   const floor=j=>[left,bay[j],-.36];
+   face(floor(i),floor(i+1),vault(i+1,0),vault(i,0),paper);
+   beam(vault(i,0,.083),vault(i+1,0,.083),.076,amber,11,5);
+   const station=(n,t)=>mixPoint(vault(i,n),vault(i+1,n),t);
+   // The slots in the two rear bays start at a point above the yard
+   // and widen towards the gallery. Deep splays support the glazing.
+   const slot=(n,side)=>{
+    const f=clamp((n-8)/11);
+    return .15+(.28+.165*side)*f
+   };
    for(let n=0;n<19;n++){
-    function track(index){
-     const [x,,z]=vault(index,y);
-     const skew=clamp((y+118.5)/119,0,.615);
-     return [x,y+(x+48)*skew,z]
+    const panel=(a,b,c,d)=>{
+     surf(9,()=>{tri(a,b,d,i%2?0xe3d9cd:0xe5dbd0);tri(d,b,c,0xe0d5c8)});
+     if(n>=7)seam(b,d)
+    };
+    const a=vault(i,n),b=vault(i,n+1),c=vault(i+1,n+1),d=vault(i+1,n);
+    if(n>=8&&(i===1||i===2)){
+     const point=(k,s)=>station(k,slot(k,s));
+     const A=point(n,-1),B=point(n+1,-1),C=point(n+1,1),D=point(n,1);
+     panel(a,b,B,A);panel(D,C,c,d);
+     const lift=([x,y,z])=>[x,y,z+.46];
+     const [u,v,V,U]=[A,B,C,D].map(lift);
+     face(A,B,v,u,paper);face(C,D,U,V,paper);
+     if(n===8)surf(18,()=>tri(u,v,V,0xa5ccef));
+     else face(u,v,V,U,0xa5ccef,18);
+     beam(u,v,.054,steel);beam(U,V,.054,steel);
+     beam(v,V,.046,steel);beam(u,V,.042,steel);
+    }else panel(a,b,c,d);
+    if(n===8||n>8&&n%3===2)seam(a,d);
+   }
+  }
+  // Tracks follow the inward normal through each bend, landing flush
+  // on the header. The end-wall arch closes the last bay.
+  for(const [i,y] of bay.entries()){
+   box(-47.88,y,.22,.54,.005,spring[i],slate,7);
+   box(-47.75,y,.036,.062,0,spring[i],amber,11);
+   for(let n=0;n<19;n++){
+    const point=(k,d,s=0)=>vault(i,k,d,s);
+    if(i===0){
+     beam(point(n,.084,.13),point(n+1,.084,.13),.082,amber,11);
+     continue;
     }
-    const a=track(n),b=track(n+1);
-    if(b[1]<north(b[0])||b[1]>end-.15)break;
-    const down=([x,y,z])=>[x+.13*(n<6),y,z-.19];
-    beam(down(a),down(b),.284,slate,9,6);
-    for(let j of [-1,1]){
-      const arc=([x,y,z])=>[x+.22*(n<6),y+.233*j,z-.282];
-      beam(arc(a),arc(b),.053,0x9b8b76)
-    }
+    beam(point(n,.19),point(n+1,.19),.284,slate,9,6);
+    for(let j of [-1,1])beam(point(n,.282,.233*j),point(n+1,.282,.233*j),.053,0x9b8b76);
     if(n%3!==2){
-     let count=n<8?1:4;
+     const count=n<8?1:4;
      for(let k=0;k<count;k++){
-      const v=(k+.52)/count;
-      const loc=[lerp(a[0],b[0],v)+.412*(n<6),lerp(a[1],b[1],v),lerp(a[2],b[2],v)-.458];
-      const [x,Y,z]=loc;
-      box(x,Y,.165,.227,z-.04,.09,amber,11,0,true)
+      const [x,Y,z]=mixPoint(point(n,.48),point(n+1,.48),(k+.52)/count);
+      box(x,Y,.212,.241,z-.048,.096,amber,18,0,true);
      }
     }
    }
   }
-  box(-47.89,-48.75,.22,139.5,18.15,.115,amber,11,0,true);
   // Slogan and planet graphic on one of the left wall's inset acoustic bays.
   const text=(word,y,z,len,h)=>api.signage(word,-47.94,y,z,len,h,-pi/2,0x342b27);
   text('H U M A N I T Y',-68.59,13.38,9.74,1.23);
@@ -394,13 +410,24 @@ function ohio(api){
   }
   const sunPoint=[38.6,-11,4.93];
   for(let i=0;i<5;i++)g.ball(sunPoint[0],sunPoint[1]+.1*i,sunPoint[2],2.04-.33*i,.36,2.04-.33*i,mix(0xffb54c,0xfffbcf,i/4),18,20);
+  // Follow the first arch exactly. The top of the glass rises towards
+  // the observation deck, leaving the brick tower visible at sunset.
+  for(let n=0;n<19;n++){
+   const a=vault(0,n),b=vault(0,n+1);
+   face([a[0],a[1],16.9],[b[0],b[1],16.9],b,a,0xeadbc9);
+  }
+  const head=j=>g.p(length*j/13,0,lerp(4.72,8.22,j/13));
   for(let j=0;j<=13;j++){
-   const t=length*j/13;
-   g.box(t,0,.146,.21,0,24.1,0xa99e90,7);
+   const t=length*j/13,x=left+t*cos(along);
+   let n=0;
+   while(n<18&&vault(0,n+1)[0]<x)n++;
+   const a=vault(0,n),b=vault(0,n+1);
+   g.box(t,0,.146,.21,0,lerp(a[2],b[2],(x-a[0])/(b[0]-a[0])),0xa99e90,7);
    if(j<13){
-    g.box(t+length/26,.01,length/13-.08,.17,7.53,16.57,0xeadbc9,9,0,true);
-    g.box(t+length/26,.123,length/13-.12,.092,17.97,.112,amber,11);
-    face(g.p(t,.025,0),g.p(t+length/13,.025,0),g.p(t+length/13,.025,7.55),g.p(t,.025,7.55),0xe6ded8,17)
+    const u=length*(j+1)/13,A=head(j),B=head(j+1);
+    face(A,B,g.p(u,0,16.9),g.p(t,0,16.9),0xeadbc9);
+    face(g.p(t,0,0),g.p(u,0,0),B,A,0xe6ded8,17);
+    beam(A,B,.066,steel);
    }
   }
   g.box(length*.5,.56,length,1.2,0,.22,steel,7);

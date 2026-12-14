@@ -345,7 +345,7 @@ export const rooms = [
     if(j%2===0)B(wall(a,11.14,.14),wall(a,11,2.94),.014,slate);
     if(j%7===1)B(wall(a,10.65,6.19),wall(a,10.65,8.15),.041,0x656874);
     if(j%3===0){
-     B(wall(a,11.02,8.162),wall(a,4.57,8.162),.011,ink);
+     B(wall(a,11.02,8.162),wall(a,8.42,8.162),.011,ink);
      B(wall(a,10.86,5.38),wall(a,10.86,5.92),.026,0x4b505b)
     }
    }
@@ -353,8 +353,12 @@ export const rooms = [
    band((t,z)=>wall(t,10.884,z),.26,.291,0xb9cde6,18);
    band((t,z)=>wall(t,10.99,z),2.91,3.07,0x606974,7);
    band((t,z)=>wall(t,11.13,z),3.08,5.22,0x92775d,19);
-   band((t,z)=>wall(t,11.1,z),5.32,6.04,0xb1b8c4,7);
-   band((t,z)=>wall(t,10.93,z),5.99,6.04,0xc7d8ff,18);
+   // The visible ring in AZ11 projects in front of the timber lining,
+   // carrying a deep fascia and a dark return above the window band.
+   band((t,z)=>wall(t,10.67,z),5.30,6.43,0xb1b8c4,7);
+   annulus(wall,5.30,10.67,11.24,0x363845);
+   annulus(wall,6.43,10.67,11.24,0x555867);
+   band((t,z)=>wall(t,10.66,z),6.402,6.45,0xc7d8ff,18);
    // Recessed equipment niches with rounded, stepped steel reveals.
    for(let n=-3;n<=4;n++){
     const t=n*pi/4;
@@ -466,22 +470,25 @@ export const rooms = [
     const a=ang*i/3;
     B(wall(a,10.36,6.45),wall(a,10.36,8.23),.038,slate)
    }
-   // Elliptical light well. A gridded diffuser sits above the curved lip.
-   const roof=(a,t,z)=>P((7.47+t)*sin(a),-2.91-(3.04+t)*cos(a),z);
+   // The diffuser and all its muntins terminate at the same ellipse.
+   // A recessed reveal and rolled lower lip follow its entire perimeter.
+   const rx=7.47,ry=2.78,wellY=-2.86;
+   const roof=(a,t,z)=>P((rx+t)*sin(a),wellY-(ry+t)*cos(a),z);
    for(let j=0;j<78;j++){
     const a=j*tau/78,b=(j+1)*tau/78;
-    Q(roof(a,0,7.78),roof(b,0,7.78),roof(b,.08,7.3),roof(a,.08,7.3),0xd8dfed,18);
-    Q(roof(a,.08,7.3),roof(b,.08,7.3),wall(b,11.29,7.95),wall(a,11.29,7.95),0x595e6c);
-    if(j%2===0)B(roof(a,.08,7.29),wall(a,11.26,7.938),.013,0x383b46)
+    Q(roof(a,0,8.142),roof(b,0,8.142),roof(b,.02,7.586),roof(a,.02,7.586),0xcfd7e3,9);
+    Q(roof(a,.02,7.586),roof(b,.02,7.586),roof(b,.08,7.55),roof(a,.08,7.55),0xe3e7f1,18);
+    Q(roof(a,.08,7.55),roof(b,.08,7.55),wall(b,11.29,7.95),wall(a,11.29,7.95),0x525665);
+    if(j%3===0)B(roof(a,.08,7.54),wall(a,11.26,7.938),.013,0x383b46)
    }
-   withFinish(10,()=>disk(X,Y-2.91,7.5,3.07,Z+7.772,.042,0xf6f9ff,0,0xf8ffff,92));
+   withFinish(10,()=>disk(X,Y+wellY,rx+.02,ry+.02,Z+8.134,.028,0xf6f9ff,0,0xf8ffff,92));
    for(let j=-6;j<=6;j++){
-    const x=j*1.135,r=3.04*Math.sqrt(1-(x/7.47)**2);
-    bar(x,-2.91-r,7.762,x,-2.91+r,7.762,.017,0x989da6)
+    const x=j*1.135,r=ry*Math.sqrt(1-(x/rx)**2);
+    bar(x,wellY-r,8.122,x,wellY+r,8.122,.017,0x989da6)
    }
    for(let j=-3;j<=3;j++){
-    const y=j*.775,r=7.47*Math.sqrt(1-(y/3.04)**2);
-    bar(-r,-2.91+y,7.762,r,-2.91+y,7.762,.014,0xa8acb8)
+    const y=j*.704,r=rx*Math.sqrt(1-(y/ry)**2);
+    bar(-r,wellY+y,8.122,r,wellY+y,8.122,.014,0xa8acb8)
    }
    // Shallow test bed and containment ring.
    band((a,z)=>arcPt(a,-.016,z),-1.31,.085,0x616470);
@@ -818,8 +825,9 @@ export const rooms = [
    for(let i=0;i<96;i++){
     let t=tau*i/96,u=t+tau/96;
     sector(t,u,5.656,soffit,12.56,soffit,0x966345);
-    sector(t,u,5.656,soffit-.037,5.656,soffit+.24,0xe3a06b);
-    sector(t,u,5.662,soffit-.039,5.735,soffit-.039,0xf0bf96,18);
+    sector(t,u,5.656,soffit-.086,5.656,soffit+.24,0xe3a06b);
+    sector(t,u,5.656,soffit-.086,5.735,soffit-.086,0xf0bf96,18);
+    sector(t,u,5.735,soffit-.086,5.735,soffit,0xba865a);
     sector(t,u,5.49,soffit+.024,5.647,soffit+.024,cove,11);
     if(i%4===1){
      const [x,y]=polar(t,6.59,soffit);
@@ -829,13 +837,17 @@ export const rooms = [
    }
    // Steam-bent ash fins. Each has a radial face and two deeper cheeks.
    // The lamp recess is offset behind the inner tips of the fins.
-   const ribs=111;
-   const shape=[
-    [5.668,4.414],[5.42,4.429],[4.61,4.44],[4.18,4.46],[3.91,4.51],
-    [3.71,4.632],[3.563,4.78],[3.41,4.934],[3.274,5.117],[3.026,5.471],
-    [2.769,5.876],[2.557,6.21],[2.408,6.58]
-   ];
-   // Round the inner shoulder so that it curls continuously into the skylight.
+   const ribs=111,well=2.19,shape=[];
+   // Two tangent cubic arcs round both the visible lower return and the
+   // upper shoulder. The backing follows the same bend between every fin.
+   const bend=(a,b,c,d)=>{
+    for(let j=shape.length?1:0;j<=12;j++){
+     const t=j/12,v=1-t;
+     shape.push(a.map((x,k)=>v**3*x+3*t*v*v*b[k]+3*t*t*v*c[k]+t**3*d[k]));
+    }
+   };
+   bend([5.668,4.328],[4.19,4.33],[4.08,4.36],[3.453,4.871]);
+   bend([3.453,4.871],[2.826,5.382],[2.43,5.48],[well,6.55]);
    const ribPoint=(t,j,back,side=0)=>{
     const i=shape[j],prev=shape[Math.max(0,j-1)],next=shape[Math.min(shape.length-1,j+1)];
     const dr=prev[0]-next[0],dz=next[1]-prev[1],len=Math.hypot(dr,dz);
@@ -848,32 +860,26 @@ export const rooms = [
      const glow=i===0;
      Q(a(i,0,-1),a(i,0,1),a(i+1,0,1),a(i+1,0,-1),glow?0xffe5bd:oak,glow?18:19);
      for(let side of [-1,1])Q(a(i,0,side),a(i,.192,side),a(i+1,.192,side),a(i+1,0,side),glow?0xffc888:0xc18461,glow?18:19);
-     if(k%3===0){
-      const T=t+tau*3/ribs;
-      Q(a(i,.182,0),a(i+1,.182,0),ribPoint(T,i+1,.182),ribPoint(T,i,.182),glow?0xed9954:[0x804f39,0x916049,0x7a4634][k%5%3],glow?18:19);
-     }
+     Q(a(i,.182,0),a(i+1,.182,0),ribPoint(u,i+1,.182),ribPoint(u,i,.182),
+       glow?0xed9954:[0x996446,0xa06849,0x925f43][k%3],glow?18:19);
     }
     let j=shape.length-1;
     Q(a(j,0,-1),a(j,0,1),a(j,.184,1),a(j,.184,-1),0x966245,19);
-    sector(t,u,2.39,6.44,2.41,6.604,0x976144);
-    sector(t,u,2.407,6.468,2.421,6.564,0xffdd94,11);
-    sector(t,u,2.39,6.448,2.374,6.578,0xfaf2e6,18);
+    sector(t,u,well-.012,6.481,well+.21,6.604,0x976144);
+    sector(t,u,well-.012,6.481,well-.012,6.553,0xffdd94,18);
+    sector(t,u,well-.012,6.553,well-.012,6.907,0xebeef4,9);
    }
    // Deep white roof baffles, glazed circular light well and luminous diffuser.
-   withFinish(10,()=>disk(px,py,2.41,2.41,6.887,0,0xe4f2ff,0,0xe4f2ff,72));
-   withFinish(17,()=>disk(px,py,2.396,2.396,6.852,0,0xc8e4f2,0,0xc8e4f2,72));
-   for(let i=0;i<66;i++){
-    let t=i*tau/66;
-    sector(t,t+tau/66,2.38,6.551,2.408,6.907,0xebeef4,18);
-   }
+   withFinish(10,()=>disk(px,py,well,well,6.887,0,0xe4f2ff,0,0xe4f2ff,96));
+   withFinish(17,()=>disk(px,py,well,well,6.852,0,0xc8e4f2,0,0xc8e4f2,96));
    for(let k=-3;k<=3;k++){
-    let x=k*.548,h=Math.sqrt(2.368**2-x*x)-.013;
-    block3(x,0,.047,h*2,6.459,.41,0xe7f2fa,18);
-    block3(x,0,.037,h*2,6.452,.009,0x425667,7);
-    block3(x,0,.016,h*1.94,6.448,.009,0xf7ffff,18);
+    const x=k*.506,h=Math.sqrt(well**2-x*x);
+    block3(x,0,.041,h*2,6.55,.319,0xdbe1e7,9);
+    block3(x,0,.036,h*2,6.543,.009,0x526170,7);
+    block3(x,0,.012,h*1.94,6.539,.009,0xf7ffff,18);
    }
    for(let y of [-1.08,0,1.08]){
-    const h=Math.sqrt(2.375**2-y*y);
+    const h=Math.sqrt(well**2-y*y);
     block3(0,y,h*2,.018,6.821,.033,0x809cab,7);
    }
 

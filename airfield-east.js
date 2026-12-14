@@ -1,3 +1,5 @@
+import {roofProfile} from './airfield-roofs.js?v=8';
+
 // Landside context traced from the plan in Texas plate 6. The buildings,
 // planted edges and water beyond the terminal are illustrative massing.
 export function east(api) {
@@ -287,31 +289,69 @@ export function east(api) {
 
   // The apron camera sees the short ends of most buildings. Carry the
   // window rhythm onto the returns and recess the entries below sunshades.
-  function warehouse(x, y, w, d, heading, h, roof = 0xd1cfc2, detail = true) {
+  function warehouse(x, y, w, d, heading, h, roof = 0xd1cfc2, detail = true, profile='') {
     const [cx, cy] = xy(x, y), a = heading * rad, width = w * unit, depth = d * unit;
     reserve(cx,cy,width+3,depth+3,a);
     const place = (u, v) => axis(cx, cy, u, v, a, 0).slice(0, 2);
     const box = (u, v, l, b, z, rise, col, top = col) => slab(...place(u, v), l, b, z, rise, col, a, top);
-    const finish = [0xe5dcca, 0xe7d0b3, 0xd7d0c4, 0xece6da][(x + y) % 4];
+    const finish = [0xe5dcca, 0xe7d0b3, 0xd7d0c4, 0xece6da][Math.floor(x + y) % 4];
+    const shed=profile==='ridge'||profile==='gable'||profile==='annex';
+    const court=profile==='court';
     withFinish(15, () => box(0, 0, width, depth, .11, h, finish));
     box(0, 0, width + .25, depth + .25, .125, .39, 0x8c8376);
+    if(profile==='west'){
+      // The long apron wall in plate 7 has individual narrow openings.
+      // One wide loading door is set back between piers on each end.
+      for(const sign of [-1,1]){
+        withFinish(9,()=>{
+          for(let i=0;i<9;i++){
+            const u=width*((i+.5)/9-.5),v=sign*depth/2;
+            box(u,v+sign*.062,1.91,.19,.62,2.72,0x524b45);
+            box(u,v+sign*.18,1.71,.067,.72,2.49,0x424957);
+            box(u,v+sign*.21,2.18,.45,3.34,.12,0xd0c9b7);
+          }
+          const end=sign*width/2;
+          box(end+sign*.055,0,.18,8.41,.14,3.62,0x888277);
+          for(const k of [-1,1]){
+            box(end+sign*.18,k*4.32,.48,.31,.14,3.96,0x827565);
+            box(end+sign*.063,k*9.32,.21,1.76,.17,2.58,0x514f4b);
+          }
+          box(end+sign*.18,0,.52,8.97,3.75,.36,0x827565);
+          for(let i=1;i<6;i++)box(end+sign*.16,0,.061,8.39,.14+i*.59,.044,0x655e57);
+        });
+      }
+      return roofProfile(api,api.atelier(cx,cy,a),w,d,h+.11,roof,profile);
+    }
     const bays = Math.max(3, Math.round(w / 9));
     for (const sign of [-1, 1]) {
       const v = depth * sign / 2;
       const face = (u, z) => axis(cx, cy, u, v + sign * .09, a, z);
       for (let j = 0; j < bays; ++j) {
         const u = width * (j / bays - .5), l = u + width / bays - .45;
-        const bay = detail && sign === 1 && j % 4 > 1;
-        const z = bay ? .15 : .72, top = bay ? h * .68 : Math.min(3.45, h * .65);
+        const bay = (detail || court) && sign === 1 && j % 4 > 1;
+        const z = bay ? .15 : .72, top = bay ? h * .75 : Math.min(3.45, h * .65);
+        if(shed){
+          if(!detail||j%3!==1)continue;
+          const mid=(u+l)/2;
+          box(mid,v+sign*.06,2.75,.21,.16,h*.68,0x6b6868);
+          box(mid,v+sign*.18,2.53,.08,.17,h*.64,0x979189);
+          box(mid,v+sign*.41,2.92,.86,h*.71,.096,0xd0cfc4);
+          continue;
+        }
         withFinish(bay ? 7 : 14, () =>
           quad(face(u + .38, z), face(l, z), face(l, top), face(u + .38, top), bay ? 0xafa999 : 0x668695));
-        if (bay) withFinish(15, () => box((u + l) / 2, v + sign * .75, l - u + .65,
-          1.75, top + .14, .17, 0xccbda1));
+        if (bay) withFinish(15, () => {
+          const mid=(u+l+.38)/2,span=l-u-.38;
+          box(mid,v+sign*.38,span+.56,.88,top+.14,.17,0xccbda1);
+          for(const k of [-1,1])box(mid+k*(span/2+.11),v+sign*.17,.21,.41,.19,top,0xa4917d);
+          for(let i=1;i<5;i++)box(mid,v+sign*.122,span,.081,top*i/5,.043,0x716c65);
+        });
       }
-      const end = sign * width / 2, count = Math.max(2, Math.round(depth / 5.6));
+      const end = sign * width / 2, count = court ? 3 : Math.max(2, Math.round(depth / 5.6));
       const side = (v, z, lip = .17) => axis(cx, cy, end + sign * lip, v, a, z);
       const head = Math.min(3.7, h * .68), center = Math.floor(count / 2);
-      for (let k = 0; k < count; k++) {
+      for (let k = 0; k < count&&!shed; k++) {
+        if(court&&k===center)continue;
         const left = depth * (k / count - .5) + .64, right = left + depth / count - 1.28;
         const sill = k === center ? .18 : .83;
         withFinish(14, () => quad(side(left, sill), side(right, sill),
@@ -324,11 +364,21 @@ export function east(api) {
             side(right, head - .09, .23), side(left, head - .09, .23), 0xe3b774));
         }
       }
-      box(0, v, width + .32, .72, h * .73, .21, 0xc8b99f);
-      box(end, 0, .83, depth + .47, h * .73, .21, 0xc8b99f);
+      if(court){
+        box(end+sign*.43,0,1.07,3.56,.12,h+.27,0xeee8da);
+        box(end+sign*1.01,0,.16,2.38,.17,h*.67,0x54545a);
+        box(end+sign*1.13,0,1.57,3.86,h*.72,.15,0x8f8070,0xe8d9bd);
+        box(end+sign*1.18,0,2.38,3.86,.14,.12,0xccbeac);
+      }
+      if(!shed){
+        box(0, v, width + .32, .72, h * .81, .21, 0xc8b99f);
+        box(end, 0, .83, depth + .47, h * .81, .21, 0xc8b99f);
+      }
+      if(profile)continue;
       box(0, v, width + .49, .32, h + .39, .28, 0xe7dbcc);
       box(end, 0, .32, depth + .48, h + .39, .28, 0xe7dbcc);
     }
+    if(profile)return roofProfile(api,api.atelier(cx,cy,a),w,d,h+.11,roof,profile);
     withFinish(0, () => box(0, 0, width + .56, depth + .56, h + .11, .28, roof));
     if (!detail) {
       const row = depth * (((x + y) % 3) - 1) * .075;
@@ -350,12 +400,6 @@ export function east(api) {
         box(u + j * l * .31, v, l * .20, b * .10, h + 1.2, .05, 0xbbb6ab);
       }
       box(u + width * .08, -v, width * .065, 1.04, h + .39, .36, 0xaaa998);
-    }
-    if (x === 1666 && y === 1026) {
-      for (const side of [-1, 1]) for (let i = -3; i <= 3; ++i) {
-        const panel = place(-side * width * .21 + i * 3.4, side * depth * .24);
-        withFinish(13, () => flat(...panel, 3.11, depth * .24, 0x647488, a, h + .46));
-      }
     }
   }
   // Compact vehicle proxies with a recessed glass band and contact shade.
@@ -395,10 +439,12 @@ export function east(api) {
   ribbon([[1476, 760], [1493, 753], [1510, 734], [1526, 673]], -6, 6, .145, 0xafa99e, 3);
   ribbon([[1478, 790], [1492, 790], [1492, 856], [1528, 891], [1571, 851]], -5, 5, .149, curb, 3);
   ribbon([[1563, 775], [1576, 764], [1620, 805], [1684, 749]], -6, 6, .134, 0xc6bba6, 3);
-  warehouse(1578, 658, 115, 91, 44, 6.5, 0xd8d4c7);
-  warehouse(1648, 717, 82, 49, -45, 5.1, 0xc5c2b6);
-  warehouse(1673, 746.9, 38, 29, -45, 3.4, 0xdbd6c7, false);
-  warehouse(1543, 852, 78, 44, -44, 4.5);
+  // The large service roof appears only in the plan. Preserve the plan
+  // footprint here and at the solar roof, where plate 7 shows an open lot.
+  warehouse(1578, 658, 114, 93, 44, 5.8, 0xdfd6c9,true,'steps');
+  warehouse(1648, 717, 84, 48, -45, 4.7, 0xe5ded1,true,'ridge');
+  warehouse(1667.1, 749.5, 44, 25, -45, 3.4, 0xd7d3cb,false,'porch');
+  warehouse(1543, 852, 80, 45, -44, 4.25,0xe8dfcf,true,'gable');
   lot(1537, 723, 44, 18, .51);
   ribbon([[1521, 724], [1563, 765]], -1.7, 1.7, .142, 0x798456, 2);
   avenue([[1521, 724], [1563, 765]], 12, .36);
@@ -407,9 +453,12 @@ export function east(api) {
   ribbon([[1607, 1045], [1534, 1116], [1476, 1116]], -5, 5, .145, 0xcebea0, 3);
   ribbon([[1627, 848], [1777, 1008], [1846, 1008]], -3, 3, .146, 0xcbbb9d, 3);
   ribbon([[1841, 746], [1841, 1228], [1663, 1228]], -2.6, 2.6, .128, 0xb4ac91, 3);
-  warehouse(1609, 976, 72, 38, -44, 4.6, 0xb8b6ad);
-  warehouse(1666, 1026, 102, 84, -45, 5.8);
-  warehouse(1578, 1182, 82, 75, 0, 4.7);
+  warehouse(1614, 976, 71, 39, -44, 4.55, 0xd8cbbe,true,'waterfront');
+  warehouse(1587.6, 961.2, 34, 19, -44, 2.81, 0xe6ddd3,false,'annex');
+  warehouse(1665, 1022, 113, 77, -45, 5.15, 0xe1d8ca,true,'solar');
+  // The south lot has an offset T, with a shorter pitched cross wing.
+  warehouse(1578, 1167.5, 81, 50, 0, 4.7,0xddd6c7,true,'entrance');
+  warehouse(1569, 1205, 37, 25, 0, 4.19,0xe3ded2,false,'annex');
   area([[1519, 1064], [1564, 1064], [1637, 1136], [1660, 1136], [1660, 1224],
     [1620, 1224], [1620, 1136], [1519, 1136]], .126, 0xcabfb2, 3);
   disk(...xy(1561, 1103), 8.9, 8.9, .13, .23, 0xb8afa0, 0, 0x738445);
@@ -422,14 +471,14 @@ export function east(api) {
     [1547, 443]], .118, 0xa79e90, 4);
   ribbon([[1430, 217], [1626, 409]], -8.5, 8.5, .147, 0xc8c1b3, 3);
   ribbon([[1585, 72], [1784, 266]], -6, 6, .149, 0xc3b7a7, 3);
-  warehouse(1526, 380, 85, 50, 44, 4.4);
-  warehouse(1504, 248, 37, 37, 44, 4.1, 0xc1b8ac, false);
-  warehouse(1584, 203, 100, 66, 44, 5.9);
-  warehouse(1651, 274, 79, 55, 44, 5.2);
-  warehouse(1620, 129, 42, 42, 44, 4.7, 0xd9d0c5, false);
-  warehouse(1736, 122, 78, 49, 44, 4.6, 0xe1d8cb, false);
-  warehouse(1700, 204, 50, 35, -45, 3.9, 0xd7d3ca, false);
-  warehouse(1793, 72, 66, 63, -45, 5.0, 0xd2b590, false);
+  warehouse(1526, 380, 85, 55, 44, 5.35,0xaaa8aa,true,'west');
+  warehouse(1504, 248, 37, 37, 44, 4.1, 0xc1b8ac, false,'paired');
+  warehouse(1587, 199, 98, 74, 44, 5.9,0xd5ccbe,true,'north');
+  warehouse(1649, 272, 73, 64, 44, 5.2,0xd7cbbd,true,'workshop');
+  warehouse(1620, 129, 42, 42, 44, 4.7, 0xd9d0c5, false,'paired');
+  warehouse(1736, 122, 89, 47, 44, 4.6, 0xe1d8cb, false,'gable');
+  warehouse(1700, 204, 43, 32, -45, 3.9, 0xd7d3ca, false,'gable');
+  warehouse(1793, 72, 63, 70, -45, 5.0, 0xd2b590, false,'gable');
   lot(1446, 295, 44, 16, .49);
   lot(1575, 308, 44, 24, .52);
   avenue([[1392, 243], [1614, 36]], 19, .59);
@@ -448,21 +497,21 @@ export function east(api) {
   lot(1711, 414, -45, 10, .47);
   lot(1797, 620, -45, 10, .33);
   ribbon([[1817, 586], [1817, 600], [1797, 620]], -4, 4, .132, curb, 3);
-  for (const [x, y, w, d] of [[1686, 523, 65, 42], [1752, 455, 65, 41],
-    [1757, 594, 60, 42], [1811, 386, 40, 40], [1817, 522, 39, 39]]) {
-    warehouse(x, y, w, d, 45, 5.2, x > 1800 ? 0xb29c90 : 0xd8d2c7, false);
+  for (const [x, y, w, d] of [[1686, 523, 65, 43], [1752, 455, 67, 43],
+    [1757, 594, 61, 43], [1811, 386, 40, 40], [1817, 522, 39, 39]]) {
+    warehouse(x, y, w, d, 45, 4.65, x > 1800 ? 0xbb9787 : 0xb7a49b, true,'court');
     const distance = x === 1811 ? 26 : (2274 - x - y) * .5;
     const start = Math.sign(distance) * w / Math.sqrt(8);
     ribbon([[x + start, y + start], [x + distance, y + distance]], -2.2, 2.2, .136, curb, 3);
     avenue([[x - 37, y + 2], [x - 7, y + 36]], 11, .47);
   }
-  for (const [x, y, w, d, heading=45] of [[1997, 373, 106, 78], [1973, 295, 69, 30, -45],
-    [2011, 591, 76, 51], [2074, 512, 64, 41, -44], [2146, 460, 59, 44],
-    [2171, 605, 56, 51], [1965, 674, 48, 35, 0], [2211, 523, 66, 47],
-    [2084, 661, 41, 33, -44]]) {
-    const roof = [0xbaa397, 0xd5cfbf, 0xd3c9be, 0xc6b5a2][x % 4];
+  for (const [x, y, w, d, heading,profile] of [[1997, 373, 109, 85,45,'plant'], [1973, 295, 71, 28, -45,'paired'],
+    [2011, 591, 76, 50,45,'courtWing'], [2077, 508, 63, 37, -44,'bars'], [2146, 460, 59, 40,45,'offset'],
+    [2171, 605, 48, 58,45,'elbow'], [1965, 674, 51, 36, 0,'elbow'], [2211, 523, 63, 42,45,'well'],
+    [2084, 661, 45, 33, -44,'well']]) {
+    const roof = [0x9a7d75, 0xb19388, 0xaf8375, 0x966b64][x % 4];
     withFinish(3, () => flat(...xy(x, y), (w + 16) * unit, (d + 14) * unit, 0xc1b8a4, heading * rad, .124));
-    warehouse(x, y, w, d, heading, 6.1, roof, false);
+    warehouse(x, y, w, d, heading, 6.1, roof, false,profile);
   }
   ribbon([[1932, 461], [2170, 716]], -4, 4, .149, 0xc7bda4, 3);
   ribbon([[1920, 326], [1934, 326], [1934, 463], [2020, 463]], -4, 4, .13, curb, 3);

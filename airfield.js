@@ -1,11 +1,11 @@
-import {terminal} from './airfield-terminal.js?v=7';
-import {apron} from './airfield-apron.js?v=7';
-import {aircraft} from './airfield-aircraft.js?v=7';
-import {gardens} from './airfield-gardens.js?v=7';
-import {parking} from './airfield-parking.js?v=7';
-import {east} from './airfield-east.js?v=7';
-import {west} from './airfield-west.js?v=7';
-import {perimeter} from './airfield-perimeter.js?v=7';
+import {terminal} from './airfield-terminal.js?v=8';
+import {apron} from './airfield-apron.js?v=8';
+import {aircraft} from './airfield-aircraft.js?v=8';
+import {gardens} from './airfield-gardens.js?v=8';
+import {parking} from './airfield-parking.js?v=8';
+import {east} from './airfield-east.js?v=8';
+import {west} from './airfield-west.js?v=8';
+import {perimeter} from './airfield-perimeter.js?v=8';
 
 // Plate 6 gives a common plan, plate 7 an independent view of the volumes.
 // Tie the drawing to the north–south strip and the southern taxiway using

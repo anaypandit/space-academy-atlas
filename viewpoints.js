@@ -1,18 +1,18 @@
 // Eye, focus and vertical offset are in site-local coordinates, before rotation to north.
 export const views={
  tempe: [
-  {"title":"Horizon Bay","eye":[-75.11576,35.54022,1.82355],"target":[3.41372,-26.37198,1.82355],"fov":77.28528,"shift":0.50609,"sun":224,"fill":0.321,"photo":0,"comparison":{"shiftX":0.02379}},
-  {"title":"Garden courtyard","eye":[-35.16,34.21,2.21],"target":[12,-3,2.21],"shift":0.157,"fov":85,"comparison":{"eye":[-35.1695,34.1947,2.21054],"target":[24.33064,-46.17776,2.21054],"fov":88.83432,"shift":0.107175,"shiftX":-0.330779},"sun":222,"fill":0.289,"photo":1},
+  {"title":"Horizon Bay","eye":[-75.01397,35.55429,1.72332],"target":[3.7286,-26.08667,1.72332],"fov":77.30116,"shift":0.516685,"sun":224,"fill":0.321,"photo":0,"comparison":{"shiftX":0.033187}},
+  {"title":"Garden courtyard","eye":[-34.34021,33.95152,2.03189],"target":[12,-3,2.03189],"shift":0.157,"fov":85,"comparison":{"eye":[-34.34021,33.95152,2.03189],"target":[23.05271,-47.93897,2.03189],"fov":91.74314,"shift":0.116867,"shiftX":-0.330226},"sun":222,"fill":0.289,"photo":1},
   {"title":"Novus Innovation Corridor","eye":[-1693.87,1634.75,655.02],"target":[-795.1,165.28,-5.89],"fov":42.11,"sun":233,"fill":0.11,"photo":3},
   {"title":"Rio Salado Parkway","eye":[-107,-116,48],"target":[19,-8,4.61],"fov":74,"sun":318,"fill":0.11},
-  {"title":"Courtyard entrance","eye":[9.37,34.91,2.11],"target":[-3.62,9.12,4.889],"fov":97.343,"sun":226,"shift":0.139,"fill":0.299},
-  {"title":"Horizon Bay and garage","eye":[-87,140,66.5],"target":[25,-3,3.16],"fov":79.947,"sun":215,"fill":0.174}
+  {"title":"Courtyard entrance","eye":[17.91,28.677,2.277],"target":[-18.36,-34.21,2.277],"fov":94.832,"sun":226,"shift":0.204,"fill":0.301},
+  {"title":"Horizon Bay and garage","eye":[-85,125,68.11],"target":[31.7,9.72,5.32],"fov":74.235,"sun":215,"fill":0.174}
  ],
  mesa: [
   {"title":"Campus entrance","eye":[-163,416,2.55],"target":[-163,220,2.55],"fov":64,"shift":0.514,"sun":75,"photo":2},
   {"title":"Tower promenade","eye":[-259.2,108,2.21],"target":[-264,8,3.68],"fov":67,"sun":-10,"dusk":0.72,"photo":3},
   {"title":"Copper dome","eye":[-415,134,2.2],"target":[-414,8,12],"fov":74,"sun":62,"photo":4,"dusk":1},
-  {"title":"Airfield panorama","eye":[-816,982,407],"target":[-87,38,9],"fov":57,"sun":77,"photo":0,"shift":0.086}
+  {"title":"Airfield panorama","eye":[-806.28,848.92,328.61],"target":[-133.39,72.23,0],"fov":58.53,"shift":0.04143,"shiftX":0.02018,"sun":58,"photo":0}
  ],
  al: [
   {"title":"Orbit gallery","eye":[19.5,74,2.58],"target":[-3,1,10.93],"fov":65,"sun":62},
@@ -80,18 +80,18 @@ export const views={
   {title:'Terminal entrance', eye:[179,13,6], target:[92,7,12], fov:75, sun:35, fill:.21}
  ],
  tx: [
-  {"title":"Astronaut memorial","eye":[0,514,3.05],"target":[0,395,5.9],"fov":77,"sun":22,"photo":4},
-  {"title":"Rover test yard","eye":[-30,298,1.9],"target":[-42,282,2.1],"fov":69,"photo":10,"fill":0.2},
+  {"title":"Astronaut memorial","eye":[0.073341,515.954051,4.583016],"target":[-1.382878,380.961906,13.5337],"fov":95.068665,"shift":-0.068723,"sun":8,"photo":4},
+  {"title":"Rover test yard","eye":[-52.041657,268.904142,1.9],"target":[-71.933443,270.981844,2.1],"fov":69,"photo":10,"fill":0.2},
   {"title":"Stadium trail","eye":[283,-386,5.5],"target":[295,-486,10],"fov":74,"sun":41,"fill":0.12,"photo":11},
-  {"title":"Water gardens","eye":[0,354,127],"target":[0,35,-8],"fov":64,"photo":15},
-  {"title":"Bayou approach","eye":[0,701,154],"target":[0,174,-12],"fov":64,"photo":0}
+  {"title":"Water gardens","eye":[-0.436944,683.329191,201.749683],"target":[6.822399,-18.206094,0],"fov":31.68,"shift":0.008,"sun":6,"photo":15},
+  {"title":"Bayou approach","eye":[0.088864,673.647353,192.871738],"target":[-6.989695,265.343287,0],"fov":76.3,"shift":-0.056,"sun":6,"photo":0}
  ],
  fl: [
   {"title":"Arrival canopy","eye":[-386,0,2.09],"target":[0,0,44],"fov":82,"photo":1,"fill":0.23},
-  {"title":"Reflecting pool","eye":[-330,0,4.65],"target":[0,0,42],"fov":56,"sun":94,"photo":2},
+  {"title":"Reflecting pool","eye":[-310.4,0,4.88],"target":[-10.4,0,52.8],"fov":97.5,"shift":0.145,"sun":94,"photo":2},
   {"title":"Stadium field","eye":[243.7,-843,1.74],"target":[167,-876.65,13.38],"fov":74,"photo":12,"sun":265},
-  {"title":"Cadet promenade","eye":[-210,-183,2.04],"target":[-210,-267,10.3],"fov":74,"photo":10},
-  {"title":"Academic core","eye":[-400,0,104],"target":[-95,0,28],"fov":62,"photo":0}
+  {"title":"Cadet promenade","eye":[-117.5,-167,2.04],"target":[-117.5,-267,9.1],"fov":70,"fill":0.18,"photo":10},
+  {"title":"Academic core","eye":[-367,0,124],"target":[-167,0,17],"fov":98,"shift":0.072,"fill":0.17,"photo":0}
  ],
  pittsburgh: [
   {"title":"Chapel walk","eye":[115.78,31.91,2.15],"target":[-10.65,-28.42,33.5],"fov":64,"photo":9},
@@ -100,9 +100,9 @@ export const views={
   {"title":"Café steps","eye":[-84.2,-50.7,3.55],"target":[-122,-70,8.37],"fov":72,"photo":8}
  ],
  flagstaff: [
-  {"title":"San Francisco Peaks","eye":[8.3,217,26.7],"target":[18.3,-25.7,10.25],"fov":98.2,"photo":0,"shift":-0.179,"sun":-67,"fill":0.18,"comparison":{"eye":[7.13,211.9,26.56],"target":[19.96,-32.79,11.62],"fov":104.3,"shift":-0.201}},
+  {"title":"San Francisco Peaks","eye":[8.35,220.2,26.5],"target":[18.65,-76,11.46],"fov":93,"photo":0,"shift":-0.179,"sun":-67,"fill":0.18,"comparison":{"eye":[8.35,220.2,26.5],"target":[18.65,-76,11.46],"fov":95,"shift":-0.21}},
   {"title":"Gateway","eye":[12.9,213.3,2.18],"target":[24,162,7.22],"fov":77,"photo":0,"sun":103,"fill":0.09},
-  {"title":"Moon Yard façade","eye":[124,145,3.2],"target":[145,73,12.66],"fov":82,"sun":115,"fill":0.13},
+  {"title":"Moon Yard façade","eye":[116.5,145,3.2],"target":[125,73,10.77],"fov":82,"sun":115,"fill":0.13},
   {"title":"Armillary","eye":[37.4,-28.7,2.1],"target":[-0.5,-82,10.82],"fov":70,"fill":0.16,"sun":-115}
  ],
  philadelphia: [
@@ -116,9 +116,9 @@ export const views={
   {"title":"Residence courtyard","eye":[235.185,217.037,2.15],"target":[263.666,234.718,6.2],"fov":80,"photo":6}
  ],
  reno: [
-  {"title":"Ceremonial hall","eye":[-274.384,216.817,2.32],"target":[-297.099,121.623,14.7],"fov":76,"photo":3,"sun":-71,"fill":0.37},
-  {"title":"Student promenade","eye":[265.984,-202.669,2.17],"target":[192.789,-142.274,4.1],"fov":73,"photo":4,"sun":-97,"fill":0.58},
-  {"title":"Research terrace","eye":[310.382,95.916,6.193],"target":[281.811,56.108,6.917],"fov":109,"photo":5,"sun":-110,"fill":0.38,"shift":0.18,"comparison":{"fov":112.87,"shift":0.2458}}
+  {"title":"Ceremonial hall","eye":[-356.535,198.621,2.32],"target":[-362.88,108.124,11.5],"fov":76,"photo":3,"sun":-71,"fill":0.37},
+  {"title":"Student promenade","eye":[176.42,-79.73,2.17],"target":[111.08,-148.55,4.1],"fov":73,"photo":4,"sun":-97,"fill":0.58},
+  {"title":"Research terrace","eye":[253.858,107.535,7.78],"target":[276.88,64.28,8.504],"fov":109,"photo":5,"sun":-110,"fill":0.38,"shift":0.18,"comparison":{"fov":112.87,"shift":0.28}}
  ],
  thirdcreek: [
   {"title":"Main entrance","eye":[327.0,-16.0,2.35],"target":[324.0,-102.0,12.8],"fov":65},
@@ -126,8 +126,8 @@ export const views={
   {"title":"South pavilion","eye":[328.3,423.0,2.07],"target":[321.0,368.0,11],"fov":86}
  ],
  oh: [
-  {"title":"Ceremonial gateway","eye":[-155,56,2.42],"target":[-155,-14,14.53],"fov":79.1,"photo":0,"sun":196,"dusk":0.72,"fill":0.15},
-  {"title":"Reflecting pool","eye":[-572.944,-338.202,11.579],"target":[-503.134,-426.499,21.16],"fov":93.2,"photo":2,"sun":148,"dusk":0.76,"fill":0.1},
+  {"title":"Ceremonial gateway","eye":[-155,56,1.72],"target":[-155,-14,13.82],"fov":79.1,"photo":0,"sun":196,"dusk":0.72,"fill":0.15},
+  {"title":"Reflecting pool","eye":[-570.763,-395.352,21.866],"target":[-497.373,-509.851,17.174],"fov":93.2,"photo":2,"sun":212,"dusk":0.69,"fill":0.17},
   {"title":"Campus and grounds","eye":[-201.447,726,206.29],"target":[-201.447,-14,9.243],"fov":73.31,"photo":1,"sun":307,"fill":0.1,"dusk":0.53}
  ],
  ca: [
@@ -135,16 +135,16 @@ export const views={
   {"title":"Parade Ground","eye":[136,182,109],"target":[-42,-15,1],"fov":69}
  ],
  monroe: [
-  {"title":"Shore quarters","eye":[45,-101,2.35],"target":[76,-67,5.7],"fov":66},
+  {"title":"Shore quarters","eye":[92,-37,2.35],"target":[69,-65,4.58],"fov":66},
   {"title":"Mill Creek","eye":[154,-218,115],"target":[13,-36,2],"fov":72}
  ],
  sugargrove: [
-  {"title":"Hedrick Drive","eye":[37,1.2,2.18],"target":[5,-22,6.1],"fov":72},
+  {"title":"Hedrick Drive","eye":[40,17.4,2.23],"target":[7.73,-2.2,5.41],"fov":72},
   {"title":"River valley","eye":[234,176,107],"target":[43,-20,0],"fov":71}
  ],
  wa: [
   {"title":"North lake","eye":[-14,-168,6.2],"target":[-10,-14,6.21],"fov":66},
-  {"title":"East entrance","eye":[134,-1,2.03],"target":[94,0.2,4.15],"fov":71},
+  {"title":"East entrance","eye":[100.3,9.8,14.95],"target":[75.0,2.7,16.1],"fov":66},
   {"title":"Garden terraces","eye":[118,-134,68],"target":[-20,-2,7],"fov":63}
  ],
  ut: [
@@ -178,7 +178,7 @@ export const views={
  ],
  auburn: [
   {"title":"Trades gallery","eye":[-55.554,-4.482,2.12],"target":[-3.189,19.115,8.21],"fov":82},
-  {"title":"Production halls","eye":[-153.433,232.488,112],"target":[49.04,13.289,1.74],"fov":63}
+  {"title":"Production hall","eye":[-153.433,232.488,112],"target":[49.04,13.289,1.74],"fov":63}
  ],
  kaysville: [
   {"title":"Wetland walk","eye":[-44.593,18.099,2.63],"target":[-44.393,-35.901,6.49],"fov":71},
@@ -208,9 +208,9 @@ export const views={
 
 // Append the interiors after the original exterior views. Existing shared
 // links therefore still resolve to the same places.
-import {rooms} from './rooms.js?v=7';
+import {rooms} from './rooms.js?v=8';
 for (const room of rooms) views[room.site].push(room);
-import {additional,lenses} from './coverage.js?v=7';
+import {additional,lenses} from './coverage.js?v=8';
 for(const [id,table] of Object.entries(lenses)){
  for(const [i,shot] of Object.entries(table))views[id][i].comparison=shot
 }
@@ -221,7 +221,7 @@ views.tempe.push({...lounge,site:'tempe',photo:2,sourceRoom:lounge});
 
 // Keep comparison lenses aligned to the drawings. When viewing the site
 // freely, fit the entire modeled district, including its outer buildings.
-import {bounds} from './overviews.js?v=7';
+import {bounds} from './overviews.js?v=8';
 const plans={tx:'Campus plan',fl:'Regional plan',springs:'Phase III plan',
  thirdcreek:'District plan',oh:'Campus plan',philadelphia:'Five district parcels'};
 for(const [site,[x,y,z,width,height]] of Object.entries(bounds)){

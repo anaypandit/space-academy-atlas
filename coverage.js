@@ -8,9 +8,9 @@ export const additional={
   {"title":"Waterfront residences","eye":[-542,-34,110],"target":[-242,-276,4],"fov":71,"sun":70},
   {"title":"Southern workshops","eye":[0,939.424,51.65],"target":[141.245,723.508,8],"fov":69,"sun":33,"fill":0.18},
   {"title":"Stadium district","eye":[68,-818,231],"target":[402,-611,5],"fov":69,"sun":25},
-  {"title":"Entry court at night","eye":[0.15616,670.1647,222.0218],"target":[-6.73924,296.43448,0.0],"fov":75.8559182,"shift":0.092267501,"photo":3,"dusk":1,"sun":6},
+  {"title":"Entry court at night","eye":[0.088864,673.647353,192.871738],"target":[-6.989695,265.343287,0],"fov":73.853062,"shift":-0.026755,"photo":3,"dusk":1,"sun":6},
   {"title":"Clear Lake at night","eye":[-1914.55228,2325.76201,1249.90533],"target":[208.2813,56.25946,0.0],"fov":51.930935,"shift":-0.00824592,"photo":13,"dusk":1,"sun":71},
-  {"title":"Sunset over the water","eye":[-0.38003,893.87081,292.56896],"target":[7.86531,-35.65101,0.0],"fov":26.4776387,"shift":0.001243756,"photo":14,"dusk":0.5,"sun":6}
+  {"title":"Sunset over the water","eye":[-0.436944,683.329191,201.749683],"target":[6.822399,-18.206094,0],"fov":29.963892,"shift":0.057202,"photo":14,"dusk":0.5,"sun":6}
  ],
  langley: [
   {"title":"Flight research gallery","eye":[68.5,144.91,3.5],"target":[44.234,122.703,6.4],"fov":66},
@@ -88,7 +88,7 @@ export const additional={
   {"title":"Main tract · 459 acres","eye":[-657,810,371],"target":[-20,-54,31],"fov":64,"sun":124,"dusk":0.21}
  ],
  oh: [
-  {"title":"Crescent courtyard","eye":[-147,287,2.2],"target":[-147,218,7],"fov":90,"sun":116,"dusk":0.23},
+  {"title":"Crescent courtyard","eye":[-134.5,285,2.2],"target":[-134.5,222,7],"fov":90,"sun":116,"dusk":0.23},
   {"title":"Hall and promenade","eye":[-724,-211,143],"target":[-481,-436,14],"fov":65.8,"sun":112,"dusk":0.31},
   {"title":"Campus plan","eye":[-216,-117,1555],"target":[-216,-117.1,0],"fov":80.4,"sun":134}
  ],
@@ -192,12 +192,12 @@ export const additional={
  ],
  flagstaff: [
   {"title":"Forest campus","eye":[-193,535,282],"target":[-4,4,7],"fov":65,"fill":0.21,"sun":-119},
-  {"title":"Observatory court","eye":[-144,-95,4.16],"target":[-153,-141,9.32],"fov":76,"fill":0.21,"sun":-91},
+  {"title":"Observatory court","eye":[-157,-78,5.15],"target":[-169,-137,19.84],"fov":76,"fill":0.21,"sun":-91},
   {"title":"West terrace","eye":[-83,92,2.18],"target":[-149,69,4.84],"fov":65,"fill":0.18,"sun":125}
  ],
  mesa: [
-  {"title":"Stadium at sunset","eye":[-241,135,89],"target":[3,-42,54],"fov":56,"sun":-146,"dusk":0.66,"photo":1},
-  {"title":"Atrium entrance","eye":[-151,81,5],"target":[-85,61,9.9],"fov":74,"sun":-100,"dusk":0.39},
+  {"title":"Stadium at sunset","eye":[-241,135,89],"target":[1.837,-41.153,54.161],"fov":56,"shift":0.047,"shiftX":-0.031,"sun":-138,"dusk":0.78,"fill":0.15,"photo":1},
+  {"title":"Atrium entrance","eye":[-90.9,132,5],"target":[-79,70,9.9],"fov":74,"sun":-100,"dusk":0.39},
   {"title":"Plaza marker","eye":[-140,-13,3.1],"target":[-45,-49,10.1],"fov":74,"sun":-122,"dusk":0.54},
   {"title":"Residence courts","eye":[-625,184,81],"target":[-363,113,9],"fov":65,"sun":112},
   {"title":"Airport apron","eye":[651,-266,255],"target":[926,-1076,29],"fov":71,"sun":67}
@@ -225,4 +225,4 @@ export const additional={
   {"title":"Innovation Hub exterior","eye":[53.4,68.1,2.23],"target":[36.1,48,3.62],"fov":65,"sun":125,"dusk":0.21}
  ],
 };
-export const lenses={"tx":{"3":{"eye":[-0.38003,893.87081,292.56896],"target":[7.86531,-35.65101,0.0],"fov":26.4776387,"shift":0.001243756,"photo":15,"sun":6},"4":{"eye":[0.15616,670.1647,222.0218],"target":[-6.73924,296.43448,0.0],"fov":75.8559182,"shift":0.092267501,"photo":0,"sun":6}}};
+export const lenses={"tx":{"3":{"eye":[-0.436944,683.329191,201.749683],"target":[6.822399,-18.206094,0],"fov":29.963892,"shift":0.057202,"photo":15,"sun":6},"4":{"eye":[0.088864,673.647353,192.871738],"target":[-6.989695,265.343287,0],"fov":73.853062,"shift":-0.026755,"photo":0,"sun":6}}};

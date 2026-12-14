@@ -41,23 +41,12 @@ export function perimeter(api, land) {
      [[1740,296],[1812,365]],[[1794,346],[1826,316],[1851,316]]])path(p,7.3);
   for(const p of [[[1697,375],[1734,410]],[[1754,323],[1788,355]],
     [[1623,520],[1656,549]],[[1709,607],[1743,641]]])bank(p,0,1.12);
-  // Three long rooflight strips on the workshop northwest of the small
-  // roundabout, the orange utility bay and its short side annex.
-  const roof=atelier(...xy(1997,373),45*rad);
-  withFinish(9,()=>roof.box(0,0,60,43,6.66,1.18,0x97877f,0xd8cfbb));
-  for (const k of [-1,0,1]){
-    const v=k*12.4;
-    withFinish(9,()=>roof.box(0,v,56,7.8,7.85,.17,0x847f79,0x586577));
-    for(let j=0;j<14;j++){
-      const x=(j-6.5)*3.92;
-      withFinish(13,()=>roof.pad(x,v,3.75,7.35,8.035,0x60677c));
-    }
-  }
-  warehouse(2025,318,57,22,45,4.6,0xce7450,false);
+  // The low orange-roofed annex sits just outside the stepped main roof.
+  warehouse(2026,318,61,23,45,4.6,0xcc7453,false,'gable');
   ground(1998,351,119,125,45,.122,0x968c82);
   path([[1942,298],[1961,273],[2006,269],[2077,345]],7.7);
   bays(1938,382,45,10,.51);
-  bays(2026,423,-45,10,.57);
+  bays(2030,427,-45,10,.57);
   // Facing lots, courtyard clusters and the short paths between them.
   for(const [x,y,w,d,heading] of [[1973,591,82,26,45],[2136,520,66,29,45],
       [2195,579,100,24,45],[2110,641,54,35,45],[2265,549,63,30,45]]){
@@ -120,30 +109,18 @@ export function perimeter(api, land) {
     [[2206,107],[2183,144],[2129,210],[2094,299]],[[2034,186],[2155,268]]])path(p,3.5);
   // North district offices, plant rooms and surface parking.
   const northeast=[
-    [2223,371,57,37,43,4.5],[2266,324,71,48,43,5.1],[2318,267,78,41,43,4.9],
-    [2375,344,63,49,43,5.1],[2308,422,69,42,43,4.6],[2449,219,112,84,-47,6.6],
-    [2258,674,87,46,-55,5.5],[2344,581,90,43,-55,4.5],[2426,475,100,39,-55,5],
-    [2503,381,84,35,-55,4.9],[2535,27,80,35,-46,5.4],[2612,79,74,37,38,4.8]
+    [2223,371,55,29,43,4.5,'offset'],[2266,324,68,39,43,5.1,'bars'],
+    [2318,267,74,38,43,4.9,'offset'],[2375,344,61,49,43,5.1,'well'],
+    [2308,422,67,41,43,4.6,'elbow'],[2451,221,95,66,-49,6.6,'drum'],
+    [2258,674,87,40,-53,5.5,'elbow'],[2344,581,102,39,-53,4.5,'long'],
+    [2426,475,98,40,-53,5,'long'],[2503,381,81,38,-53,4.9,'offset'],
+    [2535,27,80,35,-46,5.4,'long'],[2612,79,74,37,38,4.8,'gable']
   ];
-  for(const [x,y,w,d,a,h] of northeast){
+  for(const [x,y,w,d,a,h,shape] of northeast){
     ground(x,y,w+18,d+19,a,.128,0xb1a697,3);
-    warehouse(x,y,w,d,a,h,a===43?0xb6ac9e:0xd4d0c3,false);
-    if(a===43){
-      const m=atelier(...xy(x,y),a*rad);
-      for(const k of [-1,1]){
-        const center=d*.33*u*k;
-        withFinish(9,()=>m.box(0,center,w*.7*u,3.5,h+.4,.29,0x938b80,0x5e6679));
-        for(let j=-3;j<=3;j++)
-          withFinish(4,()=>m.pad(j*w*.095*u,center,w*.085*u,3.16,h+.706,0x455478));
-      }
-    }
+    warehouse(x,y,w,d,a,h,a===43?0xb69685:shape==='drum'?0xe2d4bb:0xc2bab1,false,shape);
   }
   ground(2442,208,197,148,-47,.121,0xc6bca8,3);
-  const tank=xy(2453,224);
-  withFinish(9,()=>{
-    disk(...tank,7.45,7.45,7.05,1.83,0x8b8276,0,0xe6dfd1,22);
-    disk(...tank,6.54,6.54,8.88,.08,0xb6a089,0,0xb19e87,22);
-  });
   for(const p of [
     [[2189,313],[2278,405],[2383,297],[2417,287]],[[2191,401],[2282,310],[2381,394]],
     [[2235,427],[2329,317],[2346,293],[2337,251]],[[2168,359],[2223,414],[2298,485]],
@@ -155,11 +132,11 @@ export function perimeter(api, land) {
   }
   for(const [x,y,n,a] of [[2255,372,8,43],[2327,366,9,43],[2334,321,8,-45],
     [2252,419,8,43],[2392,286,9,43],[2516,298,8,-55],[2303,674,16,-55],
-    [2446,485,20,-55],[2497,335,17,-55]])bays(x,y,a,n,.37);
+    [2449,489,20,-53],[2497,335,17,-55]])bays(x,y,a,n,.37);
   // Additional back-of-house roofs and yards just beyond the northern taxi.
   area([[1597,54],[1672,-33],[1812,-33],[1844,14],[1845,135],[1800,167]],.119,0xa39b90,4);
-  warehouse(1686,63,42,42,44,4.8,0xd7cbbb,false);
-  warehouse(1743,12,88,66,44,5.5,0xd1cdc3,false);
+  warehouse(1686,63,42,42,44,4.8,0xd7cbbb,false,'paired');
+  warehouse(1740,9,84,64,44,5.5,0xd1cdc3,false,'paired');
   area([[1863,-29],[1910,-29],[1914,114],[1863,148]],.118,0x697841,2);
   area([[1870,-29],[1905,-29],[1905,152],[1874,176]],.12,0x475859,5);
   bank([[1920,-25],[1920,112]],0,1.48);
@@ -183,25 +160,12 @@ export function perimeter(api, land) {
     [1876,176,49],[1903,158,48],[1937,721,126],[2083,741,89],[2208,660,40],
     [2344,476,34],[2421,388,41],[2294,190,42],[2139,318,44],[2128,403,0]])
     car(...xy(x,y),a*rad);
-  // Roll-up bay trusses on the main loading area, with offset skylights so
-  // they are visible even from the high plan angle of plate 6.
-  for(const [x,y,w,d,a,h] of [[1578,658,115,91,44,6.5],[1648,717,82,49,-45,5.1],
-    [1543,852,78,44,-44,4.5],[1609,976,72,38,-44,4.6],[1578,1182,82,75,0,4.7],
-    [1584,203,100,66,44,5.9],[1651,274,79,55,44,5.2],[1526,380,85,50,44,4.4]]){
-    const m=atelier(...xy(x,y),a*rad);
-    for(const side of [-1,1])for(let i=0;i<Math.floor(w/16);i++){
-      const X=w*u*((i+.5)/Math.floor(w/16)-.5),Y=side*d*u*.363;
-      withFinish(9,()=>{
-        m.box(X,Y,1.08,1.33,h+.39,.64,0xa19e92,0xd9d5c8);
-        m.pad(X,Y,.74,.9,h+1.052,0x767977);
-      });
-    }
-    if(x===1578&&y===658){
-      for(const k of [-1,1]){
-        m.box(0,k*d*u*.503,w*u,.36,h*.87,.39,0xb3a694);
-        for(let j=-4;j<=4;j++)m.box(j*7.18,k*d*u*.505,.23,.41,.3,h*.89,0xd9cdba);
-      }
-    }
+  // The split-level workshop has projecting posts and an eaves beam
+  // either side of its long loading aisles.
+  const loading=atelier(...xy(1578,658),44*rad);
+  for(const k of [-1,1]){
+    loading.box(0,k*46.7*u,114*u,.36,5.03,.39,0xb3a694);
+    for(let j=-4;j<=4;j++)loading.box(j*7.18,k*46.8*u,.23,.41,.3,5.12,0xd9cdba);
   }
   // Berm vegetation and a short overflow structure on the north reservoir.
   for(const p of [[[1649,884],[1757,778],[1831,777],[1841,798],[1842,994]],
@@ -254,9 +218,9 @@ export function perimeter(api, land) {
   path([[1640,1400],[1679,1417],[1701,1436],[1842,1322],[1949,1308]],8);
   for(const [x,y,a,n,r] of [[1705,1348,13,20,.81],[1713,1363,13,20,.65],
      [1652,1377,91,9,.72],[1751,1408,-31,6,.48]])bays(x,y,a,n,r);
-  warehouse(1714,1434,31,21,-38,5.1,0xd9d3bf,false);
-  warehouse(1789,1358,24,16,-27,3.6,0xb1ad9e,false);
-  warehouse(1655,1480,23,18,-32,3.4,0xd2cebb,false);
+  warehouse(1714,1434,31,21,-38,5.1,0xd9d3bf,false,'gable');
+  warehouse(1789,1358,24,16,-27,3.6,0xb1ad9e,false,'annex');
+  warehouse(1655,1480,23,18,-32,3.4,0xd2cebb,false,'annex');
   const retention=[[1581,1333],[1632,1373],[1631,1433],[1590,1458],[1542,1422],[1542,1383]];
   basin(retention);
   for(const p of [[[1531,1382],[1531,1424],[1592,1470],[1641,1445]],

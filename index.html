@@ -8,9 +8,9 @@
 <title>Space Academy Atlas</title>
 <link rel="icon" href="orbit.svg">
 <link rel="preload" as="font" type="font/woff2" href="inter.woff2" crossorigin>
-<link rel="preload" as="fetch" href="data.json?v=7" crossorigin>
+<link rel="preload" as="fetch" href="data.json?v=8" crossorigin>
 <link rel="stylesheet" href="maplibre.css">
-<link rel="stylesheet" href="atlas.css?v=7">
+<link rel="stylesheet" href="atlas.css?v=8">
 <script src="maplibre.js" defer></script>
 </head>
 <body>
@@ -171,8 +171,9 @@
   <button id="shortcuts" class="helpLink"><i data-i="keys"></i>Keyboard shortcuts<i data-i="right"></i></button>
   <details><summary>About the proposals and models<i data-i="down"></i></summary>
    <p>The atlas covers state-backed U.S. Space Academy proposals and their named alternatives and supporting facilities. Sources were reviewed December 14, 2026. Each site links to the public material behind it.</p>
-   <p>This independent atlas estimates architectural dimensions and placement. Interior studies follow published images. Sites without detailed building drawings have separately labeled illustrations. Aerial imagery may predate a submission.</p>
+   <p>This independent atlas estimates architectural dimensions and placement. Interior studies follow published images. Sites without detailed building drawings have separately labeled illustrations. Aerial imagery may predate a submission. See the <a href="https://github.com/anaypandit/space-academy-atlas/blob/main/docs/geometry.md" target="_blank" rel="noopener">campus geometry guide</a> for a site-by-site review.</p>
    <p>Map imagery © Esri, Vantor, Earthstar Geographics, Airbus, USDA, USGS and the GIS User Community. Elevation from <a href="https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer" target="_blank" rel="noopener">USGS 3DEP</a>. Site aerials from <a href="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer" target="_blank" rel="noopener">USGS</a>. Boundaries from Natural Earth. Street map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+   <p>Building outlines checked against Microsoft building footprints via Utah UGRC and WVGISTC under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>.</p>
    <p>Surface textures and <a href="https://polyhaven.com/a/kloppenheim_05_puresky" target="_blank" rel="noopener">sky</a> <a href="https://polyhaven.com/a/kloppenheim_06_puresky" target="_blank" rel="noopener">panoramas</a> from Poly Haven. Foliage uses generated textures. Built with MapLibre GL JS and Three.js.</p>
   </details>
  </div>
@@ -230,6 +231,6 @@
 <div id="tooltip" role="tooltip" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <noscript>This atlas requires JavaScript to load the map.</noscript>
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

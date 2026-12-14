@@ -1252,13 +1252,32 @@ function academics(api) {
     }
   });
   box(-7,-23,113,64,-4.46,.42,0x667337,2);
-  ridge(-48,61,-46,-1.113,1.217,[0x927632,0x968732,0x526328,0xaf8733,0x516732],67,.961);
+  ridge(-48,61,-46,-2.748,.93,[0x927632,0x968732,0x526328,0xaf8733,0x516732],67,.731);
   ridge(-48,47,-36,-3.014,.735,[0x72732d,0x8a7229,0x486a30,0x825121],54,.724);
   const wing=frame(-4.988,-29.88),width=13.27,depth=6.467;
-  wing.circle(0,0,width,1.064,.385,0xe0d4c9,matte,88,depth);
-  wing.circle(0,0,width+.08,1.405,.096,steel,metal,88,depth+.076);
-  wing.circle(0,0,width,3.513,.326,0xdad6cd,matte,88,depth);
-  wing.circle(0,0,width-.106,3.448,.073,0x666260,metal,88,depth-.091);
+  // The same span is seen from outside in PA12 and through this window
+  // in PA23. Its sill rolls under the glass and the roof has a thin lip.
+  const shell=(profile,c,f=matte)=>{
+    withFinish(f,()=>{
+      let last;
+      for(const [offset,z] of profile){
+        const row=oval(-4.988,-29.88,width+offset,depth+offset,z,0,96);
+        if(last)connect(last,row,c);
+        last=row;
+      }
+    });
+  };
+  wing.circle(0,0,width-.28,1.064,.385,0xe0d4c9,matte,96,depth-.28);
+  shell([[-.28,1.064],[-.129,1.087],[-.025,1.153],[.058,1.31],[.066,1.406]],0xe0d4c9);
+  shell([[.066,1.406],[.066,1.462],[-.17,1.476]],steel,metal);
+  shell([[-.166,1.47],[-.166,3.464]],0xd3e2e8,17);
+  for(const z of [1.847,2.505,3.183]){
+    shell([[-.113,z],[-.113,z+.027]],0xc6b497,metal);
+  }
+  wing.circle(0,0,width-.335,3.448,.234,0xdad6cd,matte,96,depth-.335);
+  shell([[-.34,3.448],[.084,3.448],[.093,3.518]],0x757574,metal);
+  shell([[.093,3.518],[.052,3.611],[-.109,3.712],[-.59,3.779],[-1.35,3.831]],0xdad6cd);
+  wing.circle(0,0,width-1.35,3.674,.157,0xdad6cd,matte,96,depth-1.35);
   for(let j=0;j<64;j++){
     const a=tau*j/64,u=(width-.178)*cos(a),v=(depth-.191)*sin(a);
     wing.box(u,v,.081,.071,1.468,2.098,0x675c52,metal,a);
@@ -1274,17 +1293,26 @@ function academics(api) {
     wing.box(u,v,.279,.043,2.12,.214,0x3d3832,metal);
     wing.box(u,v,.491,.247,1.49,.558,0x70513b);
   }
-  for(let k of [-1,1]){
+  // The inner flanks of the piers run into one another above the path.
+  // Their outer flanks meet the rolled edge of the elliptical floor.
+  for(const side of [-1,1]){
     let last;
-    for(const [z,r] of [[-4.03,1.74],[-2.96,1.638],[-1.83,1.839],[-.686,2.31],[.36,3.12],[.885,4.403],[1.109,4.93]]){
-      const q=oval(-4.988+7.839*k,-28.866,r,r*.774,z,0,32);
+    const stem=side*8.82;
+    for(const [z,inward,outward,d] of [
+      [-4.051,1.81,1.91,1.43],[-2.5,1.72,1.76,1.56],[-1.57,1.895,2.04,1.97],
+      [-.86,2.23,2.634,2.32],[-.22,2.82,3.28,2.73],[.24,3.61,3.61,2.96],
+      [.62,4.87,3.756,3.27],[.904,6.04,3.825,3.65],[1.003,7.37,3.914,3.93],
+      [1.092,8.87,3.977,4.15]
+    ]){
+      const outer=stem+side*outward,inner=stem-side*inward;
+      const q=oval(-4.988+(outer+inner)/2,-29.62,abs(outer-inner)*.5,d,z,0,48);
       if(last)connect(last,q,0xe6d0bc);
       last=q
     }
   }
   dome(-2.126,-27.58,2.179,2.121,1.675,0xf3f2f4,0,3.831,32,11);
   for(let k of [-1,1])for(let j=0;j<14;j++){
-    const p=i=>[-2.126+k*.62*cos(i*pi/28),-27.58-2.061*cos(i*pi/28),3.845+1.681*sin(i*pi/28)];
+    const p=i=>[-2.126+k*.62*cos(i*pi/28),-27.58+2.043*cos(i*pi/28),3.845+1.681*sin(i*pi/28)];
     rod(p(j),p(j+1),.029,0x998a87,metal)
   }
   box(-2.1,-24.396,5.466,29.202,-4.047,.039,0xd5bdaa,3,.492);
@@ -1292,7 +1320,7 @@ function academics(api) {
   for(let j=0;j<46;j++){
     const x=-21+rnd()*42,y=-44+rnd()*22;
     if(abs(x+3.6)<13.9&&y> -37)continue;
-    const H=2.11+rnd()*3.62;
+    const H=(2.11+rnd()*3.62)*(abs(x+3.6)<13.9?.436:1);
     circle(x,y,.062,-4.14,H*.731,0x633e25,matte,5);
     for(let i=0;i<5;i++){
       const a=2.396*i,s=i===4?.26:.216;

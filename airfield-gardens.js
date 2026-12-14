@@ -265,27 +265,34 @@ export function gardens(api) {
   hedge([[1374,675],[1391,665],[1415,666],[1432,683],[1439,711],[1429,740],
          [1406,755],[1381,761]],1.12,1.04);
   hedge([[1329,735],[1340,723],[1353,723],[1357,732]],.75,.65);
-  const hall=atelier(...xy([1389,715]),-.4);
-  upper.reserve(1389,715,11.48,10.15,-.4);
+  const hall=atelier(...xy([1391,715]),-.45);
+  upper.reserve(1391,715,11.13,10.15,-.45);
+  // Plate 7 shows a solid, square-edged garden pavilion. The doorway
+  // faces the short path to the terminal. Glazing faces the outer garden.
   withFinish(15,()=>{
-    hall.box(0,0,20.3,17.9,.17,.18,stone);
-    hall.box(0,0,17.3,14.9,.35,3.73,0xb6a88b);
-    hall.box(0,0,20.42,18.05,4.18,.32,0xe4dfce);
-    hall.box(0,0,19.86,17.52,4.5,.16,0xf0ecdb);
+    hall.box(0,0,19.6,17.9,.17,.18,stone);
+    hall.box(0,0,18.8,16.75,.35,4.75,0xd2c4ab);
+    hall.box(0,0,19.15,17.14,5.1,.23,0xd4c7ab,0xe8dfce);
   });
-  withFinish(19,()=>hall.box(0,0,20.22,17.92,4.03,.145,timber));
+  withFinish(7,()=>{
+    hall.box(-9.47,-3.88,.15,2.18,.35,2.86,bronze);
+    hall.box(-9.57,-3.88,.085,1.89,.35,2.68,0x665b52);
+    hall.box(-9.84,-3.88,.84,2.56,3.24,.11,0x96846e);
+    hall.box(-9.64,-4.44,.097,.07,1.34,.35,stone);
+    hall.box(-9.71,-3.88,.61,2.53,.24,.12,stone);
+  });
   for (const side of [-1,1]) {
-    withFinish(14,()=>hall.box(0,side*7.42,17.14,.19,.43,3.59,0x6c9aab));
     withFinish(7,()=>{
-      for (let n=-5;n<=5;n++) hall.box(n*1.69,side*7.57,.118,.18,.36,3.74,bronze);
-      for (const end of [-1,1]) hall.box(end*9.37,side*8.21,.21,.21,.28,3.9,bronze);
+      hall.box(0,8.5*side,19.22,.11,5.33,.14,stone);
+      hall.box(9.53*side,0,.11,17.04,5.33,.14,stone);
+      for(let j=-2;j<=2;j++)hall.box(j*3.57,side*8.391,.04,.042,.4,4.65,0x9a8e7c);
     });
-    withFinish(19,()=>{
-      for (let i=-16;i<=16;i++) hall.box(side*8.78,i*.44,.31,.155,.37,3.76,timber);
-    });
-    hall.box(0,side*8.08,16.86,.09,3.97,.08,0xf7d185);
     lampPool(...hall.xy(0,side*8.36),4,.6);
   }
+  withFinish(14,()=>hall.box(0,8.416,14.2,.07,.61,3.37,0x6c9aab));
+  for(let n=-4;n<=4;n++)hall.box(n*1.79,8.48,.112,.14,.61,3.49,bronze);
+  hall.box(0,8.67,14.62,.64,4.07,.13,timber);
+  hall.box(0,8.91,14.27,.09,4,.07,0xf7d185);
   seat([1401,746],-.4);
   seat([1420,732],-1.24);
   for(const p of [[1383,673],[1407,681],[1420,704],[1425,726],[1411,748],

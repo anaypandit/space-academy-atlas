@@ -190,13 +190,13 @@ function lab(api,source){
    const p=local(x,y,a);
    const autumn=[0x89903c,0xb29732,0xde9a39,0xba582e,0xc5972c,0x8b7733],summer=[0x34663b,0x496a2a,0x929832,0x6c7e33];
    for(let i=0;i<n;i++){
-     const [X,Y]=p(i*step,rnd()*3.7),h=source===27?1.5+rnd()*2.868:3+rnd()*6;
+     const [X,Y]=p(i*step,rnd()*3.7),h=source===27?1.28+rnd()*.81:3+rnd()*6;
      tube([X,Y,-.2],[X,Y,h*.7],.11,0x5d493d,9,5);
      const leaves=colorful?autumn:summer;
      for(let j=0;j<3;j++){
        const u=rnd()*2-1,v=rnd()*2-1,z=h*.53+j*h*.157;
        const c=leaves[Math.floor(rnd()*leaves.length)];
-       const scale=source===27?.639:1;
+       const scale=source===27?.46:1;
        ell(X+u,Y+v,z,(1.11+rnd())*scale,(1.069+rnd())*scale,(1.27+rnd()*1.17)*scale,c,2,0,6,3);
        if(source===24)for(let n=0;n<3;n++){
          const t=j+n*tau/3,dr=.637+rnd()*.989;
@@ -954,17 +954,39 @@ function spacePower(api){
    pad(-22,7,26,28,-.126,0x8a8957);
    for(let j=0;j<8;j++)api.tree(-17.611+rnd()*3.892,6.212-j*1.803,.523+rnd()*.42);
    forest(-7,-30,18,1.689,2.221);
-   // Stylized chapel spires and a curved academic wing beyond the trees.
-   const ax=-22.841,ay=-40.61;
-   for(let i=-8;i<=8;i++){
-     const h=10.842-Math.abs(i)*.868;
-     box(ax+i*.617,ay+Math.abs(i)*.521,.183,1.331,-.14,h,0xc7bdb8,-.539,7);
-     box(ax+i*.617+.119,ay+Math.abs(i)*.521,.071,1.311,-.14,h*.976,0xffbc68,-.539,11)
+   // PA27 looks across low planting to the two sweeps of blade piers
+   // seen from outside in PA14. Both banks sit on one glazed drum.
+   const ax=-22.238,ay=-40.61;
+   const chapel=local(ax,ay,-.509);
+   round(ax,ay,4.93,-.15,2.72,0x465065,13,52);
+   round(ax,ay,5.48,2.57,.307,0xd5c8b5,9,58);
+   for(const side of [-1,1])for(let i=0;i<=18;i++){
+     const t=i/18,u=side*(.24+(side<0?4.16:4.72)*t);
+     const v=.33+1.43*sin(pi*t)+.317*side*t;
+     const h=1.04+(side<0?7.28:7.04)*(1-t)**1.81;
+     const section=f=>{
+       const w=.191-.081*f,d=.504-.299*f;
+       return [[-.5,-.47],[.5,-.47],[.45,.59],[0,.86],[-.45,.59]]
+         .map(([x,y])=>chapel(u+w*x,v+d*y,2.861+h*f));
+     };
+     const bottom=section(0),top=section(1);
+     mat(7,()=>{
+       connect(bottom,top,side<0?0x4c505e:0x736572);
+       for(let k=1;k<top.length-1;k++)tri(top[0],top[k],top[k+1],ivory);
+     });
+     tube(bottom[4],top[4],.016,0xffcb80,18,4);
    }
-   for(let z of [1,4.34,7.68]){
-     ring(-32,-22,9.54,.524,z,3.25,0x344665,13,-2.056,.49);
-     ring(-32,-22,9.559,.676,z,.276,ivory,7,-2.056,.49);
-     ring(-32,-22,9.91,.018,z+.214,.054,0xffc878,11,-2.056,.49)
+   // The single-storey glass bridge appears at the left edge of PA27.
+   const wx=-28.08,wy=-31.7;
+   ring(wx,wy,7.55,.22,2.49,1.82,0x53677b,13,-2.056,.49);
+   for(const z of [2.27,4.31]){
+     ring(wx,wy,7.59,.69,z,.24,ivory,7,-2.056,.49);
+     ring(wx,wy,7.94,.02,z+.175,.044,0xffc878,18,-2.056,.49);
+   }
+   for(let i=0;i<=24;i++){
+     const [x,y]=polar(wx,wy,7.69,-2.056+2.546*i/24,0);
+     round(x,y,.042,2.48,1.88,0xb5a48b,7,5);
+     if(i%4===0)round(x,y,.108,-.15,2.44,ivory,9,8);
    }
    for(let i=0;i<12;i++)api.tree(-18+rnd()*5,-18.548-i*1.192,.184+.075*rnd());
    // Ceiling slats, curved built-in edge lighting and suspended annular lamps.

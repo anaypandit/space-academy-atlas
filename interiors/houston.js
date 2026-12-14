@@ -130,7 +130,7 @@ const residence = {
   bounds:[-2.00,.16,2.00,6.91],floor:0,ceiling:2.97,
   build(api) {
     const {tri,quad,axis,disk,rnd,tree,shrub,lampPool,signage,marks} = api;
-    const {matte,wood,metal,glow,glass,box,beam,round,join,ring,soft,ball,
+    const {matte,wood,metal,glow,glass,clear,box,beam,round,join,ring,soft,ball,
            shadow,art,photo,library,plant}=tools(api);
     const wall=0xe5d8c9, trim=0xd2cbc1, navy=0x1e2648;
     const w=2.08, H=3, back=7.08;
@@ -198,35 +198,60 @@ const residence = {
         }
       }
       for(let i=0;i<24;i++) shrub((rnd()-.5)*8.2,-4.65+rnd(),-1.03,.65,.74+rnd()*.53,i%4);
-      // Modular dormitories across the pond. Each circle opens into a
-      // shallow, furnished room with its own ceiling light and desk.
-      function suite(x,y,z) {
-        const h=2.72,half=1.82,r=1.069,mid=z+h/2;
+      // TX9 shows the same room module across the pond. Carry the actual
+      // width, floor pitch and through-wall reveal into the terraced wing.
+      function suite(x,y,z,terrace) {
+        const half=w, h=H, r=1.26,mid=z+h/2;
         const opening=(t,R,d=0)=>[x+R*cos(t),y+d,mid+R*sin(t)];
-        const rim=(d)=>ring(32,t=>opening(t,r,d));
-        const edge=ring(32,t=>opening(t,min(half/abs(cos(t)),h/2/abs(sin(t)))));
-        join(edge,rim(0),0xbabac0);join(rim(0),rim(-.23),ivory);
-        box(x,y-1.57,3.6,.12,z,h,0xc29867);
-        for(const s of sides)box(x+1.77*s,y-.762,.105,1.52,z,h,0xcbc4b6);
-        box(x,y-.76,3.64,1.52,z,.14,stone);
-        box(x,y-.76,3.64,1.52,z+h-.16,.16,stone);
+        const angles=Array.from({length:32},(_,j)=>tau*j/32);
+        for(const a of sides)for(const b of sides)angles.push((atan2(b*h/2,a*half)+tau)%tau);
+        angles.sort((a,b)=>a-b);
+        const rim=(d,R=r)=>angles.map(t=>opening(t,R,d));
+        const edge=angles.map(t=>opening(t,min(half/abs(cos(t)),h/2/abs(sin(t)))));
+        join(edge,rim(0),0xbabac0);
+        join(rim(0),rim(-.06,1.19),steel);
+        join(rim(-.06,1.19),rim(-.314,1.20),ivory);
+        box(x,y-1.57,2*w-.1,.12,z,h,0xc29867);
+        for(const s of sides)box(x+(w-.055)*s,y-back/2,.11,back,z,h,0xb7b7b8);
+        box(x,y-back/2,2*w,back,z,.14,stone);
+        box(x,y-back/2,2*w,back,z+h-.16,.16,stone);
         box(x,y-.95,1.85,.67,z+.73,.117,0xaf8859);
         box(x-.49,y-.85,.58,.105,z+.86,.473,ink);
         box(x-.69,y-1.49,.24,.145,z+.832,1.627,honey);
         box(x+1.31,y-.142,.062,.082,z+1.11,1.31,steel);
-        box(x-1.81,y-.044,.022,.077,z,.995*h,0x796f67);
-        box(x,y-.034,3.63,.097,z+h-.078,.053,0x887d74);
+        box(x-w+.011,y-.044,.022,.077,z,.995*h,0x796f67);
+        box(x,y-.034,2*w-.01,.097,z+h-.078,.053,0x887d74);
         box(x+.58,y-.87,.49,.15,z+.86,.39,0x425460);
         if(x>1){
           box(x-.92,y-1.16,.105,.141,z+.78,1.12,brass);
           box(x-.92,y-1.16,.388,.41,z+1.74,.279,0xffdeb1);
         }
         box(x,y-1.44,1.68,.12,z+2.25,.107,paper);
-        for(let i=0;i<5;i++) shrub(x+(rnd()-.5)*3.1,y-.88,z+h,.77,1+rnd()*.47,i%4===0?0:3);
+        if(terrace) {
+          box(x,y-.48,2*w,.96,z+h,.14,stone);
+          clear(()=>quad([x-w,y,z+h],[x+w,y,z+h],[x+w,y,z+h+.91],[x-w,y,z+h+.91],0xb0c5ca));
+          metal(()=>{
+            box(x,y,2*w,.048,z+h+.91,.042,steel);
+            for(const a of [-1,0,1])box(x+a*(w-.015),y,.036,.043,z+h,.91,steel);
+          });
+        }
+        for(let i=0;i<5;i++){
+          const X=x+(rnd()-.5)*3.1,high=1+rnd()*.47;
+          if(terrace)shrub(X,y-.61,z+h+.14,.77,high,i%4===0?0:3);
+        }
       }
-      for(let i=-1;i<=3;i++) {
-        const n=i===-1?2:i===0?3:4;
-        for(let j=0;j<n;j++)suite(.87+3.64*i+(j%2)*1.36,-43-j*1.61,2.72*j-.91);
+      // The leading bays project in alternating courses. A roof garden
+      // occupies each exposed shoulder, including the recessed central bay.
+      const fronts=[
+        [-51,-48,-50,-46,-44,-47],
+        [-48,-52,-48,-43.5,-47],
+        [null,-49,-44,-47,-43],
+        [null,null,null,-48,-46]
+      ];
+      for(const [j,row] of fronts.entries())for(const [i,y] of row.entries()) {
+        if(y==null)continue;
+        const above=fronts[j+1]?.[i];
+        suite(-1.48+2*w*i+(j===0?-.56:j===2?.34:0),y,j*H-1.02,above==null||above<y-1);
       }
       glass(()=>box(-8.9,-41.5,10.56,2.98,-.4,4.17,0x7f9daa));
       for(let i=0;i<19;i++)box(-13.99+.58*i,-39.97,.072,.169,-.49,4.34,0x566875);
@@ -573,32 +598,34 @@ const commons = {
       const inner=angles.map(t=>location(c,t,r-.09,roof));
       wood(()=>{
         join(outer,inner,maple);
+        join(outer.map(([u,v])=>[u,v,roof+.22]),inner.map(([u,v])=>[u,v,roof+.22]),oak);
         band(c,r-.16,r+.075,roof-.297,roof+.27,maple);
         band(c,r-.224,r-.137,roof-.294,roof-.241,oak);
         round(x,y,deck-.39,r,.39,maple,80);
-        band(c,r-.51,r+.012,deck,deck+.47,oak);
+        band(c,r-.51,r+.012,deck,deck+.15,oak);
       });
       round(x,y,deck,.96*r,.008,0xb69673,52);
-      band(c,r-.48,r-.028,deck+.47,deck+.494,0x4c3d2c);
+      band(c,r-.48,r-.028,deck+.15,deck+.174,0x4c3d2c);
       glow(()=>band(c,r-.046,r+.021,deck-.394,deck-.367,0xffe7be));
       const members=c===club||c===salon?10:12;
       for(let i=0;i<members;i++) {
         const t=c.facing+(i+.5)*tau/members;
         const [u,v]=turn(c,t,r-.106);
-        shadow(u,v,.283,.292,.672);
-        round(u,v,0,.068,deck-.36,oak,8);
-        round(u,v,deck+.461,.067,roof-deck-.72,oak,8);
-        metal(()=>round(u,v,0,.077,.046,brass,8));
+        const [x0,y0]=turn(c,t,c!==museum&&cos(t-c.facing)>.2?r+.018:r-.106);
+        shadow(x0,y0,.283,.292,.672);
+        round(x0,y0,0,.068,deck-.36,oak,8);
+        round(u,v,deck+.146,.067,roof-deck-.41,oak,8);
+        metal(()=>round(x0,y0,0,.077,.046,brass,8));
       }
-      window(c,r-.098,deck+.458,roof-.256,0,tau,52);
+      window(c,r-.098,deck+.146,roof-.256,0,tau,52);
       // Perimeter planting troughs and clusters of taller trees beyond.
       for(let i=0;i<60;i++) {
         const t=tau*i/60;
         const [X,Y]=turn(c,t,r-.265);
-        shrub(X,Y,deck+.414,.84+rnd()*.55,.325+rnd()*.512,i%5===1?0:3);
+        shrub(X,Y,deck+.166,.84+rnd()*.55,.325+rnd()*.512,i%5===1?0:3);
         if(i%6===0) {
           const [U,V]=turn(c,t,r-.53);
-          shrub(U,V,deck+.382,1.074,1.016+rnd()*.4,0);
+          shrub(U,V,deck+.16,1.074,1.016+rnd()*.4,0);
         }
       }
       for(let i=0;i<7;i++) {
@@ -611,9 +638,10 @@ const commons = {
           shrub(u+.27*k,v,deck+1.123,1.613,1.789+1.032*rnd(),3);
         }
       }
-      // Roof curb and a pale, diffuse light above the courtyard glazing.
-      band(c,r-.13,r+.12,roof+.26,roof+1.46,ivory);
-      round(x,y,roof+1.454,r,.128,paper,64);
+      // TX3 shows four open courts in the commons roof. A curb and coping
+      // surround each sky opening, with no lid above the planting.
+      band(c,r-.13,r+.12,roof+.26,roof+.73,ivory);
+      metal(()=>band(c,r-.153,r+.14,roof+.73,roof+.784,steel));
     }
 
     function hall() {
@@ -628,9 +656,18 @@ const commons = {
           }
         }
         box(0,2.576,33.72,6.86,roof,.22,maple);
+        // Trim each longitudinal girder to the two annular headers on
+        // its side of the gallery instead of crossing a light well.
         for(const x of [-6.13,-2.93,1.48,4.72]) {
-          const y=x===1.48?-18.98:x===4.72?-9.3:-34.744;
-          box(x,(6.04+y)/2,.176,6.04-y,roof-.28,.324,0xb58c63);
+          let end=6.04;
+          const segment=start=>box(x,(end+start)/2,.176,end-start,roof-.28,.324,0xb58c63);
+          for(const c of x<0?[club,museum]:[salon,cafe]) {
+            const d=c.r**2-(x-c.x)**2;
+            if(d<=0)continue;
+            segment(c.y+sqrt(d));
+            end=c.y-sqrt(d);
+          }
+          segment(-34.744);
         }
         for(const k of sides) {
           box(16.92*k,-14.294,.204,40.89,0,roof,oak);
