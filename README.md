@@ -19,9 +19,10 @@ Open [localhost](http://127.0.0.1:8000/) in a browser with WebGL 2. The satellit
 | Action | Controls |
 | --- | --- |
 | Pan and zoom | Drag, scroll, pinch, double-click or use the arrow and zoom keys |
-| Rotate and tilt | Command-drag on Mac, Ctrl-drag on Windows, right-drag or Shift and arrow keys |
+| Rotate and tilt | Command-drag on Mac or Ctrl-drag on Windows to pivot around a building or ground point. Right-drag and Shift with arrow keys also work |
 | Move closer | Command-click or Ctrl-click on a location. Use the same shortcut on a site to open its close-up |
 | Reorient | Drag the compass to turn, hover for quarter turns or click the needle to reset north and tilt |
+| Lighting | Select the sun icon to switch between daylight and golden hour. The water reflects the architecture at close range |
 | Compare | Switch between Before and Proposal without changing the viewpoint |
 | Frame a site | Press C for a close-up or the full campus. Orbit circles the current center |
 | Search or find shortcuts | Press / for search or ? for the shortcut guide |

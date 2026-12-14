@@ -3,6 +3,8 @@ import {modelLayer} from './models.js';
 import {descriptions} from './description.js';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
+ sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+ dusk:'<path d="M2 17h20M5 21h14M6 17a6 6 0 1 1 12 0M12 2v4m-9 3 2 2m16-2-2 2"/>',
  focus:'<path d="M3 9V4a1 1 0 0 1 1-1h5m6 0h5a1 1 0 0 1 1 1v5m0 6v5a1 1 0 0 1-1 1h-5m-6 0H4a1 1 0 0 1-1-1v-5"/><circle cx="12" cy="12" r="4"/>',
  wide:'<path d="M9 4H4v5m16 0V4h-5M4 15v5h5m6 0h5v-5M4 4l5 5m6 0 5-5M4 20l5-5m6 0 5 5"/>',
  search:'<circle cx="10.5" cy="10.5" r="7.2"/><path d="m16 16 5 5"/>',
@@ -74,11 +76,25 @@ map.scrollZoom.setWheelZoomRate(1/500);
 map.scrollZoom.setZoomRate(1/142);
 const campus=modelLayer();
 const cameraKeys=compassControls(map,()=>{manuallyMoved=true;stopRotation();menu(false);clearTimeout(findTimer)});
-let manuallyMoved=false;
+let manuallyMoved=false,golden=true;
+try{golden=localStorage.getItem('atlas-light')!=='day'}catch{}
+function light(){
+ if(!active)return;
+ campus.lighting(golden,preset(active,true)[1]);
+ $('light').setAttribute('aria-pressed',golden);
+ $('light').title=golden?'Switch to daylight':'Switch to golden hour';
+ $('light').innerHTML=icon(golden?'dusk':'sun')+'<span>'+(golden?'Golden hour':'Daylight')+'</span>';
+ document.body.classList.toggle('golden',golden);position()
+}
+$('light').onclick=()=>{
+ golden=!golden;
+ try{localStorage.setItem('atlas-light',golden?'golden':'day')}catch{}
+ light()
+};
 for(let event of ['mousedown','touchstart','wheel']){
  map.on(event,()=>{stopRotation();manuallyMoved=true;clearTimeout(findTimer)})
 }
-const releaseGesture=attachGestures(map,()=>{manuallyMoved=true;stopRotation();menu(false);clearTimeout(findTimer)});
+const releaseGesture=attachGestures(map,()=>{manuallyMoved=true;stopRotation();menu(false);clearTimeout(findTimer)},(x,y)=>campus.pick(x,y));
 const modifier=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl';
 $('guide').innerHTML='<kbd>'+modifier+'</kbd> + drag to rotate and tilt <i></i> <kbd>'+modifier+'</kbd> + click to zoom';
 
@@ -113,6 +129,11 @@ function position(){
    break
   }
   if(l.hidden===placed)l.hidden=!placed;
+ }
+ if(active&&golden){
+   const az=(preset(active,true)[1]+15-map.getBearing())*Math.PI/180;
+   $('shade').style.setProperty('--az',(50+Math.sin(az)*73).toFixed(1)+'%');
+   $('shade').style.setProperty('--glare',(Math.pow(Math.max(0,Math.cos(az)),4)*Math.min(1,Math.max(0,(map.getPitch()-31)/31))).toFixed(3))
  }
  $('compass').firstElementChild.style.transform='rotate('+(-map.getBearing())+'deg)';
  $('shade').style.setProperty('--air',Math.max(0,Math.min(1,(map.getPitch()-51)/20))*Math.max(0,Math.min(1,(z-9)/3)));
@@ -224,7 +245,7 @@ function fitSite(s,fast=false,local=false){
 }
 function framing(close){
  closeView=close;
- $('frame').hidden=!active;
+ $('frame').hidden=!active;$('shotTools').hidden=!active;
  $('frame').setAttribute('aria-pressed',close);
  $('frame').innerHTML=icon(close?'wide':'focus')+(close?'Campus view':'Close-up');
  $('frame').title=close?'Show the full site (C)':'Inspect the architecture (C)'
@@ -242,6 +263,8 @@ function makePanel(s){
  (photos.length>1?'<div class="previews">'+photos.slice(1,5).map((p,i)=>'<button data-photo="'+(i+1)+'" aria-label="'+safe(p.title)+'"><img src="'+p.src+'" alt="">'+(i===3&&photos.length>5?'<span>+'+(photos.length-4)+'</span>':'')+'</button>').join('')+'</div>':'')+
  '<div class="type"><u class="'+classFor(s)+'"></u>'+kind(s)+'</div><h2>'+s.city+', '+s.code+'</h2><div class="location">'+icon('pin')+(s.kind==='private'?'Near State Highway 160':s.place)+'</div><p class="summary">'+descriptions[s.id]+'</p><div class="modelNote">'+icon('cube')+(s.rendered?'3D estimate based on renderings':'Illustrative layout')+'</div><details><summary>Model and location notes'+icon('down')+'</summary><p class="note">'+details+'</p><button class="coords" id="copy" title="Copy coordinates">'+s.coord[1].toFixed(5)+'° N, '+Math.abs(s.coord[0]).toFixed(5)+'° W '+icon('copy')+'</button><p class="note">'+s.note+'</p></details><div class="sources"><a target="_blank" rel="noopener" href="'+safe(s.url)+'">'+(s.rendered?'Proposal materials':'View source')+'</a>'+links+'</div>'+
  (same.length?'<h3>Also in '+s.state+'</h3>'+same.map(o=>'<button class="related" data-open="'+o.id+'">'+o.city+' · '+o.place+icon('right')+'</button>').join(''):'')+'</div>';
+ const scroll=$('detail').querySelector('.scroll');
+ scroll.addEventListener('scroll',()=>{scroll.classList.toggle('scrolled',scroll.scrollTop>scroll.querySelector('.hero').offsetHeight-50)},{passive:true});
  $('back').onclick=()=>home();
  $('copy').onclick=async()=>{
    const button=$('copy'),t=button.innerHTML;
@@ -255,7 +278,7 @@ function select(s,fast=false,historyUpdate=true,close=false){
  releaseGesture();stopRotation();active=s;framing(close);document.body.classList.remove('full','fold');document.body.classList.add('examining');
  clearTimeout(findTimer);$('query').blur();$('catalog').hidden=true;$('detail').hidden=false;$('comparison').hidden=false;$('center').hidden=false;$('legend').hidden=true;
  $('handle').setAttribute('aria-expanded',false);makePanel(s);resizePanel();map.stop();
- campus.set(s);toggle(true);setAerial(s);fitSite(s,fast);
+ campus.set(s);light();toggle(true);setAerial(s);fitSite(s,fast);
  if(historyUpdate&&location.hash!=='#'+s.id)history.pushState(null,'','#'+s.id);
  for(let a of sites)highlight(a,false);position()
 }
@@ -268,7 +291,7 @@ function setAerial(s){
  map.addLayer({id:'air',type:'raster',source:'air',minzoom:10},'sat')
 }
 function home(clear=false,update=true){
- clearTimeout(findTimer);pending=null;active=null;releaseGesture();framing(false);stopRotation();document.body.classList.remove('full','fold','examining');
+ clearTimeout(findTimer);pending=null;active=null;releaseGesture();framing(false);stopRotation();document.body.classList.remove('full','fold','examining','golden','original');
  $('catalog').hidden=false;$('detail').hidden=true;$('detail').innerHTML='';$('legend').hidden=false;$('comparison').hidden=true;$('center').hidden=true;
  if(clear){tab='all';$('query').value='';renderList()}
  resizePanel();if(ready){campus.set(null);setAerial(null)}
@@ -278,6 +301,8 @@ function home(clear=false,update=true){
 }
 function toggle(on){
  campus.enabled=on;map.triggerRepaint();
+ document.body.classList.toggle('original',!on);
+ $('light').disabled=!on;
  for(let id of ['before','after']){
    let selected=(id==='after')===on;$(id).classList.toggle('active',selected);$(id).setAttribute('aria-pressed',selected)
  }
