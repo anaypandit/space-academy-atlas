@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d131d">
+<title>Space Academy · Proposal Atlas</title>
+<link rel="icon" href="orbit.svg">
+<link rel="preload" as="font" type="font/woff2" href="inter.woff2" crossorigin>
+<link rel="stylesheet" href="maplibre.css">
+<link rel="stylesheet" href="atlas.css">
+<script src="maplibre.js"></script>
+</head>
+<body>
+<main id="maparea" aria-label="United States campus map">
+ <div id="map"></div>
+ <div id="shade"></div>
+ <button id="frame" class="glass" hidden aria-keyshortcuts="C"></button>
+ <div id="guide" aria-hidden="true"></div>
+ <div class="maptop">
+  <div class="layerContainer">
+   <button class="glass" title="Map layers" aria-label="Map layers" id="layers" aria-expanded="false"><i data-i="layers"></i><span>Satellite</span><i data-i="down"></i></button>
+   <div class="glass pop" id="layerMenu" hidden>
+    <button data-base="sat">Satellite <i data-i="check"></i></button>
+    <button data-base="streets">Street map <i data-i="check"></i></button>
+    <div class="line"></div>
+    <button id="labels">Map labels <i data-i="check"></i></button>
+   </div>
+  </div>
+  <button class="glass square" id="info" title="About the atlas" aria-label="About the atlas"><i data-i="info"></i></button>
+ </div>
+ <div class="tools">
+  <button id="overview" class="glass square" title="United States overview" aria-label="United States overview"><i data-i="home"></i></button>
+  <button id="center" hidden class="glass square" title="Center on campus" aria-label="Center on campus"><i data-i="target"></i></button>
+  <div class="rose">
+   <button id="turnLeft" aria-label="Rotate counterclockwise" title="Rotate counterclockwise"><i data-i="left"></i></button>
+   <button id="compass" class="glass square" title="Reset north and tilt · Drag to rotate" aria-label="Reset north and tilt"><svg viewBox="0 0 32 32" width="30" height="30"><path fill="#ff716f" d="M16 1 22 16 16 14 10 16Z"/><path fill="#e2e8f3" d="M16 31 22 16 16 14 10 16Z"/></svg></button>
+   <button id="turnRight" aria-label="Rotate clockwise" title="Rotate clockwise"><i data-i="right"></i></button>
+  </div>
+  <div class="glass bundle">
+   <button class="square" id="plus" title="Zoom in" aria-label="Zoom in"><i data-i="plus"></i></button>
+   <button class="square" id="minus" title="Zoom out" aria-label="Zoom out"><i data-i="minus"></i></button>
+  </div>
+  <button class="glass square" id="tilt" title="Toggle map tilt">3D</button>
+ </div>
+ <div id="legend" class="glass">
+  <span><u></u>State proposal</span><span><u class="alt"></u>Other site</span><span><u class="gold"></u>Private</span>
+ </div>
+ <div id="comparison" hidden>
+  <div class="glass switch"><button id="before"><i data-i="satellite"></i>Before</button><button id="after" class="active"><i data-i="cube"></i>Proposal</button></div>
+  <button class="glass square" id="rotate" aria-pressed="false" title="Orbit campus" aria-label="Orbit campus"><i data-i="rotate"></i></button>
+ </div>
+ <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (Ctrl + /)">Keyboard shortcuts</button>
+ <div id="attribution"><a target="_blank" rel="noopener" href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri · World Imagery</a> · USGS</div>
+
+</main>
+<aside id="sidebar">
+ <button id="handle" aria-label="Expand or collapse panel"></button>
+ <header>
+  <button id="brand" title="Return to all sites">
+   <img src="orbit.svg" alt=""><span>Space Academy<small>Proposal Atlas</small></span>
+  </button>
+  <button id="collapse" class="icon" title="Collapse panel" aria-label="Collapse panel"><i data-i="panel"></i></button>
+ </header>
+ <section id="catalog">
+  <div class="browse">
+   <label class="search"><i data-i="search"></i><input id="query" type="search" placeholder="Search city, state, or site" aria-label="Search city, state, or site" autocomplete="off"><kbd>/</kbd></label>
+   <div class="filters">
+    <button class="active" data-tab="all">All sites</button>
+    <button data-tab="art"><i data-i="photo"></i>Renderings</button>
+    <button data-tab="saved"><i data-i="bookmark"></i>Saved</button>
+   </div>
+  </div>
+  <div class="listHead"><span id="count"></span><button id="sort"><i data-i="sort"></i><span>Featured</span></button></div>
+  <div id="list"></div>
+ </section>
+ <section id="detail" hidden></section>
+</aside>
+<button class="glass square" id="expand" aria-label="Open proposals" title="Open proposals" hidden><i data-i="panel"></i></button>
+<dialog id="keys" aria-labelledby="keysTitle">
+ <button class="icon close" aria-label="Close shortcuts"><i data-i="x"></i></button>
+ <h2 id="keysTitle">Map shortcuts</h2>
+ <dl>
+  <dt>Pan</dt><dd><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dd>
+  <dt>Zoom</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd>
+  <dt>Rotate</dt><dd><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dd>
+  <dt>Tilt</dt><dd><kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dd>
+  <dt>Reset north</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd></dd>
+  <dt>Reset tilt</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>U</kbd></dd>
+  <dt>Reset both</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd></dd>
+  <dt>Switch map layers</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>1</kbd></dd>
+  <dt>Search sites</dt><dd><kbd>/</kbd></dd>
+  <dt>Toggle desktop panel</dt><dd><kbd>,</kbd></dd>
+  <dt>Close-up or campus view</dt><dd><kbd>C</kbd></dd>
+  <dt>Close or go back</dt><dd><kbd>Esc</kbd></dd>
+ </dl>
+ <p>Hold ⌘ or Ctrl and drag to rotate and tilt around a point. Click with that key held to zoom to a spot. Double-click or pinch to zoom.</p>
+</dialog>
+<dialog id="about">
+ <button class="icon close" aria-label="Close"><i data-i="x"></i></button>
+ <img src="orbit.svg" alt="" width="54"><h2>Space Academy Atlas</h2>
+ <p>Explore 17 state proposals for the U.S. Space Academy and one independent Nevada concept. The map includes campus alternatives, supporting sites and supplemental land identified through December 13, 2026.</p>
+ <p>Choose a site and select <b>Close-up</b> or press <b>C</b> to inspect the architecture. Switch between <b>Before</b> and <b>Proposal</b> at any angle. Orbit rotates around the center of your view.</p>
+ <h3>Map gestures</h3>
+ <p>Drag to move and scroll or pinch to zoom. Hold <b>⌘</b> on Mac or <b>Ctrl</b> on Windows and drag sideways to rotate, or up and down to tilt. Click with that key held to zoom in on a point or open a site in close-up. Right-drag or use two fingers to change the angle. Turn the compass by dragging its needle. A click resets north and tilt. Press <b>?</b> to see all shortcuts.</p>
+ <h3>How to read the models</h3>
+ <p>Eleven models interpret published architectural images. The others illustrate possible layouts or reuse of existing buildings. Dimensions, heights, and placements are estimates. The images and linked sources in each panel show what the proponents supplied.</p>
+ <p>Satellite and aerial photography may predate the proposals. Images reflect different capture dates. Nearby markers separate as you zoom in.</p>
+ <p class="credits">Imagery © Esri, Vantor, Earthstar Geographics, Airbus, USDA, USGS and the GIS User Community. Site views from <a href="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer" target="_blank" rel="noopener">USGS</a>. Boundaries from Natural Earth. Street map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Surface textures from Poly Haven include <a target="_blank" rel="noopener" href="https://polyhaven.com/a/aerial_grass_rock">grass</a>, <a target="_blank" rel="noopener" href="https://polyhaven.com/a/asphalt_02">asphalt</a>, <a target="_blank" rel="noopener" href="https://polyhaven.com/a/concrete_pavement">concrete</a> and <a target="_blank" rel="noopener" href="https://polyhaven.com/a/grass_path_2">path</a>. Built with MapLibre GL JS and Three.js.</p>
+</dialog>
+<dialog id="lightbox">
+ <div class="viewerTop"><span id="viewerPlace"></span><button class="icon close" aria-label="Close gallery"><i data-i="x"></i></button></div>
+ <div class="stage"><button id="prev" aria-label="Previous image" class="glass square"><i data-i="left"></i></button><img alt="" id="full"><button id="next" aria-label="Next image" class="glass square"><i data-i="right"></i></button></div>
+ <div class="photoCaption"><strong id="photoTitle"></strong><a id="credit" target="_blank" rel="noopener"></a></div>
+ <div id="strip"></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
