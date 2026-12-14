@@ -174,71 +174,133 @@ export function west(api, land) {
     }
   }
 
-  // Long machine sheds, sectional hangar doors and the office blocks in
-  // between. Keep the low pitch and ventilators legible in plan as well.
-  function hangar(x,y,width,depth,h,angle=0,style=0){
+  // The first two roofs are hipped and gabled respectively. Further
+  // south, the large square equipment decks have flat roof membranes.
+  // Profile offsets and equipment layouts use plan pixels in local axes.
+  function hangar(x,y,width,depth,h,angle=0,style=0,profile={}){
     land.reserve(...xy(x,y),u*width+2.5,u*depth+2.5,angle*rad);
     const {box,p,pad}=atelier(...xy(x,y),angle*rad);
-    const a=width*u/2,b=depth*u/2,rise=style===1?.12:Math.min(1.25,a*.094);
-    const top=h+.18, paint=[0xddd3bf,0xbcb6a9,0xd9c7b3,0xb3a490][style];
-    withFinish(15,()=>box(0,0,2*a,2*b,.18,h,style===3?0xab947c:0xc4b8a8));
-    withFinish(0,()=>{
+    const {ridge=0,hip=0,vents=[],plant=[],join='',partial={}}=profile;
+    const a=width*u/2,b=depth*u/2,run=hip*u,peak=ridge*u,office=style===1;
+    const rise=profile.rise??Math.min(1.28,a*.094);
+    const top=h+.18,paint=[0xddd3bf,0xbcb6a9,0xd9c7b3,0xb3a490][style];
+    const wall=office?0xc4b7a3:style===3?0xab947c:0xc4b8a8;
+    const cap=0xe3d7c1;
+    withFinish(15,()=>box(0,0,2*a,2*b,.18,h,wall,paint));
+    withFinish(9,()=>{
       for(const k of [-1,1]){
-        tri(p(-a,b*k,top),p(a,b*k,top),p(0,b*k,top+rise),paint);
-        quad(p(0,-b-.27,top+rise),p(k*(a+.25),-b-.27,top),
-          p(k*(a+.25),b+.27,top),p(0,b+.27,top+rise),paint);
-        const count=Math.max(2,Math.round(depth/(style===1?6:16)));
-        for(let i=0;i<count;i++){
-          const v=2*b*(i/count-.5)+.44,w=2*b*((i+1)/count-.5)-.44;
-          const low=style===1?h*.26:.23,high=style===1?h*.68:h*.83;
-          const end=(s,z)=>p(k*(a+.087),s,z);
-          withFinish(style===1?13:9,()=>quad(end(v,low),end(w,low),end(w,high),end(v,high),
-            style===1?0x536675:i%4?0xb3a99a:0x797870));
-          if(style!==1)withFinish(13,()=>quad(end(v,high+.12),end(w,high+.12),
-            end(w,high+.55),end(v,high+.55),0x51616a));
+        const side=k===1?'e':'w',end=k===1?'s':'n';
+        const edge=p(k*(a+.23),-b-.24,top),far=p(k*(a+.23),b+.24,top);
+        if(office){
+          const d=join.includes(side)?(partial[side]||0)*u:2*b;
+          if(d)box(k*(a-.18),b-d/2,.36,d,top,.31,cap);
+          const w=join.includes(end)?(partial[end]||0)*u:2*a;
+          if(w)box(w/2-a,k*(b-.18),w-.72,.36,top,.31,cap);
+        }else{
+          const crown=v=>p(peak,v*(b+.24-run),top+rise);
+          if(run) tri(p(-a-.23,k*(b+.24),top),p(a+.23,k*(b+.24),top),crown(k),paint);
+          else tri(p(-a,k*b,top),p(a,k*b,top),p(peak,k*b,top+rise),paint);
+          quad(crown(-1),edge,far,crown(1),paint);
+          box(k*(a+.11),0,.28,2*b+.48,top-.16,.17,0x9d9281,cap);
+          box(0,k*(b+.11),2*a,.26,top-.16,.17,0xb6a998,cap);
         }
-        for(let j=0;j<3;j++){
-          const left=a*(j*2/3-1)+.39,right=left+2*a/3-.78;
-          const end=(s,z)=>p(s,k*(b+.044),z);
-          withFinish(13,()=>quad(end(left,h*.34),end(right,h*.34),end(right,h*.69),end(left,h*.69),0x4d636a));
+
+        // Raised steel jambs cast into the hangar bays. Where two wings
+        // share a wall the glass and door trim stop at the junction.
+        if(!join.includes(side)){
+          const count=Math.max(2,Math.round(depth/(office?6:16)));
+          const high=office?h*.68:h*.79, low=office?h*.26:.23;
+          const edgePoint=(v,z)=>p(k*(a+.026),v,z);
+          for(let i=0;i<count;i++){
+            const v=2*b*(i/count-.5)+.39,w=2*b*((i+1)/count-.5)-.39;
+            withFinish(office?13:9,()=>quad(edgePoint(v,low),edgePoint(w,low),
+              edgePoint(w,high),edgePoint(v,high),office?0x536675:i%4?0xb3a99a:0x8c887f));
+            if(!office){
+              withFinish(13,()=>quad(edgePoint(v,high+.12),edgePoint(w,high+.12),
+                edgePoint(w,high+.48),edgePoint(v,high+.48),0x51616a));
+              box(k*(a+.103),v-.21,.24,.34,.18,high+.36,0xa69785,cap);
+              for(let n=1;n<5;n++){
+                const z=low+(high-low)*n/5;
+                const q=(u,h)=>p(k*(a+.042),u,h);
+                quad(q(v,z),q(w,z),q(w,z+.034),q(v,z+.034),0x686a68);
+              }
+            }
+          }
+          if(!office)box(k*(a+.14),b-.18,.29,.36,.18,high+.36,0xa69785,cap);
+          box(k*(a+.14),0,.32,2*b,high+(office?.06:.48),.14,0x9d9281,cap);
+        }
+        const visible=join.includes(end)?partial[end]:width;
+        if(visible){
+          const n=office?Math.max(2,Math.round(visible/7)):3;
+          const span=visible*u,mid=Math.floor(n/2);
+          for(let j=0;j<n;j++){
+            const left=j*span/n-a+.35,right=left+span/n-.7;
+            const q=(s,z)=>p(s,k*(b+.026),z);
+            const sill=office&&j===mid?.23:h*.34;
+            withFinish(13,()=>quad(q(left,sill),q(right,sill),q(right,h*.69),q(left,h*.69),0x4d636a));
+          }
+          if(office)box((mid+.5)*span/n-a,k*(b+.48),3.9,1.11,h*.72,.18,0x928577,cap);
         }
       }
-    });
-    withFinish(9,()=>{
-      pad(0,0,.28,2*b+.5,top+rise+.02,0xaea491);
-      for(let j=0;j<Math.floor(depth/15);j++){
-        const v=j*8.7-b+4;
-        if(style===1 || style===3){
-          const s=j%2?.35:-.35;
-          box(a*s,v,Math.min(3,a*.56),1.79,top+rise*.29,.83,0x918c81,0xcecec4);
-          pad(a*s,v,Math.min(2,a*.48),1.2,top+rise*.29+.85,0x5c6264);
-        } else box(0,v,.72,1.6,top+rise,.31,0x8c8a82,0xcec6b6);
+      if(!office){
+        box(peak,0,.34,2*(b-run)+.48,top+rise-.028,.086,0xc0b8ae,cap);
+        for(const [i,j,w=2.7,d=3.35,r=.63] of vents){
+          const x=i*u,y=j*u;
+          const z=top+rise*(1-Math.abs(x-peak)/(a+.23-Math.sign(x-peak)*peak));
+          box(x,y,w*u,d*u,z-.31,r+.31,0x807a6c,0xb4afa6);
+          pad(x,y,w*u*.68,d*u*.67,z+r+.014,0x575854);
+        }
+      }
+      for(const [i,j,m,n,g=5.3,t=5.5] of plant){
+        const x=i*u,y=j*u;
+        box(x,y,m*g*u,n*t*u,top,.21,0x92897b,0x736e68);
+        for(let l=0;l<m;l++)for(let o=0;o<n;o++){
+          const X=x+(l-(m-1)/2)*g*u, Y=y+(o-(n-1)/2)*t*u;
+          const height=.47+.12*((l+o)%3);
+          box(X,Y,(g-.82)*u,(t-.87)*u,top+.21,height,0x77736b,0xb9b4a7);
+          pad(X,Y,g*u*.6,t*u*.37,top+height+.222,0x5e6060);
+        }
       }
     });
   }
   for(const building of [
-    [66,107,34,161,6,0,0],[168,135,32,180,5.6,0,0],[245,86,33,69,5,0,2],
-    [312,85,63,73,5.1,0,1],[311,174,75,83,5.4,0,1],[302,6,92,26,4.4,0,3],
-    [332,387,46,66,5.1,0,0],[281,381,28,18,3.5,0,2],[242,510,27,50,4,0,0],
-    [278,509,28,52,4.4,0,2],[277,471,27,17,3.1],[340,483,38,65,5.8,0,2],
-    [241,608,25,48,4.1,0,2],[328,606,66,71,6.2,0,2],[262,682,65,48,5.9,0,2],
-    [243,752,29,49,4.9,0,3],[318,767,77,68,6.1,0,1],[300,813,40,24,4,0,1],
-    [381,713,27,41,4.1,0,2],[401,850,37,32,3.5,0,1],[246,958,33,51,4.4,0,0],
-    [370,672,16,30,3.2,0,3]
+    [66.5,107,33,162,6,0,0,{hip:11,vents:[[3,-22],[2,49]]}],
+    [168,135.5,31,179,5.6,0,0,{ridge:-2.3,vents:[[-3,-52],[0,-4],[-3,43],[-1,65]]}],
+    [244.5,86,31,69,5,0,2,{ridge:-2,vents:[[0,-25],[4,9,4.1,4.6],[-1,31]]}],
+    [312,85,62,70,5.1,0,1,{plant:[
+      [-20,-23,3,1,4.7,7],[-20,-10,3,2,4.7,5.1],[1.4,-14,1,5,5.1,5.2],
+      [10.5,-14,1,5,5.3,5.2],[20,-23,2,1],[21,-6,3,2],[-10,11,3,1,5.5,6.6],
+      [-9,26,5,1,5.3,6.7],[19,17,4,5,4.9,5.8]
+    ]}],
+    [311,174,74,83,5.4,0,1,{plant:[
+      [-22,0,3,11,4.9,5.7],[16,-31,5,2,5.2,5.3],[24,-12,2,2,4.6,5.9],
+      [14,19,6,6,5.1,5.4]
+    ]}],
+    [300,6,89,26,4.4,0,1,{plant:[[26,4,5,1,5.8,6]]}],
+    [332,387,45,65,5.1,0,0,{ridge:-2,vents:[
+      [-2,-17],[-4,8],[-7,15,6,7,.96],[4,11],[16,22,5,7,.97]
+    ]}],
+    [281,381,27,17,3.5,0,2],[242,510,26,51,4,0,0,{vents:[[-1,-16],[2,3],[-2,14]]}],
+    [278,509,27,51,4.4,0,2,{vents:[[1,-17],[.4,7],[1,16]]}],[278,471,27,17,3.1],
+    [340,483,37,65,5.8,0,2,{ridge:-2.1,vents:[[2,-19],[1,19],[10,25]]}],
+    [241,608,25,47,4.1,0,2,{vents:[[0,-13],[2,-1],[.4,10]]}],
+    [328,606,65,70,6.2,0,2,{ridge:-1.4,rise:.69,vents:[
+      [-24,-16],[10,-19],[1,-9],[-1,2,6.3,7.5,1.25],[25,3],[-2,23,4.4,6]
+    ]}],
+    [262,682,63,47,5.9,0,2,{ridge:-1.5,vents:[[-24,-6],[-2,1,2.4,6.4],[-1,15]]}],
+    [243,752,27,49,4.9,0,3,{vents:[[1,-19,4.9,5.3],[1,9,4.6,5.3,.9]]}],
+    // The long western return continues to the service lane, with
+    // rooftop plant over the join and an open court to the southeast.
+    [299,779,39,92,6.1,0,1,{join:'e',partial:{e:25},plant:[
+      [0,-36,1,1],[13,-36,1,2],[1,-22,1,1],[13,-26,1,1],
+      [13,-8,2,2],[4,9,1,1],[13,9,2,2],[6,36,1,1]
+    ]}],
+    [336.75,766.5,36.5,67,6.1,0,1,{join:'w'}],
+    [381,713,26,41,4.1,0,2,{vents:[[-4,4]]}],
+    [401,850,37,31,3.5,0,1,{plant:[[9,6,3,1,4.6,4.2],[14,-11,1,1,4,4]]}],
+    [246,958,32,51,4.4,0,0,{ridge:-3.9,vents:[[-5,-19],[-6,-5],[-6,10]]}]
   ])hangar(...building);
-  // Grouped rooftop equipment and outdoor stacks indicated in the north.
-  for(const [x,y,rows,cols,rotation] of [[293,74,3,2,0],[324,69,4,3,0],[317,111,1,5,0],
-    [286,170,8,2,0],[323,188,5,4,0],[309,147,1,6,0],[288,765,3,2,0]]){
-    const m=atelier(...xy(x,y),rotation);
-    const h=y<120?5.65:y<250?5.96:6.68;
-    withFinish(9,()=>{
-      for(let k=0;k<rows;k++)for(let j=0;j<cols;j++){
-        const a=(j+.5-cols/2)*3.22,b=(k+.5-rows/2)*3.59;
-        m.box(a,b,2.67,2.92,h,.77,0x797975,0x6d7071);
-        m.pad(a,b,1.94,2.2,h+.789,0xa5a396);
-      }
-    });
-  }
+  // Stacked equipment on outside yards.
   for(const [x,y,angle] of [[403,396,0],[411,536,0],[353,679,0],[249,452,0],[264,544,0],
     [390,767,0],[284,856,0],[297,411,0],[168,235,0],[96,190,0],[261,135,0],[394,30,0]]){
     land.reserve(...xy(x,y),8.4,6,angle);
@@ -250,7 +312,7 @@ export function west(api, land) {
     const [cx,cy]=xy(x,y);
     withFinish(9,()=>{
       disk(cx,cy,3.61,3.61,.192,.47,0x7e8077,0,0xb9b6a9,14);
-      disk(cx,cy,2.92,2.92,.662,4.1,0xbab9af,0xd9d4c9,14);
+      disk(cx,cy,2.92,2.92,.662,4.1,0xbab9af,0,0xd9d4c9,20);
       disk(cx,cy,.42,.42,4.762,.37,0x686961,0,0x888d88,8);
     });
   }
@@ -292,16 +354,46 @@ export function west(api, land) {
     [[265,1452],[415,1343]],[[376,1457],[465,1392]],[[140,1392],[104,1338],[94,1265],[204,1182]]])line(path,12,.218);
   for (const path of [[[-14,1120],[184,1362]],[[71,1135],[128,1206],[204,1147]],
       [[-10,1194],[80,1121]],[[3,1390],[121,1316]],[[47,1207],[92,1270]]])line(path,3.4,.216);
-  for(const [x,y,w,d] of [[18,950,74,26],[50,1096,37,25],[75,1129,35,23],[101,1058,39,24],
-    [125,1081,44,23],[190,1232,87,41],[236,1251,60,25],[168,1317,103,33],[96,1372,35,19],
-    [117,1390,36,18],[181,1409,49,30],[216,1371,35,22],[255,1350,43,24],[294,1302,49,24],
-    [307,1409,67,39],[360,1366,44,32]]) {
-    pad(x,y,w+7,d+7,.193,0xa7a090,-37,3);
-    hangar(x,y,d,w,4.8,53,1);
+  // Rows of roofs in the south-west share one angle. Assemble the stepped
+  // outlines in this frame so that the joining walls land on the same line.
+  const southwest=(x,y,i,j)=>{
+    const a=-37*rad;
+    return [x+i*Math.cos(a)-j*Math.sin(a),y+i*Math.sin(a)+j*Math.cos(a)];
+  };
+  function wing(x,y,i,j,w,d,h,plant=[],join='',partial={}){
+    const [X,Y]=southwest(x,y,i,j);
+    hangar(X,Y,w,d,h,-37,1,{plant,join,partial});
   }
+  for(const [x,y,w,d] of [[17,944,85,82],[84,1087,125,65],[193,1305,162,116],
+    [202,1246,101,94],[99,1370,41,52],[256,1366,190,65],[320,1417,182,68]])
+    pad(x,y,w,d,.193,0xa7a090,-37,3);
+  wing(18,950,13,-3,25,70,5.4,[[-8,-8,1,3],[5,15,1,1]]);
+  wing(18,950,-36,-3,32,70,5.4);
+  wing(50,1096,-2,-1,31,22,4.6,[[4,0,2,1]]);
+  wing(50,1096,-2,33,32,22,4.6,[[0,0,2,1,6.7,6]]);
+  wing(101,1058,1,-1,38,22,5.1,[[1,0,3,1,6.3,6.9]]);
+  wing(101,1058,4,29,40,22,5.1,[[-2,0,3,1,6.4,8.4]]);
+  wing(190,1232,1,0,85,41,5.5,[[-26,0,2,4],[-12,-5,2,2],[6,14,2,1]]);
+  wing(236,1251,-1,-1,60,23,5.2,[[0,0,9,2,5.4,5.7]]);
+  wing(236,1251,13,16,32,11,3.6,[],'n');
+  // Taller west return and short east return enclose an open forecourt.
+  wing(168,1317,10.5,-7,77,24,5.6,[[-29,-1,1,1],[-20,1,1,1],[-10,-2,1,1],
+    [3,0,2,2],[16,1,1,1],[28,1,1,1]],'ws',{s:50});
+  wing(168,1317,-39,0,22,38,6.8,[[0,0,2,5]],'e',{e:38});
+  wing(168,1317,35.5,11.5,27,13,5.6,[[5,0,1,1]],'n');
+  wing(96,1372,-2,-8,29,21,4.2,[[-3,-4,3,1,7.3,5]]);
+  wing(96,1372,-5,15,32,17,4.2,[[0,0,4,1,6.2,6.9]]);
+  wing(181,1409,-6,-4,35,35,5.8,[[0,0,3,4,7.5,6.7]]);
+  wing(181,1409,30,-11,17,23,4.3,[[0,0,2,3]]);
+  wing(255,1350,1,-4,39,20,4.9,[[0,0,6,2]]);
+  wing(255,1350,6,8,29,4,3.4,[],'n');
+  wing(294,1302,2,-5,40,19,4.9,[[0,0,5,2]]);
+  wing(294,1302,10,7.25,24,5.5,3.4,[],'n');
+  wing(307,1409,-1,-2,62,34,5.7,[[-8,0,5,1,6,6],[11,0,2,3,7,7]]);
+  wing(360,1366,-1,-1,41,33,5.9,[[0,-7,6,2],[-3,8,5,1]]);
   for(const path of [[[-12,260],[117,262],[209,263]],[[226,218],[254,226],[269,282]],
     [[173,769],[140,814],[19,796]],[[-15,933],[88,1053]],[[1,1052],[63,1000]],
-    [[112,921],[172,952]],[[134,1167],[236,1096]],[[185,1357],[289,1281]]])avenue(path,10,1.04,12);
+    [[112,921],[172,952]],[[134,1167],[236,1096]],[[224,1397],[328,1321]]])avenue(path,10,1.04,12);
   for(const [x,y,w,d,count] of [[92,301,108,44,42],[49,511,65,152,87],[164,395,39,38,15],
     [122,817,66,47,23],[24,1259,72,85,46],[146,274,45,21,14],[205,1174,32,22,9]]){
     for(let i=0;i<count;i++){

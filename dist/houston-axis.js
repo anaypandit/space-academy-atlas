@@ -8,7 +8,7 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
  const stone=0xd9cebe,bronze=0x867564,light=0xffc060;
  // The channel ends at the edge of the court. A second reach runs under
  // the entrance portals. Keep the lake itself clear of straight paving.
- const spans=[[-1250,-102],[62,249],[312,422]];
+ const spans=[[-1250,-102],[62,249],[312,441]];
  for(const [a,b] of spans){
   const y=(a+b)/2,d=b-a;
   flat(0,y,a<0?17:26,d,stone,0,.32);
@@ -23,7 +23,7 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
   const [x,y]=list[i];
   if(y< -107&&y> -1250&&Math.abs(x)<9)list.splice(i,1)
  }
- const bridges=[[-1090,26,4],[-965,31,4],[-872,32,5],[-744,32,4],[-693,34,4.4],[-586,34,5.2],[-446,35,5],[-352,35,4],[-240,38,6],[-115,64,8],[113,40,7],[238,43,5],[435,26,8]];
+ const bridges=[[-1090,26,4],[-965,31,4],[-872,32,5],[-744,32,4],[-693,34,4.4],[-586,34,5.2],[-446,35,5],[-352,35,4],[-240,38,6],[-115,64,8],[113,40,7],[214,65,5],[441,26,4]];
  for(const [y,w,d] of bridges){
   slab(0,y,w,d,.32,.44,bronze,0,stone);
   for(const k of [-1,1]){
@@ -49,7 +49,7 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
    quad(point(a,1),point(b,1),point(b,1.042),point(a,1.042),stone)
   }
  }
- const pits=[[-10,272,5.6],[30,277,9.4],[1,289,7.3],[-12,300,3.5],[22,298,4.4],[34,264,2.6],[-3,257,2.8],[5,305,1.6],[-16,287,1.3],[40,286,1.6],[1,270,1.9],[21,263,1.3]];
+ const pits=[[-27,280,3.7],[-30,298,2.83],[-40,287,3.71],[-24,271,2.16],[-10,272,5.6],[30,277,9.4],[1,289,7.3],[-12,300,3.5],[22,298,4.4],[34,264,2.6],[-3,257,2.8],[5,305,1.6],[-16,287,1.3],[40,286,1.6],[1,270,1.9],[21,263,1.3]];
  for(const [x,y,r] of pits){
   const n=r>3?36:17;
   const ring=(s,h)=>Array.from({length:n},(_,i)=>{
@@ -66,7 +66,7 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
  }
  for(let j=0;j<730;j++){
   const t=j*2.4,r=Math.sqrt(random()),x=48*r*cos(t),y=281+31*r*sin(t);
-  if(x< -18||x< -14&&y<269||pits.some(([X,Y,R])=>hypot(x-X,y-Y)<1.15*R))continue;
+  if(hypot(x+30.18,y-264.6)<4.2||pits.some(([X,Y,R])=>hypot(x-X,y-Y)<1.15*R))continue;
   const s=.045+.39*random()**4,ring=oval(x,y,s,.71*s,.393,t,5);
   for(let i=0;i<5;i++)tri(ring[i],ring[(i+1)%5],[x+s*.22,y,.4+s*.91],[0x827367,0x796c66,0xb0a698][j%3])
  }
@@ -78,12 +78,12 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
  marks.push([12,268,3.7,2.4,.63,-1.18]);
  // The upright black-and-ivory display sculpture sits on a stepped stone
  // plinth between the west terrace and the edge of the workshop building.
- const x=-43.8,y=263.2;
+ const x=-30.18,y=264.6;
  for(let i=0;i<3;i++)disk(x,y,3.74-i*.43,3.74-i*.43,.21+i*.25,.25,bronze,0,stone,40);
  arc(x,y,2.68,.12,.94,.08,light);
  const ink=0x22232a,ivory=0xf3f1e9;
  const bands=[[.96,2.04,ink],[1.46,2.04,ink],[4.9,1.56,ink],[7.2,1.56,ivory],[19.2,1.56,ink],[22.3,1.56,ivory],[23.1,1.56,ink],[24.25,1.56,ivory],[27.65,1.56,ink],[28.2,1.54,ink],[29.7,1.16,ink],[31.3,.51,ink],[32,0,ink]];
- const ring=(z,r)=>oval(x,y,r,r,z,.18,36);
+ const ring=(z,r)=>oval(x,y,r,r,z*.858,.18,36);
  withFinish(7,()=>{
   for(let i=0;i<bands.length-1;i++){
    const [z,r,c]=bands[i];
@@ -100,6 +100,6 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
    quad(p(2.57,-.13,1),p(2.57,.13,1),p(2.57,.13,1.95),p(2.57,-.13,1.95),ink)
   }
  });
- for(const z of [9,14,18.9])arc(x,y,1.563,.035,z,.076,0x7e7772);
+ for(const z of [9,14,18.9])arc(x,y,1.563,.035,z*.858,.076,0x7e7772);
  lampPool(x,y,5,.83)
 }

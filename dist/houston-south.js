@@ -109,7 +109,14 @@ export function houstonSouth(api,assets,plan){
    const [L,R]=[v-d/2,v+d/2];
    face([k,L,b],[k,R,b],[k,R,b+h],[k,L,b+h],c,s);
   };
-  return {P,box,face,side,end};
+  // Ordinary solid slabs leave the underside open. Seal canopies and
+  // projecting roof edges for low views beneath them.
+  const cover=(i,j,w,d,z,h,c,s=7,top=c)=>{
+   box(i,j,w,d,z,h,c,s,top);
+   const [u,v]=P(i,j);
+   withFinish(s,()=>flat(u,v,w,d,c,a,z));
+  };
+  return {P,box,cover,face,side,end};
  }
  // The shallow shelves rise towards irregular islands. Match the height
  // of the main bayou so both water surfaces share one reflection pass.
@@ -253,12 +260,16 @@ export function houstonSouth(api,assets,plan){
   route([[807.8,699.3],[837.1,699.3],[839.2,703.45],[850.76,703.75]],3.89,.298,tarmac,4);
   route([[844.5,703.45],[846.65,705.86],[846.65,711.3],[844.66,711.3]],4.25,.301);
  }
- // The high-bay roof spans are separate volumes, joined at both ends.
- // Their inner walls face a sunken ribbon of roof glazing.
+ // Plate 1 shows a two-unit step in the west wall at the footpath.
+ // Plates 2 and 14 show the long roof slot open to the north, returning
+ // across a single broad recess in the south wall.
  function workshop(){
-  const cx=700.1,cy=719.3,w=47.9*mx,d=47.5*my,h=21.8,g=5.44*mx;
-  const {box,side,end}=frame(cx,cy);
-  const half=(w-g)*.5;
+  const cx=700.23,cy=719.21,w=47.92*mx,d=47.26*my,h=24.6,g=5.32*mx;
+  const {box,cover,face,side,end}=frame(cx,cy);
+  const west=-w/2,east=w/2,north=-d/2,south=d/2;
+  const step=2*mx,corner=(709.55-cy)*my,well=15.25,bridge=4.45;
+  const opening=19.8*mx,recess=4.8,lintel=6.2,back=south-recess;
+  const wall=0xd4d6d2;
   close(cx,cy,w/mx+5,d/my+4);
   // Two hardstands, tree screen and rounded apron inside the perimeter loop.
   planar([[676.1,695.7],[676.1,690.5],[682,690.5],[682,686.7],[722,686.7],[722,690.4],[724.7,690.4],[724.7,695.7]],.303,aggregate);
@@ -266,102 +277,124 @@ export function houstonSouth(api,assets,plan){
   close(700.4,690,49,12);close(700.3,750.4,50,16.8);
   route([[700.1,743],[700.1,756.5],[696.8,760.3],[688,762.8]],7.87,.326,tarmac,4);
   for(let j=0;j<17;j++)tree(X(682.6+j*2.19),Y(685.64),.966+.18*rand());
-  // A low continuous perimeter beam, expansion joints and roof trays.
-  box(0,0,w+.43,d+.43,.147,.68,0x8c8173,3);
-  box(0,0,g,d-.12,.816,10.38,0x776c65,7);
-  box(0,0,g-.38,d-5.51,11.194,.39,glass,1);
-  for(let i=0;i<45;i++)box(0,(d-6.14)*(i/44-.5),g-.27,.215,11.577,.225,0x9f9a96);
+
+  // Build the walls around the two actual voids. Keep the floor, jambs
+  // and soffit continuous at walking height, including under the lintel.
+  const entry=(716.9-cy)*my,span=15.3,inset=2.8;
+  const block=(l,r,n,s,b,t)=>box((l+r)/2,(n+s)/2,r-l,s-n,b,t-b,wall,0);
+  block(west+step,east,north,corner,.29,well);
+  block(west+inset,east,corner,back,.29,well);
+  block(west,west+inset,corner,entry-span/2,.29,well);
+  block(west,west+inset,entry+span/2,back,.29,well);
+  cover(west+inset/2,entry,inset,span,lintel,well-lintel,wall,0);
+  block(west,-opening/2,back,south,.29,well);
+  block(opening/2,east,back,south,.29,well);
+  cover(0,back+recess/2,opening,recess,lintel,well-lintel,wall,0);
+  block(-g/2,g/2,south-bridge,south,well,h);
+  box(0,south-bridge/2,g,bridge,h,.29,pearl);
+
+  // The shorter west return and full-length east span share a datum.
+  // Make the standing seams part of the roof surface, so the thin lines
+  // stay stable when the two spans are seen at a grazing angle.
+  function spanRoof(l,r,n,s){
+   const x=(l+r)/2,y=(n+s)/2;
+   block(l,r,n,s,well,h);
+   const rows=Math.round((s-n)/2.85);
+   for(let i=0;i<rows;i++){
+    const a=n+i*(s-n)/rows,b=n+(i+1)*(s-n)/rows;
+    const strip=(u,v,c)=>face([l,u,h+.22],[r,u,h+.22],[r,v,h+.22],[l,v,h+.22],c,0);
+    strip(a,b-.13,i%2?0xedece6:0xf0efea);
+    strip(b-.13,b,0xc7cacc);
+   }
+   if(n===north)box(x,n+.095,r-l,.19,h,.42,pearl);
+   else box(l+step/2,n+.095,step,.19,h,.42,pearl);
+   if(s===south)box(x,s-.095,r-l,.19,h,.42,pearl);
+   for(const k of sides)box(x+k*(r-l-.19)/2,y,.19,s-n,h,.42,pearl);
+  }
+  spanRoof(west+step,-g/2,north,corner);
+  spanRoof(west,-g/2,corner,south);
+  spanRoof(g/2,east,north,south);
+
+  // The roof channel is lined in warm glazing. The east reveal is
+  // especially visible in the night panorama, above the lower roof.
+  const len=d-bridge;
+  box(0,-bridge/2,g,len,well,.13,0x94817b,7);
   for(const k of sides){
-   const u=k*(w+g)/4,b=k*w/2;
-   box(u,0,half,d,.81,h-.81,0xd4d6d2,0,0xe8e8e2);
-   box(u,0,half+.55,d+.4,h,.362,pearl,7,0xecece7);
-   for(const j of sides){
-    const v=j*(d*.5-.19);
-    box(u,v,half+.51,.27,h+.34,.42,pearl);
-    box(u+j*(half*.5-.11),0,.255,d-.65,h+.34,.42,pearl);
-   }
-   // Folded standing seams running across the width; broad structural
-   // piers are deliberately offset from the narrow cladding ribs.
-   const n=ceil(d/2.9);
-   for(let j=1;j<n;j++){
-    const v=d*(j/n-.5);
-    box(u,v,half-.51,.084,h+.36,.078,0xc9cace);
-    end(b+.014*k,v,.992,1.21,h-1.56,j%4===0?0xbdc7cc:0xc9cfd0,0);
-    end(k*(g/2-.02),v,.73,11.61,h-11.74,0xb9b3ae,0);
-    if(j%3===0){
-     box(b+k*.093,v,.22,.318,.77,h-.78,nickel);
-     box(k*(g/2-.09),v,.174,.243,11.61,h-11.68,0xa89e9a);
-    }
-   }
-   box(b+k*.046,0,.14,d,1.22,.41,0xa3a5a1);
-   box(b+k*.092,0,.231,d,h-.43,.429,iron);
-   box(b+k*.124,0,.38,d,h-.225,.616,pearl);
-   for(const j of sides){
-    const v=j*d/2;
-    // Dark segmented service doors, rubber dock seals and recessed vision panels.
-    const centre=k*(g*.5+half*.41),width=half*.49;
-    side(centre,v+j*.065,width+.67,.414,7.496,iron);
-    for(let t=0;t<5;t++){
-     const x=centre+width*(t/5-.4);
-     side(x,v+j*.092,width/5-.12,.476,6.71,0x8c9290,0);
-     side(x,v+j*.125,width/5-.34,2.022,.841,0x475a62,1);
-     for(const e of sides)box(x+e*(width*.1-.1),v+j*.144,.21,.28,.4,7.29,0x5a605e);
-    }
-    box(centre,v+j*1.195,width+1.9,2.8,7.47,.328,nickel);
-    side(centre,v+j*2.601,width+1.91,7.532,.18,pearl);
-    box(centre,v+j*.664,width+1,1.34,.218,.17,0xa59885,3);
-    for(let t=0;t<15;t++){
-     const x=u+half*(t/15-.472);
-     side(x,v+j*.023,.56,8.47,h-9,0xc4cbcc,0);
-     if(abs(x-centre)>width/2+1.27)side(x,v+j*.023,.56,1.61,6.8,0xc4cbcc,0);
-    }
-    for(const e of sides){
-     const x=centre+e*(width*.5+1.04);
-     box(x,v+j*2.07,.24,.229,.348,1.09,0xf5ba4f);
-     box(x,v+j*2.07,.254,.242,1.11,.16,iron);
-    }
+   const b=k*g/2;
+   end(b-k*.024,-bridge/2,len,well+.16,3.72,0xefad76,18);
+   end(b-k*.04,-bridge/2,len,well+3.88,h-well-3.93,0xd6bdb5,0);
+   box(b-k*.09,-bridge/2,.177,len,well+3.85,.26,bronze);
+   const count=Math.round(len/3.16);
+   for(let j=1;j<count;j++){
+    const v=north+len*j/count;
+    box(b-k*.11,v,.22,.168,well+.13,h-well+.06,0xe2d1c8);
    }
   }
-  // Each cross wall returns far enough to make the ridge a recessed well.
-  for(const j of sides){
-   const v=j*d*.5;
-   box(0,v-j*1.24,g+.043,2.48,11.11,h-10.748,pearl,0);
-   box(0,v-j*.19,g+.34,.27,h+.34,.42,pearl);
-   side(0,v+j*.043,g-.34,.83,10.18,glass,14);
-   for(let f=-3;f<=3;f++)box(f*g/7,v+j*.172,.215,.38,.39,10.68,nickel);
-   box(0,v+j*1.44,g+1.6,3.13,4.27,.39,bronze);
-   side(0,v+j*3.014,g-1,4.344,.13,amber,18);
-   lampPool(X(cx),Y(cy)+v+j*2.41,8.7,.54);
+  side(0,south-bridge-.02,g,well+.15,3.73,0xdb9969,18);
+
+  // Cladding flutes turn the corner at the stepped west wall. Stop the
+  // low courses at each jamb instead of drawing ribs over the glazing.
+  for(let k of sides){
+   for(let i=1;i<62;i++){
+    const y=north+d*i/62,x=k<0?(y<corner?west+step:west):east;
+    const base=k<0&&abs(y-entry)<span/2+.35?lintel:.33;
+    end(x+k*.028,y,.5,base,h-base,0xbec7ca,7);
+    if(i%3===0)box(x+k*.061,y,.155,.24,base,h-base,nickel);
+   }
+   for(let i=1;i<58;i++){
+    const left=k<0?west+step:west;
+    const x=left+(east-left)*i/58;
+    const base=k>0&&abs(x)<opening/2+.34?lintel:.33;
+    const top=k<0&&abs(x)<g/2?well:h;
+    side(x,k*d/2+k*.027,.44,base,top-base,0xc0c8c9,7);
+   }
   }
-  // West entrance portico flanks a twelve-bay glazed lobby.
-  const L=-w*.5,v=(716.9-cy)*my;
-  box(L-.47,v,.937,27.8,.551,6.32,iron);
-  end(L-.953,v,27.66,.55,6.28,glass,14);
-  for(let j=-6;j<=6;j++)box(L-1.006,v+j*2.28,.294,.192,.41,6.51,nickel);
-  box(L-3.17,v,6.7,30.23,6.88,.646,pearl);
-  box(L-6.46,v,.151,29.88,6.91,.169,amber,18);
-  box(L-4.73,v,9.49,30,.237,.136,limestone,3);
-  for(const j of sides){
-   for(const e of [5.72,13.23])box(L-5.68,v+j*e,.46,.45,.373,6.52,0x796e63);
-   box(L-1.13,v+j*1.074,.138,2.094,.41,3.551,0x2f454e,14);
-   box(L-1.27,v+j*.238,.14,.11,1.05,1.74,bronze);
-   lampPool(X(cx)+L-3.43,Y(cy)+v+j*8.94,5.6,.48);
+  // Recessed entrance screens in the two apertures. The outer mullions
+  // support the long south lintel, with a clear route down the middle.
+  function screen(width,depth,count,westSide=false){
+   const panel=(i,j,w,d,z,a,c,s=7)=>westSide?
+    box(west-j,entry+i,d,w,z,a,c,s):box(i,south+j,w,d,z,a,c,s);
+   const step=width/count;
+   panel(0,-depth/2,width,depth+.56,.279,.078,limestone,3);
+   panel(0,-depth+.094,width,.18,.36,lintel-.37,glass,14);
+   panel(0,-depth+.206,width,.07,4.26,1.56,0xfac689,18);
+   for(let i=0;i<=count;i++){
+    const x=step*(i-count/2);
+    panel(x,-depth+.261,.164,.23,.356,lintel-.356,nickel);
+    if(!westSide&&i>0&&i<count&&i%3===0){
+     panel(x,-.58,.4,.54,.356,lintel-.356,0xa89981);
+     panel(x,-.58,.57,.67,.356,.68,stone,3);
+    }
+   }
+   panel(0,-depth+.276,width,.248,4.08,.21,iron);
+   panel(0,-.26,width,.15,lintel-.17,.16,bronze);
+   panel(0,-.84,width,.13,lintel-.046,.03,amber,18);
+   for(const k of sides){
+    panel(k*1.13,-depth+.321,2.11,.112,.37,3.63,0x354a53,14);
+    panel(k*.22,-depth+.424,.088,.11,1.06,1.51,bronze);
+   }
+   const pools=westSide?2:6;
+   for(let i=0;i<pools;i++){
+    const x=width*((i+.5)/pools-.5);
+    if(westSide)lampPool(X(cx)+west-1,Y(cy)+entry+x,6.8,.82);
+    else lampPool(X(cx)+x,Y(cy)+south+.7,8.3,.6);
+   }
   }
-  for(const k of sides)for(const row of [-.37,-.19,.199,.387]){
-   const x=k*w/2,y=row*d;
-   end(x+k*.193,y,3.7,.453,3.66,iron);
-   end(x+k*.243,y,3.34,.5,3.38,glass,14);
-   box(x+k*1.03,y,2.24,4.49,4.06,.276,pearl);
-   box(x+k*1.12,y,2.4,4.79,.276,.093,stone,3);
-  }
+  screen(opening,recess,21);
+  screen(span,inset,5,true);
+  // A flush entrance faces the planted north court below the open slot.
+  side(0,north-.034,g-.21,.34,5.77,glass,14);
+  for(let i=-3;i<=3;i++)box(i*g/7,north-.101,.23,.237,.34,5.8,nickel);
+  cover(0,north-.9,g+.25,2.04,6.11,.279,bronze);
+  lampPool(X(cx),Y(cy)+north-1.4,7,.57);
  }
 
  // Low single-storey research pavilions. Raised white roofs have shallow
  // central ridges; the ridge turns a quarter turn on two of the six.
- function research(u,v,W,D,h,angle=0){
+ function research(u,v,W,D,h,angle,doors){
   close(u,v,W+3,D+3);
   const rotate=abs(sin(angle))>.5,w=rotate?D*my:W*mx,d=rotate?W*mx:D*my;
-  const {box,face,side,end,P}=frame(u,v,angle);
+  const {box,cover,face,side,end,P}=frame(u,v,angle);
   const rise=min(1.76,.047*d),width=w+.89,depth=d+.94;
   const n=ceil(w/3.34),ny=ceil(d/3.36);
   const pillar=0xb8aba0;
@@ -370,18 +403,25 @@ export function houstonSouth(api,assets,plan){
   box(0,0,w-.86,d-.88,.385,h-.39,glass,14);
   box(0,0,w+.09,d+.1,.382,.51,0x7e7467,3);
   box(0,0,w+.12,d+.13,h-1.38,.83,0x776958);
-  box(0,0,width,depth,h-.53,.54,pearl);
+  cover(0,0,width,depth,h-.53,.53,pearl);
   for(const k of sides){
    const e=k*d/2,x=k*w/2;
-   // A separate triangular end closure avoids a slit when viewed from below.
-   withFinish(7,()=>tri(P(x,-d/2,h),P(x,d/2,h),P(x,0,h+rise),nickel));
-   const roof=(a,b,z=0)=>[a,k*b*depth/2,h+.013+rise*(1-b)+z];
-   face(roof(-width/2,0),roof(width/2,0),roof(width/2,1),roof(-width/2,1),0xe5e5df,0);
-   for(const j of sides)face(roof(j*width/2,0),roof(j*width/2,1),[j*width/2,k*depth/2,h-.15],[j*width/2,0,h-.15],pearl);
-   for(let i=1;i<2*n;i++){
-    const a=width*(i/(2*n)-.5);
-    face(roof(a,0,.039),roof(a+.079,0,.039),roof(a+.079,1,.039),roof(a,1,.039),0xbdc2c3);
+   // A dark folded verge surrounds each white panel field on plates 2
+   // and 14. Follow the gable all the way down to the two eave gutters.
+   const roof=(a,b,z=0)=>[a,k*b*depth/2,h+rise*(1-b)+z];
+   const strip=(l,r,c)=>face(roof(l,0),roof(r,0),roof(r,1),roof(l,1),c,0);
+   for(let i=0;i<2*n;i++){
+    const a=width*(i/(2*n)-.5),b=a+width/(2*n);
+    strip(a,b-.115,0xedece6);
+    strip(b-.115,b,0xb7bdbf);
    }
+   for(const j of sides){
+    const a=j*width/2,b=a-j*.54;
+    withFinish(7,()=>tri(P(...roof(a,0)),P(...roof(a,1)),P(a,0,h),nickel));
+    face(roof(a,0,.27),roof(a,1,.27),roof(b,1,.27),roof(b,0,.27),iron);
+    for(const p of [a,b])face(roof(p,0,.27),roof(p,1,.27),roof(p,1),roof(p,0),0x736e65);
+   }
+   cover(0,k*(depth/2-.2),width+.12,.67,h-.18,.49,0x78736c,7,iron);
    for(let i=0;i<=n;i++){
     const a=(w-.42)*(i/n-.5);
     if(i%3===0||i===n)box(a,e-k*.2,.37,.67,.87,h-1.38,pillar);
@@ -395,29 +435,33 @@ export function houstonSouth(api,assets,plan){
    end(x-k*.241,d*.2,d*.19,.84,h-1.72,0x877366,15);
    for(let i=0;i<6;i++)end(x-k*.187,d*(.12+i*.031),.164,.84,h-1.71,0xc2b1a0);
    box(x,0,.191,d,h-.91,.114,0x977457);
-   for(const unit of [0,1]){
-    const D=unit?w:d;
-    const Q=(a,b,w,d,h,H,c,s=7)=>unit?box(k*(D*.5+b),a,d,w,h,H,c,s):box(a,k*(D*.5+b),w,d,h,H,c,s);
-    // Paired glass sliders, recessed vestibules and cantilever canopies.
+  }
+  // The walks meet specific faces, sometimes off centre. Each doorway
+  // uses the same local axes as its canopy, regardless of roof direction.
+  for(const [edge,offset=0] of doors){
+    const endWall=abs(edge)===2,k=Math.sign(edge),r=(endWall?w:d)/2;
+    const Q=(a,b,w,d,h,H,c,s=7,draw=box)=>endWall?
+     draw(k*(r+b),offset+a,d,w,h,H,c,s):draw(offset+a,k*(r+b),w,d,h,H,c,s);
     Q(0,1,7.43,3.36,.16,.231,stone,3);
     Q(0,-.171,4.92,.361,.391,3.86,iron);
     for(const j of sides){
      Q(j*.94,.044,1.795,.19,.423,3.57,0x41515c,14);
      Q(j*.203,.214,.091,.103,1.16,1.24,bronze);
     }
-    Q(0,1.1,7.41,3.4,3.976,.38,0x93806c);
+    Q(0,1.1,7.41,3.4,3.976,.38,0x93806c,7,cover);
     Q(0,2.832,6.93,.064,4.015,.081,amber,18);
-   }
+    const [x,y]=endWall?P(k*(r+1.85),offset):P(offset,k*(r+1.85));
+    lampPool(x,y,4.8,.43);
   }
-  box(0,0,width,.365,h+rise-.038,.141,pearl);
+  box(0,0,width-1.08,.365,h+rise-.038,.141,pearl);
  }
  // The four members of the north crescent sit at two different angles.
  function northCourt(){
   for(const k of sides)for(const outer of [false,true]){
    const u=700.3+k*(outer?17.43:6.14),v=outer?665.88:669.22;
-   const a=k*(outer?-1.04:.215),w=(outer?7.21:10.23)*mx,d=(outer?3.68:4.28)*my,h=10.76;
+   const a=k*(outer?-1.068:.253),w=(outer?8.02:10.13)*mx,d=(outer?3.78:3.79)*my,h=11.94;
    close(u,v,outer?10.4:12.35,outer?10.43:8.06);
-   const {P,box,side,end}=frame(u,v,a);
+   const {P,box,cover,side,end}=frame(u,v,a);
    const count=outer?5:7;
    shadow(X(u),Y(v),w*.72,d*.86,a);
    box(0,0,w+3.8,d+3.8,.22,.17,stone,3);
@@ -425,26 +469,26 @@ export function houstonSouth(api,assets,plan){
    for(let sideK of sides){
     const b=sideK*d*.5;
     for(const j of [0,1]){
-     const z=1.16+4.61*j;
-     end(sideK*(w/2+.053),0,d*.638,z,2.98,glass,1);
+     const z=1.16+5.23*j;
+     end(sideK*(w/2+.053),0,d*.638,z,3.37,glass,1);
      for(let i=0;i<count;i++){
       const span=(w-1.26)/count,x=span*(i-(count-1)*.5);
-      side(x,b+.085*sideK,span-.58,z,3.1,glass,14);
-      side(x,b+.125*sideK,.12,z,3.1,iron);
+      side(x,b+.085*sideK,span-.58,z,3.42,glass,14);
+      side(x,b+.125*sideK,.12,z,3.42,iron);
       side(x,b+.13*sideK,span-.58,z+.269,.081,nickel);
       box(x,b+.261*sideK,span-.489,.61,z-.174,.188,0xaf9b89);
      }
     }
     for(let i=1;i<count;i++)box((w-1.26)*(i/count-.5),b+.096*sideK,.458,.396,.397,h-.419,0xb08968,8);
     side(0,b+.23*sideK,4.096,.39,3.9,glass,14);
-    box(0,b+1.23*sideK,6.95,2.86,4.31,.271,bronze);
+    cover(0,b+1.23*sideK,6.95,2.86,4.31,.271,bronze);
     for(let j of sides)box(j*3.16,b+2.26*sideK,.207,.207,.39,4.02,iron);
-    end(sideK*(w/2+.09),0,.18,1.17,7.48,iron);
+    end(sideK*(w/2+.09),0,.18,1.17,8.62,iron);
     const [X0,Y0]=P(0,b+1.85*sideK);
     lampPool(X0,Y0,4.7,.58);
    }
-   box(0,0,w+.57,d+.65,4.916,.35,0x977155);
-   box(0,0,w+.8,d+.8,h,.728,pearl,0);
+   cover(0,0,w+.57,d+.65,5.36,.35,0x977155);
+   cover(0,0,w+.8,d+.8,h,.728,pearl,0);
    for(const j of sides){
     box(j*w/2,0,.32,d+.43,h+.71,.28,nickel);
     box(0,j*d/2,w+.47,.32,h+.71,.28,nickel);
@@ -466,36 +510,45 @@ export function houstonSouth(api,assets,plan){
    for(let j=0;j<13;j++)bush(700.4+k*(2.58+.545*j),663.1,2.45,1.35+.72*rand(),0,.367);
   }
  }
- function utility(u,v,w,d,h){
-  close(u,v,w+2.75,d+2.75);
-  const {box,side,end}=frame(u,v);
-  const W=w*mx,D=d*my;
-  box(0,0,W+2.86,D+2.86,.269,.1,aggregate,3);
-  box(0,0,W,D,.362,h-.36,0xaa9881,15);
-  box(0,0,W+.49,D+.52,h,.542,pearl,0);
-  for(const k of sides){
-   side(0,k*(D/2+.051),W*.55,.384,3.7,0x717b78,0);
-   end(k*(W/2+.051),0,D*.68,1.67,1.76,glass,14);
+ // The two marsh drives have different, stepped service footprints.
+ // Each outline starts on its north edge and ends with the west return.
+ function utility(ring,h,color=pearl,vent){
+  const us=ring.map(p=>p[0]),vs=ring.map(p=>p[1]);
+  const l=min(...us),r=max(...us),n=min(...vs),s=max(...vs);
+  close((l+r)/2,(n+s)/2,r-l+2.75,s-n+2.75);
+  const wall=(z,t,c,m)=>withFinish(m,()=>connect(
+   ring.map(([u,v])=>pt(u,v,z)),ring.map(([u,v])=>pt(u,v,t)),c
+  ));
+  wall(.095,.42,aggregate,3);
+  wall(.42,h,0xaa9881,15);
+  wall(h,h+.48,color,7);
+  planar(ring,h+.48,color,0);
+  const x=ring[1][0]-l,y=ring.at(-1)[1]-n;
+  frame(l+x/2,n).side(0,-.04,x*mx*.46,.42,3.41,0x717b78,0);
+  frame(l,n+y/2).end(-.04,0,y*my*.59,1.64,1.72,glass,14);
+  if(vent){
+   const {box}=frame(...vent);
+   box(0,0,4.86,3.78,h+.48,.49,nickel);
+   for(const k of sides)box(k*1.14,0,1.97,3.28,h+.97,.05,iron);
   }
-  box(-.13*W,D*.17,W*.25,D*.21,h+.54,.53,nickel);
-  for(const k of sides)box(-.13*W+k*.066*W,D*.17,W*.087,D*.156,h+1.07,.014,iron);
  }
  function buildings(){
   workshop();
   northCourt();
-  research(595.2,718.45,5.96,6.2,5.62,PI/2);
-  research(610.9,731.45,9.75,8.78,6.64,PI);
-  research(618.35,705.97,9.69,8.06,6.85);
-  research(640.32,702.57,16.21,14.18,8.96);
-  research(637.06,727.63,13.18,12.02,7.07,PI/2);
-  research(645.19,745.94,6.17,6.11,5.48,PI);
+  // Door addresses ±1 use the eaves, ±2 the gable ends.
+  research(595.07,718.27,6.24,6.31,5.62,PI/2,[[-1]]);
+  research(610.76,731.52,9.8,8.99,6.64,PI,[[1]]);
+  research(618.36,705.74,9.6,8.13,6.85,0,[[-1],[1],[2]]);
+  research(640.08,702.31,16.61,14.57,8.96,0,[[-2,3.49*my],[1,-.48*mx]]);
+  research(637.25,727.53,13.01,12.09,7.07,PI/2,[[-2,-2.35*mx],[2,-3.68*mx]]);
+  research(645.02,745.83,6.29,5.8,5.48,PI,[[1]]);
   // Service buildings at the two outer drives, separate from the research courts.
   paint(489.8,759.1,19,12,.267,0x968f82);
-  utility(489.8,758.06,5.86,7.1,5.14);
-  utility(494.32,763.3,2.59,3.9,4.28);
-  planar([[837.2,697.1],[849,696.6],[850.9,714],[837.1,715.8]],.265,0x8a8b72,2);
-  utility(841.44,711.19,6.7,9.07,5.04);
-  utility(845.71,699.64,6.24,5.09,5.37);
+  utility([[487.2,754.2],[494.9,754.2],[494.9,757],[491.2,757],[491.2,762.1],[487.2,762.1]],5.14);
+  utility([[492.6,759.5],[495.2,759.5],[495.2,765.3],[492.6,765.3]],4.28);
+  planar([[837.2,697.1],[849,696.6],[850.9,714],[846.1,717.8],[838.3,717.7],[837.1,715.8]],.265,0x8a8b72,2);
+  utility([[837.6,706.2],[845.4,706.2],[845.4,716.6],[839.2,716.6],[839.2,710.8],[837.6,710.8]],5.04,pearl,[841.7,711.5]);
+  utility([[842.6,696.7],[849.6,696.7],[849.6,703],[845.3,703],[845.3,701.9],[842.6,701.9]],5.37,0xd6c3aa,[847.4,698.5]);
  }
 
  // Parked cars use a short body loft and separate wheel discs. They

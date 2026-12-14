@@ -1,8 +1,8 @@
 // Pittsburgh Innovation Hub. The courtyard, lab and shell share one level.
 // The glass follows an ellipse. A second, fuller curve defines the shell
 // so the depth of the window reveal changes continuously around the arch.
-import {hubLab} from '../hub-lab.js?v=7';
-import {hubPlaza} from '../hub-plaza.js?v=7';
+import {hubLab} from '../hub-lab.js?v=8';
+import {hubPlaza} from '../hub-plaza.js?v=8';
 
 const {PI,cos,sin,asin,hypot,atan2,max,min}=Math,rad=PI/180;
 const cx=-3.48,cy=-18.60,rx=6.20,ry=6.27,top=6.445;

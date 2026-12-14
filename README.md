@@ -4,7 +4,9 @@
 
 Explore **40 locations in 17 states** from state-backed U.S. Space Academy proposals. Choose from **304 exterior views** and **38 interiors**, then compare the models with aerial photography and the published artwork.
 
-All 40 models include new details you can inspect from above or at ground level. Follow the creek trail in Colorado Springs, walk through Tempe’s courtyard or explore the hangars and flight apron at Ellington Airport.
+Start with [Bayou approach](https://anaypandit.github.io/space-academy-atlas/#tx/view/5) and choose **Compare** to check the ten entrance frames and open western courtyard against the Texas drawing. In [Water gardens](https://anaypandit.github.io/space-academy-atlas/#tx/view/4), look through the skylight at the two arches above the canal.
+
+The [campus geometry guide](docs/geometry.md) lists the evidence and limitations for all 40 models. It includes the measured differences between selected roof and arch points and the Houston artwork.
 
 [![The model of Mesa’s entrance, with copper roofs, two flags and an observation tower](docs/mesa.jpg)](https://anaypandit.github.io/space-academy-atlas/#mesa/view/1)
 
@@ -97,6 +99,8 @@ The atlas covers 16 main locations, 11 alternatives, four Indiana candidates and
 - **27 illustrative models** show possible layouts or reuse of existing facilities where architectural evidence is limited. Some pins represent a wider area. Each site panel explains the location choice and links to its sources.
 - **142 gallery entries** cover 132 distinct proposal images. Each location also has a USGS aerial. Of these entries, 131 link to a corresponding 3D stop. The remaining 11 are reference graphics, regional maps or off-site material. The viewer loads a preview followed by the largest available copy and shows its pixel dimensions.
 
+This review updated exterior geometry at 35 locations, including existing landmarks on illustrative sites. Coffee County and the four Nevada alternatives retain their illustrative layouts because the available material gives no verifiable building outline. Eleven room views received structural revisions.
+
 The models omit pedestrians and crowds. Fixed sculptural memorials remain. The gallery and the original side of each comparison keep the published artwork intact.
 
 This independent visualization does not establish final designs, parcel boundaries, site selection or agency endorsement. Aerial imagery can predate a proposal. Landscaping, vehicles, lighting and reflections are illustrative.
@@ -119,6 +123,8 @@ Use Node.js 22.12 or newer from the repository root. After adding a room or chan
 node scripts/build-rooms.mjs --check
 node scripts/build-overviews.mjs --check
 node tests/atlas.mjs
+node tests/alignment.mjs
+node tests/houston.mjs
 node tests/routing.mjs
 node tests/gestures.mjs
 node tests/scenes.mjs
@@ -150,5 +156,7 @@ GitHub Pages serves the root of the `gh-pages` branch. Publish the contents of `
 ## Sources and credits
 
 Proposal artwork belongs to its credited creators. The gallery and [site records](dist/data.json) link to the respective publications. Imagery is provided by [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) and contributors, [USGS National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer) and [USGS 3DEP](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer). Street data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Boundaries from [Natural Earth](https://www.naturalearthdata.com/).
+
+Building outlines were also checked against [Microsoft building footprints](https://github.com/microsoft/USBuildingFootprints) via Utah UGRC and WVGISTC under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). See the [geometry guide](docs/geometry.md#sources-and-checks) for additional sources.
 
 Surface and sky textures from [Poly Haven](https://polyhaven.com/), including [Kloppenheim 05](https://polyhaven.com/a/kloppenheim_05_puresky) and [Kloppenheim 06](https://polyhaven.com/a/kloppenheim_06_puresky). Plantings use generated textures. Bundled software includes [MapLibre GL JS](dist/maplibre-license.txt), [Three.js](dist/three-license.txt) and [Inter](dist/inter-license.txt).

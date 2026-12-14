@@ -523,8 +523,25 @@ function atrium(api){
   }
   const floorEdge=z=>api.rect(cx,-14.6,17.6,43.4,0,z);
   const opening=(floor,z,extra=0)=>{
-    const [side,near,far,r]=[[2.95,8.41,29.17,1.463],[3.257,-1.27,30.06,1.844],[3.768,1.751,30.461,1.882]][floor];
-    return rounded(cx,-(near+far)/2,2*(side+extra),far-near+2*extra,r+extra,z,11)
+    const [side,near,far,r]=[[2.95,8.41,29.17,1.463],[3.257,1.84,30.06,1.844],[3.768,4.85,30.461,1.882]][floor];
+    const loop=rounded(cx,-(near+far)/2,2*(side+extra),far-near+2*extra,r+extra,z,11);
+    if(!floor)return loop;
+    // At the near end the two upper galleries turn in over the oak
+    // wall at different stations. The east edge still meets the stair.
+    const end=floor===1?8.4:12.4;
+    const sweep=([x,y,z])=>{
+      const u=Math.max(0,Math.min(1,(end+y)/(end-near)));
+      return [x+2.48*u*u*(2-u)*(cx+side+extra-x)/(2*(side+extra)),y,z]
+    };
+    const path=[];
+    for(let j=0;j<loop.length;j++){
+      const a=loop[j],b=loop[(j+1)%loop.length];
+      path.push(sweep(a));
+      if(a[1]-b[1]>end-near){
+        for(let k=1;k<=14;k++)path.push(sweep(mix(a,b,k/14*(end+a[1])/(a[1]-b[1]))));
+      }
+    }
+    return path
   };
   for(let j=0;j<3;j++){
     const z=j*F;
@@ -634,7 +651,7 @@ function atrium(api){
     const input=points.map(x=>mix(x,center,inset));
     let out=[];
     for(let j=0;j<3;j++){
-      const b=input[j],a=mix(b,input[(j+2)%3],.238),c=mix(b,input[(j+1)%3],.238);
+      const b=input[j],a=mix(b,input[(j+2)%3],.39),c=mix(b,input[(j+1)%3],.39);
       for(let l=0;l<=12;l++){
         const t=l/12;
         out.push([...mix(mix(a,b,t),mix(b,c,t),t),height])
@@ -642,17 +659,18 @@ function atrium(api){
     }
     return out
   }
-  const cuts=[];
-  for(let i=0;i<6;i++){
-    let t=-36.05+i*7.115,b=t+7.115,L=cx-4.924,R=cx+4.924;
-    if(i%2)[L,R]=[R,L];
-    for(let points of [[[L,t],[R,t],[L,b]],[[L,b],[R,t],[R,b]]]){
-      const a=triangleLight(points,.044,zc),h=triangleLight(points,.078,zc+.192),
-        k=triangleLight(points,.091,zc+.193),d=triangleLight(points,.113,zc+.553);
-      cuts.push(a);
-      band(a,h,0xece8e0);band(h,k,0xb4aca7,7);band(k,d,0xe9e8eb);
-      cap(d,0xc5d4e6,18)
-    }
+  // AZ14 has a single run of alternating diagonal webs, with the
+  // rounded apex of each light opposite the next one's long edge.
+  const cuts=[],L=cx-4.72,R=cx+4.72,nodes=[[L,-35.98]];
+  for(let i=0;i<8;i++)nodes.push([i%2?L:R,-34.62+5.30*i]);
+  nodes.push([R,6.75],[L,6.75]);
+  for(let i=2;i<nodes.length;i++){
+    const points=nodes.slice(i-2,i+1);
+    const a=triangleLight(points,.060,zc),h=triangleLight(points,.090,zc+.192),
+      k=triangleLight(points,.103,zc+.193),d=triangleLight(points,.137,zc+.553);
+    cuts.push(a);
+    band(a,h,0xece8e0);band(h,k,0xb4aca7,7);band(k,d,0xe9e8eb);
+    cap(d,0xd6e4f3,18)
   }
   plate(floorEdge(zc),cuts,0xe3deda);
   for(let i=0;i<31;i++)box(cx,5.673-i*1.358,10.376,.088,zc+.451,.06,0xbec7d2,7);
@@ -738,8 +756,9 @@ function atrium(api){
   // Deep recessed wood alcoves with canted jambs and rounded reveals.
   function alcove(y,w,z){
     const x=cx+7.218;
-    const opening=rounded(y,z+1.564,w,2.757,.421,0,6).map(([u,v])=>[x+(v-z-1.55)*.234,u,v]);
-    const outer=rounded(y,z+1.69,w+.56,3.373,.053,0,6).map(([u,v])=>[x+(v-z-1.55)*.234,u,v]);
+    const jamb=([u,v])=>[x-(v-z-1.55)*.207,u,v];
+    const opening=rounded(y,z+1.564,w,2.757,.421,0,6).map(jamb);
+    const outer=rounded(y,z+1.69,w+.56,3.373,.053,0,6).map(jamb);
     const depth=opening.map(([,u,v])=>[x+1.147,u,v]);
     band(outer,opening,plaster);
     band(opening,depth,0xa47658,19);face(depth,0xd9ccbf);

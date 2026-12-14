@@ -89,12 +89,31 @@ function flag(api,k,point,dim=false){
 function mall(api,k,balcony=false){
  const {tree,shrub,signage}=api;
  const {rand,pick,box,rod,face,ball}=k;
- const y0=balcony?-117:-20.6,far=balcony?554:185;
+ const y0=balcony?-117:-20.6,far=balcony?645:185;
  const width=balcony?11:4.62, h0=balcony?-17:0;
  const c=y=>balcony?.192*y:0;
  const left=(a,b,z)=>[c(b)+a,b,z+h0];
  const tile=(x,X,y,Y,z,color,m=9)=>face(left(x,y,z),left(X,y,z),left(X,Y,z),left(x,Y,z),color,m);
  const grass=balcony?0x95a359:0x9eaf72;
+ // The academic wings seen from the hall have rounded floor plates.
+ // Carry each radius through the glazed corners, sun shelves and parapet.
+ function terrace(x,y,w,d,z,h,color,a,material=9){
+  const p=k.local(x,y,a,z),r=Math.min(.136*w,.17*d,balcony?3.7:1.24);
+  const rim=[];
+  for(let corner=0;corner<4;corner++)for(let j=0;j<=4;j++){
+   const t=(corner+j/4)*pi/2;
+   const u=(corner===0||corner===3?1:-1)*(w/2-r),v=(corner<2?1:-1)*(d/2-r);
+   rim.push(p(u+r*cos(t),v+r*sin(t)));
+  }
+  const top=rim.map(([X,Y])=>[X,Y,z+h]);
+  api.withFinish(material,()=>{
+   api.connect(rim,top,color);
+   for(let i=1;i<top.length-1;i++){
+    api.tri(top[0],top[i],top[i+1],color);
+    if(h<1)api.tri(rim[0],rim[i+1],rim[i],color);
+   }
+  });
+ }
  // Cut the water out of the paving. At the far end of the avenue even a
  // few centimetres of separation may fit in a single depth-buffer value.
  tile(-far*1.35,far*1.35,-far*1.45,-far,-.18,grass,2);
@@ -137,7 +156,7 @@ function mall(api,k,balcony=false){
     // Plantings beyond the large window sit lower than the auditorium.
     for(let a=0;a<8;a++){
      const u=x+(rand()-.5)*13,v=y+(rand()-.5)*21,h=4.1+3.9*rand(),b=4+3.1*rand();
-     if(s===1&&i>=3&&i<=7)continue;
+     if(s===1&&i>=7&&i<=11)continue;
      const leaf=pick([0x587345,0x91a658,0x516346,0x626d41,0x778e55]);
      ball([u,v,h0+h],b*.76,b*.78,b*.83,leaf,5,3,2);
      shrub(u,v,h0+h-3,b*1.7,b*1.28,a%4);
@@ -158,12 +177,12 @@ function mall(api,k,balcony=false){
   // Layered, shaded glazed terraces and sun fins.
   for(let j=0;j<(balcony?5:6);j++){
    const d=balcony?83:19,y=y0-d*(j+.42);
-   const x=c(y)+s*((balcony?72:21)+((j%2)?1.8:0)),
-     w=balcony?44:10,stories=balcony?(j%2?4:3):2,h=balcony?5.1:3.02,a=balcony?-.19:0;
+   const x=c(y)+s*((balcony?72:23.1)+((j%2)?1.8:0)),
+     w=balcony?44:10,stories=balcony?(j%2?4:3):2,h=balcony?5.1:2.83,a=balcony?-.19:0;
    const p=k.local(x,y,a);
-   box(x,y,w,d*.9,h0,h*stories,0x51677b,a,1);
+   terrace(x,y,w,d*.9,h0,h*stories,0x51677b,a,1);
    if(balcony){
-    box(x,y,w-2.7,d*.919,h0+h*stories+.47,.45,0x7d9258,a,2);
+    terrace(x,y,w-2.7,d*.919,h0+h*stories+.47,.45,0x7d9258,a,2);
     for(let i=-3;i<=3;i++){
      const q=p(i*4.4,-d*.38);
      box(q[0],q[1],2.52,d*.075,h0+h*stories+.95,.38,0x406279,a,13)
@@ -171,12 +190,12 @@ function mall(api,k,balcony=false){
    }
    for(let l=0;l<=stories;l++){
     const z=h0+l*h;
-    box(x,y,w+2.15,d*.95,z+.03,.45,0xe5dfcf,a);
-    box(x,y,w+2.4,d*.955,z+.49,.088,0xaea592,a);
+    terrace(x,y,w+2.15,d*.95,z+.03,.45,0xe5dfcf,a);
+    terrace(x,y,w+2.4,d*.955,z+.49,.088,0xaea592,a);
     if(l>0){
      for(let m=0;m<3;m++){
       const q=p(-s*(w*.5+.51),0);
-      box(q[0],q[1],.47,d*.946,z-.28-m*(balcony?.38:.195),balcony?.146:.074,0xc9bba0,a)
+      box(q[0],q[1],1.13,d*.816,z-.28-m*(balcony?.38:.195),balcony?.146:.074,0xc9bba0,a)
      }
      if(balcony)for(let m=-3;m<=3;m++){
       const q=p(m*w*.133,d*.453);
@@ -184,7 +203,7 @@ function mall(api,k,balcony=false){
      }
     }
     if(l>0&&(!balcony||j<2))for(let i=-6;i<=6;i++){
-     const q=p(-s*(w*.5+.12),i*d*.073);
+     const q=p(-s*(w*.5+.04),i*d*.066);
      box(q[0],q[1],balcony?.49:.116,balcony?.42:.105,z-h+.12,h,0xd2c9b9,a);
      if(l===stories&&!balcony)shrub(q[0],q[1],z+.62,1.26,.66+rand()*.5,i%2===0?0:1)
     }
@@ -200,27 +219,39 @@ function mall(api,k,balcony=false){
     const wing=(u,v,z,w,d,h,c,m=9)=>{
      const q=point(u,v,z);box(q[0],q[1],w,d,q[2],h,c,a,m)
     };
-    wing(0,0,0,64,24,16.5,0x415972,1);
-    wing(0,0,16.51,63,23,.42,0x8c995b,2);
+    terrace(x,y,64,24,h0,16.5,0x415972,a,1);
+    terrace(x,y,63,23,h0+16.51,.42,0x8c995b,a,2);
     for(let l=0;l<4;l++){
-     wing(0,0,5.51*l,66.8,26.8,.48,0xf2d1a4);
-     if(l)for(let b=0;b<3;b++)wing(0,12.8,l*5.5-.51-b*.48,66,.81,.21,0xbaa382);
+     terrace(x,y,66.8,26.8,h0+5.51*l,.48,0xf2d1a4,a);
+     if(l)for(let b=0;b<3;b++)wing(0,12.38,l*5.5-.51-b*.48,56.4,1.04,.21,0xbaa382);
     }
-    for(let i=-7;i<=7;i++)wing(i*4.41,12.3,0,.25,.45,16.44,0xf4d2a1)
+    for(let i=-6;i<=6;i++)wing(i*4.41,12.16,0,.25,.45,16.44,0xf4d2a1)
    }
   }
-  // Frame the far crossing with the central hall and its fanlight.
-  const gateY=-242,gx=c(gateY)+25;
-  box(gx,gateY,31,15,h0,20,0xddd1bb,-.19);
-  box(gx+1.54,gateY+7.68,26,.75,h0,17,0xc59e69,-.19,13);
-  const fan=t=>[gx+2+12.7*cos(t),gateY+8.92-2.42*cos(t),h0+4+12.7*sin(t)];
-  for(let j=0;j<19;j++){
-   const p=fan(j*pi/19);
-   rod(p,fan((j+1)*pi/19),.53,0x665d52);
-   rod([gx+2,gateY+8.92,h0+4],p,.14,0xffdda1,4)
+  // The chapel opposite the parade court is small in FL5. Use the
+  // saddle and pointed arch in FL125, in this view's pool coordinates.
+  const gateY=-329,gx=c(gateY)+32.15,site=k.local(gx,gateY,-.19,h0);
+  const p=(x,y,z)=>site(x*.5,y*.5,z*.5);
+  box(gx-2.89,gateY-15.12,21.6,31.1,h0,1.605,0xe4dbcd,-.19);
+  for(const s of side){
+   const arch=(t,r=0,y=0)=>p(s*(17.62+r)*t,y,3.21+(22.48+r)*sqrt(1-.61*t-.39*t*t));
+   const foot=t=>p(s*17.62*t,-1.33,3.21);
+   const fold=(t,v)=>{
+    const mid=sin(pi*v),width=22.24-1.11*v+1.64*mid;
+    return p(s*width*t,-61.82*v,27.96+1.07*t*t+mid*(5.64-23.21*t*t));
+   };
+   for(let j=0;j<16;j++){
+    const t=j/16,u=(j+1)/16;
+    face(foot(t),foot(u),arch(u,0,-1.33),arch(t,0,-1.33),0xeebc79,18);
+    face(arch(t,0,-1.33),arch(u,0,-1.33),arch(u),arch(t),0xa78055);
+    face(arch(t),arch(u),arch(u,1.48),arch(t,1.48),0xffe2ae,18);
+    face(arch(t,1.48),arch(u,1.48),fold(u,0),fold(t,0),0xf2e6d8);
+    if(j%2===0)rod(foot(t),arch(t,0,-1.33),.072,0x956d4a,4);
+    for(let v=0;v<8;v++)face(fold(t,v/8),fold(u,v/8),fold(u,(v+1)/8),fold(t,(v+1)/8),0xede9e2);
+    face(fold(1,t),fold(1,u),p(s*19.1,-61.82*u,3.21),p(s*19.1,-61.82*t,3.21),0xded6ca);
+   }
   }
-  for(const s of side)box(gx+2+s*12.7,gateY+8.92-s*2.42,.87,.87,h0,4,0x665d52);
-  box(c(-208),-208,42,4,h0+.27,1.22,0xf5e0bb);
+  box(c(-344),-344,43,4,h0+.27,1.22,0xf5e0bb,-.19);
   // A narrow strip of distant sky through the oculus preserves the launch
   // cloudscape. All foreground buildings, landscaping and the pool are 3D.
   const at=(u,v)=>[(u-1000)*686/1245,-686,10.36+(440-v)*686/1245];

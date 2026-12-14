@@ -457,13 +457,18 @@ function auditorium(api){
  const {box,face,beam,frame}=studio(api);
  const {signage,screenPanel,shrub,lampPool}=api;
  const span=y=>7.035+.28*y, spring=.87;
- const ar=(r,v,t)=>[r*sin(t),v,spring+.887*r*cos(t)];
+ // TX10 pinches in at the proscenium while keeping the full height of
+ // the crown. Carry that change into the returns and the blue surround.
+ const inset=v=>.40*clamp(1-v/6.5,0,1);
+ const ar=(r,v,t)=>[(r-inset(v)*clamp((r-6.03)/1.04,0,1))*sin(t),v,spring+.887*r*cos(t)];
  const ribs=20, pitch=1.37;
+ const taper=t=>.65+.35*cos(t)**2;
  const hoop=(v,w,r,tint,lit=false)=>{
   for(let j=0;j<54;j++){
    const a=-PI/2+j*PI/54,b=-PI/2+(j+1)*PI/54;
    const outer=r+.43;
-   const point=(r,u,t)=>ar(r,v+u,t);
+   // The exposed edges of the timber get narrower towards the sill.
+   const point=(r,u,t)=>ar(r,v+u*taper(t),t);
    face(point(r,0,a),point(r,0,b),point(r,w*.81,b),point(r,w*.81,a),tint,19);
    face(point(r,w*.81,a),point(r,w*.81,b),point(r,w,b),point(r,w,a),blend(tint,0xffbc6a,.27),19);
    face(point(outer,0,a),point(outer,0,b),point(outer,w,b),point(outer,w,a),0xc09772,19);
@@ -480,15 +485,15 @@ function auditorium(api){
   }
  };
  for(let i=0;i<=ribs;i++){
-  const y=.19+pitch*i, R=span(y),w=.805;
-  hoop(y,w,R,[0xbc8258,0xb97e52,0xbf845a,0xb67c50][i%4],true);
+  const y=.19+pitch*i, R=span(y),w=.805*taper(PI/2);
+  hoop(y,.805,R,[0xbc8258,0xb97e52,0xbf845a,0xb67c50][i%4],true);
   for(const k of [-1,1]){
    const [base]=ar(R,y,k*PI/2);
    box(base+k*.218,y+w/2,.436,w,-1.51,2.39,0xd6a16c,19);
    box(base+k*.205,y+w/2,.476,w+.022,-.35,.907,0x935f3f,19);
    box(base+k*.205,y+w/2,.486,w+.025,.558,.036,0xf6d591,7);
    if(i===ribs)continue;
-   const join=(x,u,h)=>[k*(span(y+u)+x),y+u,h];
+   const join=(x,u,h)=>[k*(span(y+u)-inset(y+u)+x),y+u,h];
    face(join(.07,0,-1.53),join(.07,pitch,-1.53),join(.07,pitch,1.53),join(.07,0,1.53),0xd19a63,19);
    face(join(.049,0,1.5),join(.049,pitch,1.5),join(.049,pitch,1.61),join(.049,0,1.61),0x72482f);
    face(join(.04,0,1.61),join(.04,pitch,1.61),join(.36,pitch,1.61),join(.36,0,1.61),0xffdc9e,19);
@@ -497,14 +502,20 @@ function auditorium(api){
   if(i===ribs)continue;
   for(let j=0;j<54;j++){
    const a=-PI/2+j*PI/54,b=a+PI/54;
-   const pane=(d,t,off=0)=>ar(span(y+d)+.235+off,y+d,t);
-   const aperture=Math.min(18,10+Math.round(.61*i));
-   if(j>=aperture&&j<54-aperture){
-    face(pane(0,a),pane(0,b),pane(pitch,b),pane(pitch,a),
-     [0xaf744b,0xb57a51,0xbd8459][i%3],19);
-   }else{
-    face(pane(0,a),pane(0,b),pane(pitch,b),pane(pitch,a),0xc1c4b9,17);
-    if(j===aperture-1||j===54-aperture)beam(pane(0,a),pane(pitch,a),.036,0x936744,7);
+   // The glazed side bays climb well into the haunch of the vault.
+   // Seat the outer skin between both faces of the tapered glulam.
+   const pane=(d,t)=>ar(span(y+d)+.165,y+d,t);
+   // The openings close to a point on the garden side, while the far
+   // side of the photographed crown has a continuous timber soffit.
+   const head=t=>{
+    const height=t<0?Math.min(22,15+.87*i):Math.min(17,10+.57*i);
+    const f=clamp((height-27+Math.abs(t)*54/PI)/6,0,1);
+    return .805*taper(t)*(1-f)+pitch*f;
+   };
+   const A=head(a),B=head(b);
+   face(pane(0,a),pane(0,b),pane(B,b),pane(A,a),0xc1c4b9,17);
+   if(A<pitch||B<pitch){
+    face(pane(A,a),pane(B,b),pane(pitch,b),pane(pitch,a),[0xaf744b,0xb57a51,0xbd8459][i%3],19);
    }
   }
  }

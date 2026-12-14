@@ -2,27 +2,28 @@
 // garden follow the plan on plate 6. Plate 7 gives the section and materials.
 // Heights and the fit-out inside the doors are illustrative.
 export function terminal(api) {
-  const {quad, slab, axis, withFinish, signage, rnd,
+  const {quad, slab, axis, withFinish, signage, rnd, shrub,
     lampPool, marks, atelier} = api;
   const {PI, sin, cos, atan2, hypot, sqrt, max, min, ceil} = Math;
-  const rad = PI / 180, scale = .58, floor = .24, garden = 32.48;
-  const width = 15.15, spring = 2.5, crest = 17.2, gallery = 9.4;
+  const rad = PI / 180, scale = .58, floor = .24, garden = 57*scale;
+  const spring = 2.21, gallery = 7.15;
   const pearl = 0xe6e8eb, silver = 0xc6cbd0, frost = 0xffcd94;
   const nickel = 0x9b9fa8, brass = 0x977659, bronze = 0x51443e;
   const dark = 0x343a44, glass = 0x8aafbc, warm = 0xffc060;
   const size = 16;
   const wings = [
-    // End centre on plate 6, then angle and radius of the following cove.
-    [1238, 655, -66, 84, '03'],
-    [1350, 668, -22, 84],
-    [1372, 789,  35, 82],
-    [1296, 905,  93, 79],
-    [1173, 882, 147, 82],
-    [1117, 797, 198, 79, '01'],
-    [1139, 694, 245, 82, '02']
-  ].map(([x,y,end,radius,bay],i) => {
+    // Plan: lip centre, half-span, angle and radius of the next cove.
+    // The apron perspective sets each crown height independently.
+    [1238.7,653.7,27.5, -66.7,85,  14.35,'03'],
+    [1349.5,665.6,23.3, -23,  83,  12.45],
+    [1371.4,789.1,27.6,  35.5,82,  15.45],
+    [1296.8,903.6,27.5,  91.9,81.5,13.35],
+    [1173.9,883.3,27.4, 146.5,83.5,14.1],
+    [1116.8,796.4,27.2, 197.6,81.5,14.5,'01'],
+    [1139.1,692.5,27.7, 245.2,83.5,18.95,'02']
+  ].map(([x,y,w,end,radius,crest,bay],i) => {
     const angle = atan2(y-779,x-1237) + (i===6 ? PI*2 : 0);
-    return {angle, reach:hypot(x-1237,y-779)*scale,
+    return {angle, reach:hypot(x-1237,y-779)*scale, width:w*scale, crest,
       end:end*rad, radius:radius*scale, bay, main:i===2};
   });
   const polar = (r,a,z) => [r*cos(a),r*sin(a),z];
@@ -49,7 +50,7 @@ export function terminal(api) {
   // Normals projected from the ridge and garden meet the cove at right angles,
   // so a row of panels can turn continuously into the next wing.
   function side(wing,s,cove) {
-    const {angle,reach} = wing;
+    const {angle,reach,width,crest} = wing;
     const theta = s*(cove.end-angle);
     const fillet = (cove.radius*sin(theta)-width)/(1-sin(theta));
     const cx = (cove.radius+fillet)*cos(theta);
@@ -60,20 +61,23 @@ export function terminal(api) {
       const dx = max(0,cx-x), dy = cy-y;
       const d = hypot(dx,dy), run = d-fillet;
       const nx = dx/d, ny = dy/d;
+      // The two halves of each cove meet along a common section. Blend
+      // from that section into the measured width of the straight vault.
+      const span = 15.1+(width-15.1)*smooth((x-garden)/9);
+      const rise = (crest-13.75)*smooth((x-41)/(reach-44));
       const line = [], normal = [];
       for (let j=0; j<=size; ++j) {
         // Keep the spring line and lower glazing on the same courses all
         // around the building. Only the upper sheets fan into the oculus.
         const t = j/size;
-        const inset = width*(1-cos(t*PI/2))+(run-width)*smooth((t-.26)/.74);
+        const inset = span*(1-cos(t*PI/2))+(run-span)*smooth((t-.26)/.74);
         const X = x+nx*(run-inset), Y = y+ny*(run-inset);
         const r = hypot(X,Y);
         // Lower the spine toward the open oculus. The side arches rise
         // vertically from the sill and have a horizontal crown.
-        const rim = max(0,1-(r-garden)/15);
-        const apex = 15.35-(15.35-gallery)*rim*rim
-          +(crest-15.35)*smooth((r-47)/20);
-        const half = 13.2+(width-13.2)*smooth((r-garden)/8);
+        const rim = max(0,1-(r-garden)/14.25);
+        const apex = 13.75-(13.75-gallery)*rim*rim+rise;
+        const half = 13.2+(span-13.2)*smooth((r-garden)/8);
         const u = max(0,1-inset/half), v = sqrt(max(0,1-u*u));
         line.push(local(X,Y,spring+(apex-spring)*v));
         normal.push(local(nx*u,ny*u,v));
@@ -106,14 +110,17 @@ export function terminal(api) {
       // Wrap a rib along the loft. Its two offsets can differ to give
       // the inner frame a deep web without a separate mesh per section.
       function hoop(t,u,h,k,color,finish,lo=0,hi=size) {
+        // Split from the upper outer corner to the lower inner corner.
+        // This follows the short diagonal as courses spread across each
+        // cove and avoids a pronounced fold in the reflected sky.
         withFinish(finish,()=>{
           for(let j=lo; j<hi; ++j)
-            quad(pass(t,j,h),pass(t,j+1,h),pass(u,j+1,k),pass(u,j,k),color);
+            quad(pass(t,j+1,h),pass(u,j+1,k),pass(u,j,k),pass(t,j,h),color);
         });
       }
       function seam(j,t,w,h,col,finish=7) {
         const p = (o,f) => blend(o.at(j,h),o.at(j+1,h),f);
-        face(p(a,t),p(b,t),p(b,t+w),p(a,t+w),col,finish);
+        face(p(b,t),p(b,t+w),p(a,t+w),p(a,t),col,finish);
       }
 
       // Continuous polished floor, with a raised threshold and kick plate.
@@ -128,9 +135,19 @@ export function terminal(api) {
       // sill. Opal upper panels ease the transition into the metal crown.
       hoop(0,1,0,0,glass,17,0,3);
       hoop(0,1,0,0,0xe3bc8d,17,3,4);
-      hoop(0,1,0,0,i%4===1?0xd4a67b:0xe2b68b,18,4,5);
-      hoop(0,1,0,0,i%4===1?0xd8dee6:0xdfe3e9,7,5,10);
-      hoop(0,1,0,0,i%4===1?0xe6e7e9:pearl,7,10);
+      hoop(0,1,0,0,i%4===1?0xe19651:0xffbc72,18,4,5);
+      hoop(0,1,0,0,i%4===1?0xc7ac9e:0xe1c4b4,7,5,7);
+      hoop(0,1,0,0,i%4===1?0xbdbcc7:0xd8d5db,7,7,10);
+      hoop(0,1,0,0,i%4===1?0xe6e7e9:pearl,7,10,leaf?13:size);
+      if(leaf){
+        // At the inner turn of the shell, radial glazing bars continue
+        // down to a narrow band of clerestory lights over the concourse.
+        hoop(0,1,0,0,i%3?0xe1c3b2:0xead2be,7,13,15);
+        hoop(0,1,0,0,i%3?0xffc680:0xffe4b3,18,15,16);
+        hoop(.5,.529,.047,.047,brass,7,12,16);
+        seam(13,.01,.084,.041,nickel);
+        seam(15,.01,.079,.045,bronze);
+      }
       seam(1,.05,.07,.039,brass);
       seam(3,0,.09,.045,bronze);
       seam(4,0,.085,.048,bronze);
@@ -139,8 +156,8 @@ export function terminal(api) {
       seam(9,.02,.045,.054,nickel);
       seam(12,.02,.045,.054,silver);
       if (!leaf) {
-        seam(size-1,.77,.10,.066,nickel);
-        seam(size-1,.87,.13,.077,0x827769);
+        seam(size-1,.71,.12,.066,nickel);
+        seam(size-1,.83,.17,.077,0x725342);
       }
       if (nose) {
         // Recessed bronze reveal inside a double rolled perimeter fascia.
@@ -227,7 +244,7 @@ export function terminal(api) {
   // Transparent gable ends are inset below the lip on the public side.
   // Keep a clear opening between the entrance jambs.
   function gateHalf(gate,wing,s,local) {
-    const a = wing.angle, x = wing.reach-2.4;
+    const {angle:a,width,crest}=wing, x = wing.reach-2.4;
     const at = (v,z,xOff=0) => local(x+xOff,v,z);
     for (let j=0;j<size;++j) {
       const p = gate.at(j), q = gate.at(j+1);
@@ -253,6 +270,7 @@ export function terminal(api) {
     }
     const frame = atelier(0,0,a);
     for (const h of [3.6,4.36,7.05,9.7,12.15,14.47]) {
+      if(h>crest-.7)continue;
       const r = (h-spring)/(crest-spring);
       const w = width*sqrt(max(0,1-r*r))-.12;
       withFinish(7,()=>frame.box(x+.025,s*w/2,.21,w,h,.12,bronze));
@@ -303,7 +321,7 @@ export function terminal(api) {
       panel(p,q,.57,.67,brass);
       // The gallery has illuminated wall panels facing the garden.
       panel(P,Q,floor,8.5,0x72655c,19);
-      panel(polar(41.43,u,0),polar(41.43,v,0),.74,3.62,j%3===2?0xe6a85d:0xb59d83,18);
+      panel(polar(41.43,u,0),polar(41.43,v,0),.74,3.62,j%3===2?0xffba69:0xe2a66c,18);
       panel(polar(41.57,u,0),polar(41.57,v,0),4.7,8.1,0x58737e,14);
       panel(polar(41.41,u,0),polar(41.41,v,0),5.04,7.89,0x778891,14);
       panel(polar(41.39,u,0),polar(41.39,v,0),7.9,8.035,0xd8ae84,18);
@@ -330,6 +348,13 @@ export function terminal(api) {
       }
       post(p,u);
       if (last&&s===1) post(q,v);
+      if(j>1){
+        // Planted stone edge with a break at each of the seven passages.
+        beam(polar(29.2,u,0),polar(29.2,v,0),1.63,.226,.19,0x938160,15);
+        beam(polar(30.01,u,0),polar(30.01,v,0),.16,.228,.27,0xd7c1a2,15);
+        for(const t of [.24,.77])shrub(...polar(29.18,u+(v-u)*t,.412),1.71,
+          .53+.26*cos(11*u+3*t),j%4===1?2:j%3);
+      }
     } else {
       if (wing.bay) {
         // A recessed service-door pair faces the hangar.
@@ -350,8 +375,20 @@ export function terminal(api) {
       }
       lampPool(x[0],x[1],3.1,.56);
     }
-    for(const [h,dh,paint] of [[3.72,.2,bronze],[4.37,.17,brass],[6.86,.094,nickel],[9.13,.26,silver]])
-      beam(p,q,h>9?.62:.28,h,dh,paint);
+    for(const [h,dh,paint] of [[3.72,.2,bronze],[4.37,.17,brass],[5.84,.094,nickel],[gallery-.26,.26,silver]])
+      beam(p,q,h>6?.62:.28,h,dh,paint);
+    // A double projecting rim follows the opening above the glazed gallery.
+    const ring=(r,z,t)=>polar(garden+r,t,z);
+    const lip=(r,z,s,h,c,m=7)=>face(ring(r,z,u),ring(r,z,v),ring(s,h,v),ring(s,h,u),c,m);
+    lip(-.54,gallery-.79,-.54,gallery-.52,bronze);
+    lip(-.53,gallery-.84,-.53,gallery-.78,warm,11);
+    lip(-.54,gallery-.52,.04,gallery-.52,silver);
+    lip(-.54,gallery-.84,.04,gallery-.84,brass);
+    lip(-.32,gallery-.49,-.32,gallery-.24,0xad815d);
+    lip(-.32,gallery-.24,-.32,gallery+.14,pearl);
+    lip(-.32,gallery+.14,.5,gallery+.14,pearl);
+    lip(.053,5.85,.053,gallery-.81,0xffb964,18);
+    lip(.041,4.52,.041,4.97,0xe29b53,18);
     panel(polar(garden-.18,u,0),polar(garden-.18,v,0),3.99,4.10,warm,11);
     face(lift(p,4.25),lift(q,4.25),lift(Q,4.25),lift(P,4.25),0xd8c6a6,15);
     face(lift(p,4.42),lift(q,4.42),lift(Q,4.42),lift(P,4.42),0xc8b79e,15);

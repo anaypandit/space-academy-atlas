@@ -1,7 +1,7 @@
-import {connectDisplays,drawRoom,releaseRoom} from './room-renderer.js?v=7';
+import {connectDisplays,drawRoom,releaseRoom} from './room-renderer.js?v=8';
 import * as T from './three.js';
-import {outdoorFloor} from './movement.js?v=7';
-import {groundEffects,relief,gardenInstances,lettering,plantVertex,plantTransform,plantFragment,radiance,surroundings,localPerspective} from './scenery.js?v=7';
+import {outdoorFloor} from './movement.js?v=8';
+import {groundEffects,relief,gardenInstances,lettering,plantVertex,plantTransform,plantFragment,radiance,surroundings,localPerspective} from './scenery.js?v=8';
 // The sun pass stores an orthographic depth field, independent of camera motion.
 // Shadows land on the map and on the other roofs. The translucent ground only
 // darkens the map at contact points and inside cast shadows.
@@ -217,6 +217,10 @@ void main(){
    vec3 tint=mix(albedo,reflected*vec3(1.04,.96,1.03),.76);
    tint+=vec3(1.,.74,.41)*pow(max(.0,dot(R,L)),185.);
    float fresnel=.39+.53*t;
+   #ifdef CLEAR_LAKE
+    // Low-iron glazing in the open galleries transmits more light.
+    if(abs(p.x)<51.&&p.y>109.&&p.y<195.)fresnel=.17+.74*t;
+   #endif
    gl_FragColor=vec4(tint,fresnel);
    #include <colorspace_fragment>
    return;
@@ -428,6 +432,11 @@ void main(){
   col*=.34;
   spec=e*mix(vec3(.10,.14,.17),vec3(.82,.83,.88),smoothstep(.12,.68,albedo.r))*(.72+F*.43);
   spec+=pow(max(.0,dot(R,L)),126.)*vec3(2.2,1.91,1.64);
+ }else if(kind>19.5&&kind<20.5){
+  // Reflected daylight through the two ends of the bridge light well.
+  float pool=1.-smoothstep(.65,11.9,abs(p.x+.055*(p.y-171.)));
+  col*=.39;
+  emission=albedo*(.076+pool*(.67+.47*warmth))*(1.-.88*dusk);
  }else if(kind>18.5&&kind<19.5){
   float grain=noise(uv*vec2(31.,.72))+.53*noise(uv*vec2(177.,3.4));
   float joint=seam(uv.x*3.1,.017);
@@ -473,6 +482,23 @@ void main(){
    float sheen=pow(max(dot(L,R),0.),36.);
    col+=warmth*vec3(1.,.56,.21)*vis*(sheen*.37+.14*F);
  }
+ #ifdef CLEAR_LAKE
+  // Cool aluminum panels stay distinct from the warm soffits at sunset.
+  if(p.z>4.&&kind<.5&&N.z>.68){
+   col*=mix(vec3(1.),vec3(.68,.91,1.19),warmth);
+   col+=vec3(.02,.045,.066)*max(0.,N.z-.4)*(1.-dusk);
+  }
+  if(kind>14.5&&kind<15.5){
+   col*=mix(vec3(1.),vec3(.75,.93,1.17),warmth);
+  }
+  if(p.y>345.&&p.y<438.&&abs(p.x)<58.&&p.z>1.&&p.z<23.9&&abs(N.y)<.2){
+   float edge=exp(-.79*abs(mod(436.58-p.y,9.64)-1.74));
+   col+=warmth*vec3(.68,.304,.07)*(.022+.44*edge);
+  }
+  if(p.y>109.&&p.y<195.&&abs(p.x)<52.&&p.z>8.5&&p.z<19.6&&kind>13.5&&kind<14.5){
+   col+=vec3(.14,.079,.043)*warmth;
+  }
+ #endif
  if(kind>4.5&&kind<5.5&&length(vista)>.1){
    float glint=pow(clamp(dot(normalize(R.xy),vista),0.,1.),864.)*smoothstep(.1,.23,R.z)*(1.-smoothstep(.58,.9,R.z));
    float streak=.4*noise(vec2(dot(p.xy,vista)*1.12,dot(p.yx,vista)*.97))+.6*noise(uv*1.8);
@@ -695,6 +721,7 @@ export function buildObject(site,geometry,trees,{gardens=[],signs=[],marks=[],pa
  }
  const root=new T.Group(),u=common(site,box3);
  function part(g,defines={}){
+  if(site.id==='tx')defines.CLEAR_LAKE=1;
   const m=new T.Mesh(g,new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms:u,defines,side:T.DoubleSide,transparent:!!defines.GROUND,depthWrite:!defines.GROUND,forceSinglePass:true}));
   m.frustumCulled=false;root.add(m);return m
  }
@@ -877,7 +904,7 @@ export function modelLayer(make){
     const u=this.model.userData.u;
     for(let k in this.maps)u[k].value=this.maps[k];
     if((this.current==='ellington'||u.waterfront.value)&&!u.campusImage.value){
-     u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=7',()=>this.map.triggerRepaint())
+     u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=8',()=>this.map.triggerRepaint())
     }
     this.scene.add(this.model);this.dirty=true;this.reflectDirty=true
    }
@@ -944,7 +971,7 @@ export function modelLayer(make){
      const span=Math.max(65,Math.min(250,walk.eye.z*2.3+68));
      u.localBox.value.set(walk.eye.x+Math.sin(walk.yaw)*span*.37,walk.eye.y-Math.cos(walk.yaw)*span*.37,span)
     }
-    if(!u.campusImage.value)u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=7',()=>this.map.triggerRepaint())
+    if(!u.campusImage.value)u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=8',()=>this.map.triggerRepaint())
    }else u.shadeFill.value=0;
    this.lighting(this.golden,this.direction)
   },
