@@ -1,9 +1,61 @@
 import {Vector3,Triangle} from './three.js';
 
+const eyeRadius=.38;
+const bodyRadius=.25,stepHeight=.24,bodyDepths=[.45,.88,1.21];
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+const minHeight=room=>Math.min(room.eye[2],(room.floor??0)+1.25);
+
+// Work in the room's own coordinates. Bounds and the circle are absolute,
+// while a radius is measured from the original camera. Keep a low saved
+// viewpoint intact when walking horizontally or returning to the photo.
+export function constrainRoom(room,eye){
+ let x=eye.x??eye[0],y=eye.y??eye[1],z=eye.z??eye[2];
+ const {bounds,circle,radius}=room,[x0,y0,z0]=room.eye;
+ if(bounds){
+  x=clamp(x,bounds[0],bounds[2]);
+  y=clamp(y,bounds[1],bounds[3])
+ }
+ if(circle){
+  const [cx,cy,r]=circle;
+  const d=Math.hypot(x-cx,y-cy);
+  if(d>r){
+   const a=cx+(x-cx)*r/d,b=cy+(y-cy)*r/d;
+   if(bounds&&(a<bounds[0]||a>bounds[2]||b<bounds[1]||b>bounds[3])){
+    // The centre of a partly accessible circular hall may be outside the
+    // permitted rectangle. Intersect the ray from the saved view instead.
+    const dx=(x-x0),dy=(y-y0),len=Math.hypot(dx,dy);
+    const u=x0-cx,v=y0-cy,along=(u*dx+v*dy)/len;
+    const k=(Math.sqrt(Math.max(0,along*along+r*r-u*u-v*v))-along)/len;
+    x=x0+dx*k;y=y0+dy*k
+   }else{x=a;y=b}
+  }
+ }
+ // Moving towards the saved view stays inside both convex regions.
+ if(radius!=null){
+  const d=Math.hypot(x-x0,y-y0);
+  if(d>radius){x=x0+(x-x0)*radius/d;y=y0+(y-y0)*radius/d}
+ }
+ const top=Math.max(z0,(room.ceiling??Infinity)-eyeRadius);
+ return [x,y,clamp(z,minHeight(room),top)]
+}
+
 // Broad phase around the camera. Rebuild only after moving several metres.
 // Only physical architecture and glass can stop motion. Ignore sprites,
 // contact shadows and the sky, and never change the position of a saved view.
 export function navigation(model){
+ const room=model.userData?.room;
+ // Indoor scenes contain a high density of small fittings. Use a tighter
+ // neighbourhood and a constant eye radius even on elevated floors.
+ const refresh=room?1.5:5,range=room?2.25:10;
+ // A short chain of overlapping spheres keeps a standing visitor on the
+ // near side of seats, tables and glass balustrades. The lowest sphere
+ // clears ordinary thresholds and rises with the camera during flight.
+ const below=room?(room.floor??0)+stepHeight:1;
+ const low=below+bodyRadius;
+ const depth=room?bodyDepths[bodyDepths.length-1]:0;
+ const body=room?bodyDepths.map(offset=>({
+  offset,at:new Vector3(),was:new Vector3(),reach2:(offset+bodyRadius)**2
+ })):[];
  const center=new Vector3(Infinity,Infinity,Infinity);
  const probe=new Vector3(),closest=new Vector3(),motion=new Vector3();
  const sources=model.children.filter((o,i)=>i===0||o.material.defines?.GLAZED)
@@ -11,20 +63,27 @@ export function navigation(model){
  const t=new Triangle(),near=[];
  function gather(eye){
   center.copy(eye);near.length=0;
-  const {x,y,z}=eye,d=10;
+  const {x,y,z}=eye,d=range;
   for(const src of sources){
    const data=src.array,stride=src.isInterleavedBufferAttribute?src.data.stride:3;
    for(let i=0,j=0;i<data.length;i+=stride*3,j+=3){
     const a=i+stride,b=a+stride;
     if(data[i]<x-d&&data[a]<x-d&&data[b]<x-d||data[i]>x+d&&data[a]>x+d&&data[b]>x+d)continue;
     if(data[i+1]<y-d&&data[a+1]<y-d&&data[b+1]<y-d||data[i+1]>y+d&&data[a+1]>y+d&&data[b+1]>y+d)continue;
-    if(data[i+2]<z-d&&data[a+2]<z-d&&data[b+2]<z-d||data[i+2]>z+d&&data[a+2]>z+d&&data[b+2]>z+d)continue;
-    if(data[i+2]<1&&data[a+2]<1&&data[b+2]<1)continue;
+    if(data[i+2]<z-d-depth&&data[a+2]<z-d-depth&&data[b+2]<z-d-depth||data[i+2]>z+d&&data[a+2]>z+d&&data[b+2]>z+d)continue;
+    if(data[i+2]<below&&data[a+2]<below&&data[b+2]<below)continue;
     near.push(src,j)
    }
   }
  }
  function free(p,from,r2){
+  // Sliding just one axis around an obstacle can leave a circular room,
+  // even when the intended diagonal move was inside it.
+  if(room&&(room.circle||room.radius))p.fromArray(constrainRoom(room,p));
+  for(const b of body){
+   b.at.copy(p).z=Math.max(low,p.z-b.offset);
+   b.was.copy(from).z=Math.max(low,from.z-b.offset)
+  }
   for(let i=0;i<near.length;i+=2){
    const source=near[i],j=near[i+1];
    t.a.fromBufferAttribute(source,j);
@@ -32,25 +91,35 @@ export function navigation(model){
    t.c.fromBufferAttribute(source,j+2);
    const d=t.closestPointToPoint(p,closest).distanceToSquared(p);
    // Let a camera that starts close to a surface move away from it.
-   if(d<r2&&d<t.closestPointToPoint(from,closest).distanceToSquared(from)-1e-9)return false
+   if(d<r2&&d<t.closestPointToPoint(from,closest).distanceToSquared(from)-1e-9)return false;
+   if(!room||d>(depth+bodyRadius)**2)continue;
+   for(const b of body){
+    if(d>b.reach2)continue;
+    const d2=t.closestPointToPoint(b.at,closest).distanceToSquared(b.at);
+    if(d2<bodyRadius**2&&d2<t.closestPointToPoint(b.was,closest).distanceToSquared(b.was)-1e-9)return false
+   }
   }
   return true
  }
  return function step(eye,dx,dy,dz){
+  if(room){
+   const [x,y,z]=constrainRoom(room,[eye.x+dx,eye.y+dy,eye.z+dz]);
+   dx=x-eye.x;dy=y-eye.y;dz=z-eye.z
+  }
   const travel=Math.hypot(dx,dy,dz);
   if(travel<1e-7)return;
   const count=Math.ceil(travel/.20);
   motion.set(dx/count,dy/count,dz/count);
   for(let i=0;i<count;i++){
-   if(eye.distanceToSquared(center)>25)gather(eye);
-   const r2=Math.min(3,Math.max(.38,eye.z*.058))**2;
+   if(eye.distanceToSquared(center)>refresh*refresh)gather(eye);
+   const r2=room?eyeRadius**2:Math.min(3,Math.max(eyeRadius,eye.z*.058))**2;
    probe.copy(eye).add(motion);
    if(free(probe,eye,r2)){eye.copy(probe);continue}
    // Slide along a façade instead of stopping both axes at a grazing hit.
    for(const axis of ['x','y','z']){
     if(!motion[axis])continue;
     probe.copy(eye);probe[axis]+=motion[axis];
-    if(free(probe,eye,r2))eye[axis]=probe[axis]
+    if(free(probe,eye,r2))eye.copy(probe)
    }
   }
  }
