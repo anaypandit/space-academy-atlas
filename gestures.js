@@ -1,5 +1,12 @@
 const radians=Math.PI/180;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const maxDepth=3.5;
+// Ground depth divided by the distance to the screen centre is 1/(1+v tan(pitch)).
+// At full tilt a top-edge zoom can otherwise fly to a point over 250 times as far.
+function distantGround(map,y,height){
+ const v=(2*y/height-1)*Math.tan(map.getVerticalFieldOfView()*radians*.5);
+ return 1+v*Math.tan(map.getPitch()*radians)<1/maxDepth
+}
 // Coordinates are in the flat Mercator frame used by the satellite map.
 // d is the distance along the optical axis to the selected roof or the ground.
 // Keeping d fixed prevents the anchor from rushing toward the camera as it tilts.
@@ -10,22 +17,48 @@ export function makeOrbit(map,x,y,width,height,pick){
  const D=f/(512*2**zoom),theta=pitch*radians;
  const u=(x-width/2)/f,v=(y-height/2)/f;
  const surface=pick?.(x/width,y/height);
+ if(!surface&&distantGround(map,y,height))return makeOrbit(map,width/2,height/2,width,height);
  const anchor=surface||M.fromLngLat(map.unproject([x,y]));
- const altitude=anchor.z||0;
+ const altitude=anchor.z??0;
  const depth=(D*Math.cos(theta)-altitude)/(Math.cos(theta)+v*Math.sin(theta));
  const min=map.getMinZoom(),max=map.getMaxZoom();
+ // Ignore impossible or stale roof hits, including a roof above the camera.
+ if(surface&&(altitude<0||!(depth>0)||!Number.isFinite(depth)||!Number.isFinite(anchor.x+anchor.y)))
+  return makeOrbit(map,x,y,width,height);
+ // The mesh can still be on the preceding frame when a fly-to is interrupted.
+ // Do not snap the camera back to that frame to honour a stale raycast.
+ if(surface&&map.getCenter){
+  const center=M.fromLngLat(map.getCenter()),b=bearing*radians;
+  const dx=surface.x-center.x,dy=surface.y-center.y;
+  const side=dx*Math.cos(b)+dy*Math.sin(b),along=dy*Math.cos(b)-dx*Math.sin(b);
+  const d=D-along*Math.sin(theta)-altitude*Math.cos(theta);
+  const error=Math.hypot(side-u*d,along*Math.cos(theta)-altitude*Math.sin(theta)-v*d);
+  if(!(d>0)||error*f>3*d)return makeOrbit(map,x,y,width,height)
+ }
  // A point in the last few pixels of the horizon can be hundreds of km away.
  // In that case use the ground beneath the center of the lens as a stable pivot.
- if((depth<=0||!Number.isFinite(depth)||depth>D*3.5)&&y!==height/2)
+ if((depth<=0||!Number.isFinite(depth)||depth>D*maxDepth)&&y!==height/2)
   return makeOrbit(map,width/2,height/2,width,height);
- const limit=map.getMaxPitch();
+ let limit=map.getMaxPitch();
+ // Above the screen midpoint, tilting up requires zooming in. At maximum zoom
+ // the intersection of the viewing ray and the ground recedes very rapidly.
+ // Keep the pivot pinned and allow up to 50% more depth before stopping tilt.
+ // For a roof very close to the lens, allow at least one focal distance.
+ if(v<0){
+  const near=f/(512*2**max),bound=Math.max(near,1.5*depth);
+  // Solve (bound - near) cos(pitch) + bound v sin(pitch) + altitude = 0.
+  const a=bound-near,b=-v*bound,r=Math.hypot(a,b);
+  const cap=altitude<r?Math.acos(-altitude/r)-Math.atan2(b,a):Math.PI/2;
+  const horizon=Math.atan2(.999,-v);
+  limit=Math.max(pitch,Math.min(limit,cap/radians,horizon/radians));
+ }
  const solve=(bearing,angle)=>{
   const pitch=clamp(angle,0,limit),a=pitch*radians,b=bearing*radians;
   const cosine=Math.cos(a),sine=Math.sin(a);
   const next=Math.max(1e-12,(altitude+depth*(cosine+v*sine))/cosine);
-  const z=clamp(Math.log2(f/(512*next)),min,max);
+  const desired=Math.log2(f/(512*next)),z=clamp(desired,min,max);
   const distance=f/(512*2**z);
-  const range=(distance*cosine-altitude)/Math.max(.0001,cosine+v*sine);
+  const range=z===desired?depth:(distance*cosine-altitude)/Math.max(.0001,cosine+v*sine);
   const dx=u*range,dy=distance*sine+(v*cosine-sine)*range;
   const center=new M(anchor.x-dx*Math.cos(b)+dy*Math.sin(b),anchor.y-dx*Math.sin(b)-dy*Math.cos(b));
   return {center:center.toLngLat(),zoom:z,bearing,pitch}
@@ -89,7 +122,8 @@ export function attachGestures(map,interrupt,pick){
   if(frame){cancelAnimationFrame(frame);render()}
   release();
   if(!g.orbit&&g.furthest<2&&performance.now()-g.began<330){
-   const point=map.unproject([g.px,g.py]);
+   if(!g.zoom&&g.button!==1)return;
+   const point=map.unproject(distantGround(map,g.py,g.height)?[g.width/2,g.height/2]:[g.px,g.py]);
    if(g.zoom)map.easeTo({around:point,zoom:Math.min(map.getMaxZoom(),map.getZoom()+1),duration:325});
    else if(g.button===1)map.easeTo({center:point,duration:300})
   }
@@ -97,7 +131,9 @@ export function attachGestures(map,interrupt,pick){
  surface.addEventListener('pointerdown',e=>{
   blockClick=false;
   if(e.pointerType==='touch'||e.isPrimary===false||e.target.closest('button,a'))return;
-  if(!(e.button===1||e.button===0&&(e.metaKey||e.ctrlKey||e.shiftKey)))return;
+  // Native right-drag reverses horizontally at the canvas midpoint. Use one
+  // consistent cursor pivot and direction for all desktop orbit gestures.
+  if(!(e.button===1||e.button===2||e.button===0&&(e.metaKey||e.ctrlKey||e.shiftKey)))return;
   e.preventDefault();e.stopImmediatePropagation();release();interrupt();map.stop();
   blockClick=true;
   map.getCanvas().focus({preventScroll:true});
@@ -118,11 +154,29 @@ export function attachGestures(map,interrupt,pick){
   window.addEventListener('blur',release,true)
  },true);
  surface.addEventListener('lostpointercapture',cancelPointer,true);
- surface.addEventListener('wheel',()=>{if(grab)release()},{capture:true,passive:true});
+ function nearHorizon(e){
+  const box=map.getCanvas().getBoundingClientRect();
+  return box.height>0&&distantGround(map,e.clientY-box.top,box.height)
+ }
+ // Keep MapLibre's native trackpad/wheel smoothing. Only change the anchor
+ // when the cursor moves into or out of the narrow strip near the horizon.
+ let centered=false;
+ surface.addEventListener('wheel',e=>{
+  if(grab)release();
+  const wheel=map.scrollZoom;
+  if(!wheel?.isEnabled())return;
+  const next=nearHorizon(e);
+  if(next===centered)return;
+  centered=next;
+  wheel.disable();wheel.enable(centered?{around:'center'}:true)
+ },{capture:true,passive:true});
  for(let event of ['mousedown','dblclick','click','contextmenu','auxclick']){
   surface.addEventListener(event,e=>{
    if(grab||blockClick||event==='contextmenu'&&(e.ctrlKey||e.metaKey)){
     e.preventDefault();e.stopImmediatePropagation()
+   }else if(event==='dblclick'&&e.button===0&&nearHorizon(e)){
+    e.preventDefault();e.stopImmediatePropagation();interrupt();
+    map.easeTo({zoom:clamp(map.getZoom()+(e.shiftKey?-1:1),map.getMinZoom(),map.getMaxZoom()),duration:300})
    }
   },true)
  }
@@ -169,17 +223,23 @@ export function compassControls(map,interrupt){
   interrupt();map.stop();forget();turned=false;
   compass.setPointerCapture(e.pointerId);
   const box=compass.getBoundingClientRect();
-  drag={start:map.getBearing(),x:e.clientX,y:e.clientY,cx:box.left+box.width/2,cy:box.top+box.height/2};
+  drag={id:e.pointerId,start:map.getBearing(),x:e.clientX,y:e.clientY,cx:box.left+box.width/2,cy:box.top+box.height/2};
+  if(Math.hypot(drag.x-drag.cx,drag.cy-drag.y)>=4)
+   drag.adjust=drag.start+Math.atan2(drag.x-drag.cx,drag.cy-drag.y)/radians;
  };
  compass.onpointermove=e=>{
-  if(!drag||(!turned&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4))return;
+  if(!drag||drag.id!==e.pointerId||(!turned&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4))return;
   turned=true;
-  const angle=Math.atan2(e.clientX-drag.cx,drag.cy-e.clientY)*180/Math.PI;
+  if(Math.hypot(e.clientX-drag.cx,drag.cy-e.clientY)<3)return;
+  const angle=Math.atan2(e.clientX-drag.cx,drag.cy-e.clientY)/radians;
   if(drag.adjust===undefined)drag.adjust=drag.start+angle;
+  if(drag.last===angle)return;
+  drag.last=angle;
   map.jumpTo({bearing:drag.adjust-angle})
  };
- compass.onlostpointercapture=()=>{drag=null};
- compass.onpointercancel=()=>{drag=null;turned=false};
+ compass.onpointerup=e=>{if(drag?.id===e.pointerId){compass.onpointermove(e);drag=null}};
+ compass.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+ compass.onpointercancel=e=>{if(drag?.id===e.pointerId){drag=null;turned=false}};
  compass.onclick=e=>{
   if(turned&&e.detail){turned=false;if(Math.abs(map.getBearing())<5)smooth({bearing:0},170);return}
   turned=false;reset()
