@@ -1,6 +1,7 @@
 export const descriptions={
  ellington:'Seven arched wings surround a circular garden in the Texas airfield design. Hangars open onto the flight apron, with solar canopies, a helipad and landscaped courts around the terminal.',
- tx:'Texas proposes a campus beside NASA’s Johnson Space Center. Paths lead from a circular plaza to laboratories, residences and the waterfront. The flight facilities are at a second site in Houston.',
+ tx:'Explore the circular labs, waterfront residences and stadium beside Johnson Space Center. The Clear Lake panorama shows how the campus fits together. Switch to Airfield for the terminal and flight apron.',
+ tempe:'Arizona proposes opening the academy at Horizon Bay in 2028. The three-story building has a shaded courtyard, a lounge and views toward Tempe Town Lake. Mesa and Flagstaff are the two permanent campus options.',
  fl:'Florida proposes a 1,000-acre campus at Kennedy Space Center. A long reflecting pool runs between courtyard buildings toward the launch pads. The University of Central Florida would host the first students.',
  mesa:'At the edge of Phoenix–Mesa Gateway Airport, Arizona’s concept combines a tall observation tower, copper domes and low research buildings with ASU Polytechnic facilities. The gallery includes the proposed interim campus in Tempe.',
  pittsburgh:'Pennsylvania’s preferred site wraps classrooms and labs around a wooded courtyard near Pittsburgh International Airport. The plan also shows a testing dome, residences and an athletics district. The state identifies its visualizations as AI-assisted.',
@@ -20,7 +21,7 @@ export const descriptions={
  grissom:'Indiana named Grissom Air Reserve Base as one of four candidate locations. The airfield would give the academy access to existing aviation facilities.',
  la:'Louisiana proposes a dedicated precinct at LSU New Orleans on Lake Pontchartrain. Southern University at New Orleans and Tulane would share laboratories and other facilities.',
  al:'Alabama named Huntsville in its initial response, citing the city’s space industry and research institutions. The state did not specify a parcel.',
- tn:'Tennessee’s governor proposed a site near Arnold Air Force Base in Coffee County. The location would connect students to the region’s aerospace industry.',
+ tn:'Tennessee’s governor proposed the Middle Tennessee I-24 Industrial Site in Coffee County. The location would connect students to the region’s aerospace industry.',
  sterling:'One Sterling Ranch option places the campus in the Town Center tract north of Titan Road. Colorado’s appendix includes the proposed parcels and their connections to the wider development.',
  heritage:'The Heritage configuration places the academy south of Titan Road in Douglas County. The proposal describes this as a separate configuration from the Sterling Ranch Town Center site.',
  northlv:'North Las Vegas is one of four southern options in Nevada’s state submission. The exact parcel and a campus design have not been published.',

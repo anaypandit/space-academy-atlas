@@ -1,9 +1,11 @@
-import {terminal} from './airfield-terminal.js?v=6';
-import {apron} from './airfield-apron.js?v=6';
-import {aircraft} from './airfield-aircraft.js?v=6';
-import {gardens} from './airfield-gardens.js?v=6';
-import {parking} from './airfield-parking.js?v=6';
-import {east} from './airfield-east.js?v=6';
+import {terminal} from './airfield-terminal.js?v=7';
+import {apron} from './airfield-apron.js?v=7';
+import {aircraft} from './airfield-aircraft.js?v=7';
+import {gardens} from './airfield-gardens.js?v=7';
+import {parking} from './airfield-parking.js?v=7';
+import {east} from './airfield-east.js?v=7';
+import {west} from './airfield-west.js?v=7';
+import {perimeter} from './airfield-perimeter.js?v=7';
 
 // Plate 6 gives a common plan, plate 7 an independent view of the volumes.
 // Tie the drawing to the north–south strip and the southern taxiway using
@@ -41,8 +43,8 @@ function pavement({T, tri, slab, link, withFinish, disk, marks, rnd}) {
    for(let i=1;i<path.length;i++)link(...xy(...path[i-1]),...xy(...path[i]),width*draft,color,z)
   });
  }
- // The existing USGS strips remain visible outside the new flight line.
- // These softly rounded junctions close onto the diagonal and western strips.
+ // All taxi curves share the same outline with the adjoining turf. The
+ // western strip and its connecting pavement are completed in west().
  patch([[845,554],[964,434],[1102,471],[1318,251],[1546,472],[1496,527],[1462,588],[1448,665],[1448,1250],[846,1250]],2,0x778454,.106);
  patch([[849,987],[1204,915],[1448,908],[1448,1246],[850,1246]],2,0x73804c,.12);
  patch([
@@ -62,8 +64,7 @@ function pavement({T, tri, slab, link, withFinish, disk, marks, rnd}) {
   [1274,322],[1098,511],[1054,554],[978,492]],2,0x7f854e,.078);
  patch([[969,448],[1198,220],[1272,293],[1075,500],[1046,525],
    ...bend([1046,525],[1031,534],[1010,513])],2,0x778244,.125);
- // Measured runway axes in the source image. Leave the runway itself
- // with its original markings, then blend at the taxiway thresholds.
+ // Measured runway axes in the source image.
  const diagonal=[[819.5,549],[966,401.8],[1120,246.9],[1227,139.2],[1296,69.9]];
  const eastCross=[[1168,83.5],[1227,139.2],[1305,217.8],[1360,273]];
  strip([[819.5,994],[985,994]],40,.131,grey,3);
@@ -95,24 +96,41 @@ function pavement({T, tri, slab, link, withFinish, disk, marks, rnd}) {
  for(const x of [842,867,952]){
   for(const dir of [-1,1])strip([[x,979+dir*2],[x,1008+dir*2]],.55,.162,0xe7deba,9)
  }
- // A few fine dark arcs below the turning aircraft.
- for(let j=0;j<3;j++){
-  const track=bend([1040+j*4,869],[1040+j*4,803],[1079,783+j*4],30);
-  strip(track,.51,.155,0x938a80,9);
-  strip(bend([1053+j*4,589],[1073+j*4,524],[1153+j*3,503],23),.64,.158,0x8c847f,9);
-  strip(bend([1042+j*4,702],[1045+j*3,603],[1068+j*4,573],29),.49,.158,0x99948e,9);
+ // Keep the old strip on the aerial from showing through the new grass.
+ // The far end of the north–south taxiway crosses the drainage channel.
+ patch([[845,582],...bend([845,582],[845,555],[872,527]),
+   ...bend([888,511],[932,467],[987,523],18),[1000,536],
+   ...bend([1000,536],[1026,566],[1026,603]),
+   ...bend([1026,920],[1026,974],[972,974]),
+   ...bend([886,974],[845,974],[845,933])],2,0x77834a,.169);
+ patch([[845,1057],...bend([845,1057],[845,1014],[886,1014]),
+   [1101,1014],[1107,1213],[845,1213]],2,0x788448,.169);
+ patch([[845,1207],[1106,1207],[1116,1216],[1431,1217],
+   [1431,1247],[845,1247]],2,0x768246,.17);
+ // The two tall, curved returns appear white in plan. Keep a dark
+ // narrow expansion joint between each stripe and the grass.
+ for(const path of [
+   [[845,607],[845,931],...bend([845,933],[845,974],[886,974]),[972,974],
+    ...bend([972,974],[1026,974],[1026,920]),[1026,603],
+    ...bend([1026,603],[1026,566],[1000,536]),[987,523],
+    ...bend([987,523],[932,467],[888,511],18),[872,527],
+    ...bend([872,527],[845,555],[845,582]),[845,607]],
+   [[845,1057],...bend([845,1057],[845,1014],[886,1014]),[1103,1014],
+    ...bend([1103,1014],[1134,1016],[1147,1048])]]){
+   strip(path,1.86,.174,0x89806e,9);
+   strip(path,.84,.177,0xe5d7b4,9);
  }
  for(let n=0;n<17;n++) {
   const [x,y]=xy(1028,595+n*21.5);
   withFinish(9,()=>disk(x,y,.23,.23,base,.17,0x3e4850,0,0x8d8f88,8));
   withFinish(10,()=>disk(x,y,.115,.115,.31,.11,0xc8ddfe,0,0xc8ddfe,8));
  }
- strip([[846,1217],[1103,1217],[1133,1226],[1145,1252]],6,.134,0x9f9b84);
+ strip([[846,1217],[1103,1217],[1133,1226],[1145,1252]],6,.18,0xa69d85);
  strip([[845,1260],[1395,1262],[1905,1262]],27,.109,0x535c38,2);
  strip([[845,1260],[1395,1262],[1905,1262]],18,.12,0x344f4e,5);
  for(let j=0;j<126;j++){
   const x=863+rnd()*200,y=1037+rnd()*160,dx=rnd()*11,dy=rnd()*1.18;
-  withFinish(2,()=>slab(...xy(x,y),dx,dy,.124,0,j%2?0x82905a:0x697842,rnd()*.1))
+  withFinish(2,()=>slab(...xy(x,y),dx,dy,.171,0,j%2?0x82905a:0x697842,rnd()*.1))
  }
  // Roadside planting and the return from the passenger drop-off.
  strip([[1348,790],[1459,790]],39,.151,0xc2ac99,3);
@@ -126,14 +144,54 @@ function pavement({T, tri, slab, link, withFinish, disk, marks, rnd}) {
   }
  }
 }
+
+// The bands of rubber on plate 7 distinguish the routes into the three
+// open bays. Their coordinates are projected onto the shared ground plane.
+// Offset each side of a rake of tracks independently, fading at both ends.
+function apronTracks({T,quad,withFinish},{offset}) {
+ const color=(a,b,t)=>{
+  let n=0;
+  for(const k of [0,8,16])n|=Math.round((a>>k&255)*(1-t)+(b>>k&255)*t)<<k;
+  return n;
+ };
+ function track(points,depth,width=.56,dark=0x615d62){
+  const bend=new T.CubicBezierCurve(...points.map(p=>new T.Vector2(...p)));
+  const n=Math.max(14,Math.ceil(bend.getLength()/3.5));
+  const path=bend.getSpacedPoints(n).map(p=>[p.x,p.y]);
+  for(const [d,w,intensity] of [[-3.2,.76,.79],[-2.08,1,.95],[1.47,.93,.84],[2.23,.62,.58]]) {
+   const a=offset(path,d-w*width/2),b=offset(path,d+w*width/2);
+   const point=p=>[...xy(...p),depth];
+   for(let i=0;i<n;i++){
+    const f=(i+.5)/n;
+    const weight=Math.min(1,f*5,(1-f)*5)*intensity*(.76+.07*Math.cos(i*2.17));
+    quad(point(a[i]),point(b[i]),point(b[i+1]),point(a[i+1]),color(0xb4ada7,dark,weight));
+   }
+  }
+ }
+ withFinish(4,()=>{
+  track([[1127,502],[1196,430],[1229,501],[1238,551]],.149,1.04,0x443e45);
+  track([[1253,479],[1221,502],[1210,426],[1177,455]],.15,.75);
+  track([[1048,719],[1048,654],[1105,648],[1137,692]],.151,.61);
+  track([[1032,666],[1057,669],[1102,657],[1120,685]],.152,.51);
+  track([[1043,738],[1039,795],[1059,793],[1109,796]],.153,.91,0x575253);
+  track([[1047,849],[1046,782],[1051,785],[1100,794]],.154,.64);
+  track([[1038,865],[1043,966],[1040,987],[1127,1009]],.155,.52);
+  track([[1055,602],[1076,538],[1139,496],[1184,459]],.156,.64);
+ });
+}
 export function airfield(api, {positions, panes, trees, gardens:plants, signs}) {
  pavement(api);
- east(api);
+ const land=east(api);
+ apronTracks(api,land);
  terminal(api);
  apron(api);
  aircraft(api);
  gardens(api);
  parking(api);
+ west(api,land);
+ perimeter(api,land);
+ land.trim(trees);
+ land.trim(plants);
  // The modeling draft and the georeferenced survey estimate have different
  // units. Convert all mesh channels together.
  for(const [a,stride] of [[positions,3],[panes,7]]){

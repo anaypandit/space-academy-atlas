@@ -117,16 +117,26 @@ export function parking(api) {
   withFinish(7,()=>{
     for(let i=0; i<fence.length; i++) {
       const a=fence[i], b=fence[i+1], color=0x47483f;
-      slab(a.x,a.y,.15,.15,.14,2.09,color);
+      const gate=a.y>point(0,1024)[1]&&a.y<point(0,1066)[1]&&a.x<point(1152,0)[0];
+      slab(a.x,a.y,gate?.29:.15,gate?.29:.15,.14,gate?3.09:2.09,color);
       if(!b)break;
-      for(const h of [.35,1.09,2.14]){
-        quad([a.x,a.y,h],[b.x,b.y,h],[b.x,b.y,h+.084],[a.x,a.y,h+.084],color);
-        link(a.x,a.y,b.x,b.y,.083,color,h+.083);
+      const top=gate?3.05:2.14,thick=gate?.15:.084;
+      for(const h of [.35,1.09,top]){
+        quad([a.x,a.y,h],[b.x,b.y,h],[b.x,b.y,h+thick],[a.x,a.y,h+thick],color);
+        link(a.x,a.y,b.x,b.y,thick,color,h+thick);
       }
-      for(let k=1; k<8; k++){
-        const x=a.x+(b.x-a.x)*k/8,y=a.y+(b.y-a.y)*k/8;
-        const dx=(b.x-a.x)*.0039,dy=(b.y-a.y)*.0039;
-        quad([x-dx,y-dy,.36],[x+dx,y+dy,.36],[x+dx,y+dy,2.19],[x-dx,y-dy,2.19],0x555648);
+      // Taller paired frames where the two road and apron fences meet.
+      if(gate){
+        const [lo,hi]=i%2?[a,b]:[b,a];
+        quad([lo.x,lo.y,.41],[hi.x,hi.y,top-.12],
+          [hi.x,hi.y,top],[lo.x,lo.y,.53],color);
+        slab(b.x,b.y,.28,.28,.14,3.09,color);
+      }
+      const bars=gate?16:8;
+      for(let k=1; k<bars; k++){
+        const x=a.x+(b.x-a.x)*k/bars,y=a.y+(b.y-a.y)*k/bars;
+        const dx=(b.x-a.x)*.0042,dy=(b.y-a.y)*.0042;
+        quad([x-dx,y-dy,.36],[x+dx,y+dy,.36],[x+dx,y+dy,top+.05],[x-dx,y-dy,top+.05],0x555648);
       }
     }
   });
@@ -256,7 +266,7 @@ export function parking(api) {
   function canopy(row, i) {
     const {count,half,spans,centers,walk} = row;
     const z = v => 3.99 + i*.094 + v*.094;
-    const cellColors = [0x384665,0x384762,0x384369,0x424c6c];
+    const cellColors = [0x48456d,0x494d78,0x444773,0x52537a];
     const cell = j => cellColors[(j+i) % cellColors.length];
     const rim = (a, b) => {
       const top = (p,h) => [p[0],p[1],p[2]+h];
@@ -266,7 +276,9 @@ export function parking(api) {
     for(let j=0; j<2*count; j++) {
       const a=spans[j], b=spans[j+1];
       const band = (v,w,d,color) => quad(a(v,z(v)+d),a(w,z(w)+d),b(w,z(w)+d),b(v,z(v)+d),color);
-      withFinish(13, () => {
+      // Anti-glare panels keep the four violet arcs distinct in the low
+      // evening sun. Leave a highlight on the aluminum frames only.
+      withFinish(4, () => {
         for(let k=0; k<4; k++) band(half*(k*.5-1),half*(k*.5-.5),0,cell(j+3*k));
       });
       withFinish(7, () => {
@@ -287,7 +299,7 @@ export function parking(api) {
       const n=14;
       for(let j=0; j<n; j++) {
         const a=j*Math.PI/n, b=(j+1)*Math.PI/n;
-        withFinish(13, () => tri(at(0,z(0)),cap(a,half),cap(b,half),cell(j>>2)));
+        withFinish(4, () => tri(at(0,z(0)),cap(a,half),cap(b,half),cell(j>>2)));
         withFinish(7, () => {
           rim(cap(a,half),cap(b,half));
           quad(cap(a,half,.016),cap(b,half,.016),cap(b,half-.125,.016),cap(a,half-.125,.016),pearl);

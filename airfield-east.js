@@ -9,6 +9,32 @@ export function east(api) {
   const grass = 0x869154, lane = 0xa19a92, curb = 0xd5c6ae, paint = 0xf9efd5;
   const shade = 0x506879, steel = 0x555b5a;
   const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  // Some street trees precede their neighbouring buildings in the drawing.
+  // Reserve each footprint as it is built and resolve clearances at the end,
+  // keeping the seeded variation stable elsewhere in the model.
+  const occupied = [];
+  function reserve(x, y, w, d, angle) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    occupied.push({x, y, c, s, w: w/2, d: d/2, span: (Math.abs(w*c)+Math.abs(d*s))/2});
+  }
+  function trim(rows) {
+    let count = 0;
+    for(const plant of rows) {
+      const [x,y] = plant;
+      let clear = true;
+      if (x < -176 || x > 121 || y > 253) for(const q of occupied) {
+        const dx=x-q.x;
+        if(Math.abs(dx)>q.span) continue;
+        const dy=y-q.y;
+        if(Math.abs(dx*q.c+dy*q.s)<q.w && Math.abs(dy*q.c-dx*q.s)<q.d) {
+          clear=false;
+          break;
+        }
+      }
+      if(clear)rows[count++]=plant;
+    }
+    rows.length=count;
+  }
 
   function area(outline, z, color, finish = 2) {
     const polygon = outline.map(([x, y]) => new T.Vector2(x, y));
@@ -107,9 +133,6 @@ export function east(api) {
   basin([[1670, 888], [1766, 792], [1822, 792], [1829, 799], [1829, 1001], [1775, 1001]]);
   basin([[1678, 1130], [1777, 1016], [1829, 1016], [1829, 1200], [1821, 1208], [1689, 1208], [1678, 1200]]);
   basin([[1958, 797], [2208, 806], [1969, 1141], [1958, 1141]]);
-  basin([[2016, 202], [2041, 184], [2063, 212], [2037, 229]]);
-  basin([[2041, 164], [2055, 140], [2087, 182], [2069, 202]]);
-  basin([[2054, 249], [2100, 216], [2127, 255], [2090, 292]]);
   avenue([[1848, 781], [1848, 1221]], 10, .53);
   avenue([[1839, 1220], [1679, 1220]], 10, .53);
   avenue([[1930, 774], [1930, 1177], [1943, 1203], [2227, 816]], 10.7, .69, 2.8);
@@ -123,6 +146,11 @@ export function east(api) {
   // Pauses in the markings are reserved for drives and roundabouts.
   function road(path, width, z, skip = () => false) {
     const r = width * .5;
+    for(let j=1; j<path.length; j++){
+      const [x,y]=path[j-1], [X,Y]=path[j];
+      reserve(...xy((x+X)/2,(y+Y)/2),Math.hypot(X-x,Y-y)*unit+.83,
+        width*unit+.65,Math.atan2(Y-y,X-x));
+    }
     // Different wear along the lanes and shoulders catches the low sun.
     ribbon(path, -r * .46, r * .46, z, lane);
     for (const side of [-1, 1]) {
@@ -141,8 +169,8 @@ export function east(api) {
     });
   }
   const approach = offset(rounded(edge, 40), 18);
-  const main = [...approach.slice(0, -1), ...rounded([approach.at(-1), [2022, 82], [2045, 88],
-    [2070, 116], [2110, 165], [2163, 261], [2160, 282], [2146, 302], [2127, 333]], 24)];
+  const main = [...approach.slice(0, -1), ...rounded([approach.at(-1), [2054, 69],
+    [2157, -41]], 34)];
   road(main, 31.4, .14, (x, y) => y > 922 && y < 974 || y > 461 && y < 521 ||
     y > 748 && y < 810 || y > 1107 && y < 1124 ||
     x > 1614 && x < 1642 || x > 1684 && x < 1701 || x > 1774 && x < 1792 ||
@@ -154,8 +182,8 @@ export function east(api) {
   flat(...xy(1566, 493), 29 * unit, 24 * unit, lane, -43 * rad, .157);
   road([[1802, 688], [2098, 389]], 29, .144, x => x < 1820 || x > 2073);
   road(rounded([[1810, 725], [2024, 735], [2097, 736], [2146, 726],
-    [2170, 713], [2219, 665], [2242, 607], [2253, 549], [2239, 462],
-    [2201, 427], [2148, 390]], 39), 28, .146, (x, y) => x < 1837 || y < 410);
+    [2170, 713], [2219, 665], [2326, 508], [2602, 125]], 39),
+    28, .146, (x, y) => x < 1837 || Math.abs(y - 507) < 22);
   road([[1940, 150], [2098, 337]], 23, .132, x => x < 1963 || x > 2065);
   flat(...xy(1947, 158), 18 * unit, 23 * unit, lane, 50 * rad, .158);
 
@@ -164,8 +192,8 @@ export function east(api) {
   road([[1466, 1250], [1466, 1291]], 31.4, .14);
   for (const x of [1449, 1483])
     slab(...xy(x, 1263), .57, 22, .12, .71, 0x938b7e, 0, 0xbfb7a9);
-  const drive = [[1466, 1291], [1466, 1302], [1470, 1319], [1481, 1335], [1498, 1346],
-    [1524, 1353], [1550, 1354], [1594, 1362], [1622, 1376], [1646, 1398], [1669, 1406]];
+  const drive = [[1466, 1291], [1466, 1302], [1475, 1322], [1495, 1334], [1518, 1335],
+    [1553, 1325], [1578, 1317], [1603, 1316], [1628, 1326], [1650, 1340], [1663, 1376]];
   const widths = [15.7, 15.6, 14, 12, 10, 8, 7, 6, 6, 6, 6];
   const sides = [-1, 1].map(side => offset(drive, side).map((p, i) =>
     lerp(drive[i], p, widths[i])));
@@ -209,11 +237,20 @@ export function east(api) {
 
   // Airside posts, rounded road bends, canal footbridges and roadside trees.
   const fence = rounded([...edge.slice(1, 5).reverse(), [1448, 755]], 40);
-  row(fence, 12, (x, y, a) => slab(...xy(x, y), .22, .22, .14, 2.16, 0x414345, a));
-  for (const z of [.36, 1.25, 2.23]) {
-    for (let i = 1; i < fence.length; i++)
-      link(...xy(...fence[i - 1]), ...xy(...fence[i]), .104, steel, z);
-  }
+  withFinish(7,()=>{
+    row(fence, 9, (x, y, a) => slab(...xy(x, y), .27, .27, .14, 2.84, 0x414345, a));
+    for (const z of [.36, 1.45, 2.86]) {
+      for (let i = 1; i < fence.length; i++){
+        const a=xy(...fence[i-1]), b=xy(...fence[i]);
+        link(...a,...b,.12,steel,z+.11);
+        quad([...a,z],[...b,z],[...b,z+.11],[...a,z+.11],steel);
+      }
+    }
+    row(fence,.96,(x,y,a)=>{
+      const p=(s,z)=>axis(...xy(x,y),s,0,a,z);
+      quad(p(-.023,.39),p(.023,.39),p(.023,2.9),p(-.023,2.9),steel);
+    });
+  });
   for (const y of [326, 456]) {
     slab(...xy(1889, y), 78 * unit, 9 * unit, .12, .56, 0x908375, 0, 0xc6b495);
     for (const d of [-4.4, 4.4]) slab(...xy(1889, y + d), 78 * unit, .17, .68, .56, steel);
@@ -252,6 +289,7 @@ export function east(api) {
   // window rhythm onto the returns and recess the entries below sunshades.
   function warehouse(x, y, w, d, heading, h, roof = 0xd1cfc2, detail = true) {
     const [cx, cy] = xy(x, y), a = heading * rad, width = w * unit, depth = d * unit;
+    reserve(cx,cy,width+3,depth+3,a);
     const place = (u, v) => axis(cx, cy, u, v, a, 0).slice(0, 2);
     const box = (u, v, l, b, z, rise, col, top = col) => slab(...place(u, v), l, b, z, rise, col, a, top);
     const finish = [0xe5dcca, 0xe7d0b3, 0xd7d0c4, 0xece6da][(x + y) % 4];
@@ -323,6 +361,7 @@ export function east(api) {
   // Compact vehicle proxies with a recessed glass band and contact shade.
   const enamel = [0xf0eee5, 0xe0e1df, 0x92999b, 0x6c7887, 0x272e37, 0x8c4438, 0x425367];
   function car(cx, cy, a) {
+    reserve(cx,cy,2.8,4.6,a);
     const color = enamel[Math.floor(rnd() * enamel.length)];
     marks.push([cx, cy, 1.12, 2.2, .87, a]);
     withFinish(9, () => slab(cx, cy, 1.24, 2.93, .213, .45, color, a));
@@ -358,7 +397,7 @@ export function east(api) {
   ribbon([[1563, 775], [1576, 764], [1620, 805], [1684, 749]], -6, 6, .134, 0xc6bba6, 3);
   warehouse(1578, 658, 115, 91, 44, 6.5, 0xd8d4c7);
   warehouse(1648, 717, 82, 49, -45, 5.1, 0xc5c2b6);
-  warehouse(1666, 746, 38, 29, -44, 3.4, 0xdbd6c7, false);
+  warehouse(1673, 746.9, 38, 29, -45, 3.4, 0xdbd6c7, false);
   warehouse(1543, 852, 78, 44, -44, 4.5);
   lot(1537, 723, 44, 18, .51);
   ribbon([[1521, 724], [1563, 765]], -1.7, 1.7, .142, 0x798456, 2);
@@ -417,12 +456,13 @@ export function east(api) {
     ribbon([[x + start, y + start], [x + distance, y + distance]], -2.2, 2.2, .136, curb, 3);
     avenue([[x - 37, y + 2], [x - 7, y + 36]], 11, .47);
   }
-  for (const [x, y, w, d] of [[2000, 363, 94, 68], [1980, 302, 71, 24],
-    [2014, 597, 76, 51], [2075, 526, 81, 54], [2141, 467, 64, 47],
-    [2166, 601, 60, 53], [1962, 669, 49, 40]]) {
+  for (const [x, y, w, d, heading=45] of [[1997, 373, 106, 78], [1973, 295, 69, 30, -45],
+    [2011, 591, 76, 51], [2074, 512, 64, 41, -44], [2146, 460, 59, 44],
+    [2171, 605, 56, 51], [1965, 674, 48, 35, 0], [2211, 523, 66, 47],
+    [2084, 661, 41, 33, -44]]) {
     const roof = [0xbaa397, 0xd5cfbf, 0xd3c9be, 0xc6b5a2][x % 4];
-    withFinish(3, () => flat(...xy(x, y), (w + 16) * unit, (d + 14) * unit, 0xc1b8a4, 45 * rad, .124));
-    warehouse(x, y, w, d, 45, 6.1, roof, false);
+    withFinish(3, () => flat(...xy(x, y), (w + 16) * unit, (d + 14) * unit, 0xc1b8a4, heading * rad, .124));
+    warehouse(x, y, w, d, heading, 6.1, roof, false);
   }
   ribbon([[1932, 461], [2170, 716]], -4, 4, .149, 0xc7bda4, 3);
   ribbon([[1920, 326], [1934, 326], [1934, 463], [2020, 463]], -4, 4, .13, curb, 3);
@@ -446,8 +486,8 @@ export function east(api) {
   function hedge(path, spacing, height) {
     row(path, spacing, (x, y) => {
       const t = Math.abs(Math.sin(x * 19 + y * 7));
-      shrub(...xy(x + t * 1.4, y - t), .145, unit * spacing * (1.3 + t),
-        height * (.58 + .72 * t), t > .8 ? 2 : 0);
+      shrub(...xy(x + t * 1.4, y - t), .185, unit * spacing * (1.2 + t*.44),
+        height * (.87 + .61 * t), t > .94 ? 1 : 0);
     });
   }
   hedge([[1350, 266], [1605, 24], [1735, 6], [1842, 37]], 6, 1.45);
@@ -457,10 +497,10 @@ export function east(api) {
   hedge([[1919, 767], [1919, 1197], [1936, 1222], [2233, 815]], 6.3, 1.9);
   hedge([[1948, 772], [2205, 780]], 6.2, 1.1);
   hedge([[1858, 772], [1858, 1237], [1504, 1239]], 5.2, 1.3);
-  hedge([[1482, 1305], [1510, 1330], [1594, 1345], [1646, 1376]], 6, 1.7);
-  hedge([[1670, 1365], [1726, 1351], [1762, 1395]], 6, 2.3);
-  avenue([[1489, 1297], [1516, 1316], [1595, 1335], [1657, 1368]], 12, .89, 10);
-  avenue([[1533, 1372], [1593, 1385], [1647, 1423]], 11, .77, 8);
+  hedge([[1482, 1305], [1510, 1320], [1594, 1302], [1646, 1315]], 6, 1.7);
+  hedge([[1664, 1323], [1766, 1338], [1778, 1398]], 6, 2.3);
+  avenue([[1489, 1297], [1516, 1316], [1595, 1302], [1657, 1318]], 12, .89, 6);
+  avenue([[1533, 1358], [1593, 1332], [1623, 1344]], 11, .77, 6);
   avenue([[1499, 1282], [1640, 1286], [1726, 1280], [1871, 1285]], 10, .85, 8);
   avenue([[1734, 1348], [1764, 1392]], 10, .84, 5);
   avenue([[1357, 252], [1605, 14], [1742, 4], [1824, 17]], 16, .72, 5);
@@ -469,4 +509,7 @@ export function east(api) {
     [1847, 597], [1846, 677], [1918, 655], [1927, 682], [1829, 1215], [1684, 1216],
     [1561, 1103], [1970, 416], [1952, 382], [2163, 531], [2211, 597], [2188, 658]])
     tree(...xy(x, y), .79);
+  // Share the same plan coordinates, street sections and building details
+  // across the other ground parcels visible at the edges of plates 6 and 7.
+  return {unit,rad,xy,area,offset,ribbon,row,rounded,avenue,road,rotary,basin,warehouse,car,hedge,reserve,trim};
 }

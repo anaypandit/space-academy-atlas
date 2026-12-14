@@ -1,6 +1,7 @@
-import {connectDisplays,drawRoom,releaseRoom} from './room-renderer.js?v=6';
+import {connectDisplays,drawRoom,releaseRoom} from './room-renderer.js?v=7';
 import * as T from './three.js';
-import {groundEffects,relief,gardenInstances,lettering,plantVertex,plantTransform,plantFragment,radiance,surroundings,localPerspective} from './scenery.js?v=6';
+import {outdoorFloor} from './movement.js?v=7';
+import {groundEffects,relief,gardenInstances,lettering,plantVertex,plantTransform,plantFragment,radiance,surroundings,localPerspective} from './scenery.js?v=7';
 // The sun pass stores an orthographic depth field, independent of camera motion.
 // Shadows land on the map and on the other roofs. The translucent ground only
 // darkens the map at contact points and inside cast shadows.
@@ -68,6 +69,7 @@ uniform vec3 lightBox;
 uniform bool baking;
 uniform float texel;
 uniform float airfield;
+uniform float waterfront;
 uniform float warmth;
 uniform bool reflectedPass;
 uniform float mirrorZ;
@@ -176,7 +178,7 @@ vec2 contact(vec3 p){
  return texture2D(contactField,st).rg*weight*(1.-smoothstep(.61,1.48,p.z));
 }
 vec3 groundLight(vec3 c,vec2 light){
- return c*(1.-.87*light.x)+vec3(1.,.545,.216)*light.y*warmth*warmth*.52;
+ return c*(1.-.87*light.x)+vec3(1.,.545,.216)*light.y*warmth*warmth*(.52+dusk*1.74);
 }
 void main(){
  if(reflectedPass&&(vPos.z<mirrorZ+.006||abs(kind-5.)<.4||abs(kind-16.)<.4))discard;
@@ -250,10 +252,24 @@ void main(){
     if(!regionLoaded)ground=mix(ground,rock,distant);
     ground*=mix(vec3(1.06),vec3(1.18,.94,.84),warmth)*(.44+vis*.56)*(1.-occl*.37);
     ground=groundLight(ground,contact(p));
-    float haze=1.-exp(-mix(.000117,.000042,airfield)*dist);
+    // Above campus altitude the entire city would otherwise be hidden
+    // by the ground-level fog. Keep a soft falloff toward the horizon.
+    float altitude=smoothstep(285.,1170.,eye.z);
+    float density=mix(.000117,.000042,airfield)*mix(1.,.128,altitude);
+    float haze=1.-exp(-density*dist);
     vec3 purple=mix(vec3(.42,.515,.642),vec3(.667,.539,.485),warmth);
     if(p.z>130.)haze*=1.-.54*smoothstep(130.,1050.,p.z);
     ground=mix(ground,purple,haze);
+    if(winter)ground=mix(ground,vec3(.66,.76,.91)*(.51+.49*vis),.67);
+    if(starry)ground*=vec3(.16,.22,.48);
+    if(dusk>0.){
+     float night=dusk*smoothstep(50.,320.,dist);
+     float cool=dot(ground,vec3(.26,.64,.1));
+     vec3 blueHour=ground*vec3(.13,.19,.42)+vec3(.021,.046,.11)*(.46+cool*1.3);
+     // Preserve brighter linear features on the actual aerial at dusk.
+     float glints=smoothstep(.26,.6,cool)*smoothstep(.63,.92,noise(p.xy*.17));
+     ground=mix(ground,blueHour+vec3(.72,.36,.095)*glints*.16,night);
+    }
     if(airfield>.5){
      float farSide=smoothstep(320.,2100.,dist);
      float light=warmth*farSide*smoothstep(-.3,.88,dot(normalize(-ray.xy),normalize(solar)));
@@ -465,9 +481,44 @@ void main(){
  }
  if(kind>9.5&&kind<11.5)col=kind>10.5?vec3(1.,.67,.27):vec3(.78,.95,1.);
  if(p.z<1.48&&abs(N.z)>.6&&(kind<4.5||kind>5.5))col=groundLight(col,contact(p));
+ // Feather only the surrounding coastal surface into the same aerial
+ // used by the terrain. Keep buildings, paths, seawalls and the moat crisp.
+ if(waterfront>0.&&p.z<.152&&abs(N.z)>.9&&textureSize(campusImage,0).x>1){
+  float south=waterfront>1.5?p.y+190.:p.y;
+  float edge=max(abs(p.x),max(-p.y,south));
+  float fade=smoothstep(516.,683.,edge);
+  if(kind>4.5)fade=max(fade,.73*smoothstep(138.,639.,length(p.xy)));
+  if(fade>0.){
+   float c=cos(rotation),s=sin(rotation);
+   vec2 uvA=mat2(c,-s,-s,-c)*p.xy/siteExtent+.5;
+   vec3 sat=pow(texture2D(campusImage,clamp(uvA,.001,.999)).rgb,vec3(2.2));
+   if(touring&&regionLoaded){
+    float border=smoothstep(.42,.495,max(abs(uvA.x-.5),abs(uvA.y-.5)));
+    vec2 farUV=(uvA-.5)*(siteExtent/16500.)+.5;
+    sat=mix(sat,pow(texture2D(regionPhoto,farUV).rgb,vec3(2.2)),border);
+   }
+   sat*=mix(vec3(1.),vec3(1.06,.88,.74),warmth)*(.44+.56*vis);
+   col=mix(col,sat,fade*smoothstep(22.,135.,length(eye-p)));
+  }
+ }
  col*=1.+.022*(hash(floor(gl_FragCoord.xy))-.5);
  #endif
- float air=touring?1.-exp(-.000095*length(eye-p)):smoothstep(150.,3000.,length(eye-p))*(.022+.062*warmth);
+ if(winter){
+   float snow=0.;
+   float drift=noise(p.xy*.62)+.19*noise(p.xy*3.);
+   #ifdef FOLIAGE
+    snow=smoothstep(.26,1.14,drift+.47*normalize(canopyNormal).z)*.86;
+   #elif defined(DETAIL)
+    snow=smoothstep(.35,1.,plantUv.y)*.65;
+   #else
+    float cover=kind>1.5&&kind<2.5?.96:kind<.5||p.z>2.?.82:.23;
+    if(kind<4.5||kind>5.5) snow=cover*smoothstep(.54,.88,abs(N.z))*(.7+.27*drift);
+   #endif
+   col=mix(col,vec3(.77,.84,.97)*(.5+.5*vis)*(1.-occl*.35),snow);
+ }
+ if(starry)col=col*mix(vec3(.24,.31,.57),vec3(1.),smoothstep(.36,.81,max(col.r,col.g)));
+ float aerialFactor=mix(1.,.135,smoothstep(285.,1170.,eye.z));
+ float air=touring?1.-exp(-.000095*aerialFactor*length(eye-p)):smoothstep(150.,3000.,length(eye-p))*(.022+.062*warmth);
  if(airfield>.5) {
    air*=.15;
    float farView=smoothstep(60.,350.,eye.z);
@@ -532,7 +583,8 @@ void main(){
  }
  float forward=pow(max(dot(normalize(vec3(solar,.6)),-ray),0.),10.);
  col+=warmth*vec3(1.,.55,.21)*forward*mix(.049,.018,airfield);
- col=mix(col,mix(vec3(.45,.53,.63),vec3(.78,.52,.34),warmth),air);
+ vec3 airColor=mix(mix(vec3(.45,.53,.63),vec3(.78,.52,.34),warmth),vec3(.07,.13,.28),dusk);
+ col=mix(col,airColor,air);
  col=mix(vec3(dot(col,vec3(.22,.71,.07))),col,1.05);
  #if defined(DETAIL) || defined(FOLIAGE)
  col*=mix(vec3(1.),vec3(.35,.36,.51),dusk);
@@ -588,7 +640,7 @@ function common(site,box){
  const offset=new T.Vector3();box.getCenter(offset);
  const span=Math.max(box.max.x-box.min.x,box.max.y-box.min.y)/2+Math.max(65,box.max.z*2.84);
  const uniforms={};
- const values={airfield:site.id==='ellington'?1:0,solar,lightBox:new T.Vector3(offset.x,offset.y,span),eye:new T.Vector3(),baking:false,depthField:null,groundMap:null,pavingMap:null,stoneMap:null,aridMap:null,boughs:null,texel:1/2048,warmth:.14,rotation:angle,touring:false,skyAtlas:null,hasSky:false,amber:false,dusk:0,skyPower:site.id==='mesa'?.32:1,
+ const values={airfield:site.id==='ellington'?1:0,waterfront:site.id==='monroe'?1:site.id==='la'?2:0,solar,lightBox:new T.Vector3(offset.x,offset.y,span),eye:new T.Vector3(),baking:false,depthField:null,groundMap:null,pavingMap:null,stoneMap:null,aridMap:null,boughs:null,texel:1/2048,warmth:.14,rotation:angle,touring:false,skyAtlas:null,hasSky:false,amber:false,dusk:0,starry:false,winter:false,skyPower:site.id==='mesa'?.32:1,
   nearReady:false,nearShadow:null,contactBox:new T.Vector3(),contactField:null,localBox:new T.Vector3(),localPixel:1/2048,
   climate:['NV','AZ','CO','UT'].includes(site.code)&&site.id!=='flagstaff'?1:0,
   summit:site.id==='flagstaff'?.22:site.id==='mesa'?.054:['CO','NV','UT','WA'].includes(site.code)?.164:['WV','PA','CA','AL','TN'].includes(site.code)?.078:.01,
@@ -775,9 +827,10 @@ export function modelLayer(make){
    const az=(this.walk?(this.walk.sun??(this.walk.startYaw*180/Math.PI+52))+(golden?0:-84):direction+(golden?15:-42)-this.angle)*Math.PI/180;
    u.skyAtlas.value=this.sunsets[golden?1:0];
    u.amber.value=golden;u.dusk.value=golden?(this.walk?.dusk||0):0;
+   u.starry.value=!!this.walk?.night&&golden;u.winter.value=!!this.walk?.winter;
    const length=golden?2.30:1.15;
    u.solar.value.set(Math.sin(az)*length,-Math.cos(az)*length);
-   u.warmth.value=golden?.95:.115;
+   u.warmth.value=u.winter.value?.07:golden?.95:.115;
    this.dirty=true;this.reflectDirty=true;this.map.triggerRepaint()
   },
   changeRoom(room){
@@ -823,8 +876,8 @@ export function modelLayer(make){
     this.setMirror();
     const u=this.model.userData.u;
     for(let k in this.maps)u[k].value=this.maps[k];
-    if(this.current==='ellington'&&!u.campusImage.value){
-     u.campusImage.value=new T.TextureLoader().load('terrain/ellington.jpg',()=>this.map.triggerRepaint())
+    if((this.current==='ellington'||u.waterfront.value)&&!u.campusImage.value){
+     u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=7',()=>this.map.triggerRepaint())
     }
     this.scene.add(this.model);this.dirty=true;this.reflectDirty=true
    }
@@ -859,6 +912,12 @@ export function modelLayer(make){
       if(!env.alive||bytes?.byteLength!==132098)return;
       const grid=relief(new Int16Array(bytes),u.rotation.value,u.siteExtent.value,env.pad);
       if(ground.geometry===env.terrain)ground.geometry=grid;
+      // The visitor may have moved onto a hill while the grid loaded.
+      // A room opened in the meantime has its own unrelated coordinates.
+      if(this.model?.userData===env&&this.walk&&!this.room){
+       const eye=this.walk.eye;
+       eye.z=Math.max(eye.z,outdoorFloor(grid,eye))
+      }
       env.terrain.dispose();env.terrain=grid;
       u.demAvailable.value=true;this.map.triggerRepaint()
     }).catch(()=>{ /* Aerial photography is also valid on the flat fallback. */ })
@@ -885,7 +944,7 @@ export function modelLayer(make){
      const span=Math.max(65,Math.min(250,walk.eye.z*2.3+68));
      u.localBox.value.set(walk.eye.x+Math.sin(walk.yaw)*span*.37,walk.eye.y-Math.cos(walk.yaw)*span*.37,span)
     }
-    if(!u.campusImage.value)u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg',()=>this.map.triggerRepaint())
+    if(!u.campusImage.value)u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=7',()=>this.map.triggerRepaint())
    }else u.shadeFill.value=0;
    this.lighting(this.golden,this.direction)
   },
@@ -899,7 +958,7 @@ export function modelLayer(make){
    const renderer=this.renderer,{u,ground,sky}=this.model.userData;
    const projection=this.camera.projectionMatrix;
    if(this.walk){
-     projection.copy(localPerspective(this.walk,gl.drawingBufferWidth,gl.drawingBufferHeight));
+     projection.copy(localPerspective(this.walk,this.map.getContainer().clientWidth||gl.drawingBufferWidth,this.map.getContainer().clientHeight||gl.drawingBufferHeight));
      u.eye.value.copy(this.walk.eye)
    }else{
      projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(this.matrix);
@@ -916,6 +975,16 @@ export function modelLayer(make){
    if(this.room){
     fullDepth(gl,()=>drawRoom(this,gl.drawingBufferWidth,gl.drawingBufferHeight));
     return
+   }
+   // An uninterrupted flight can now descend from a plan to a courtyard.
+   // Use a small hysteresis band to avoid rebaking in successive frames.
+   if(this.walk&&this.aerial!==(u.eye.value.z>(this.aerial?70:90))){
+    this.aerial=!this.aerial;
+    if(this.aerial){
+     if(this.current==='ellington')u.localBox.value.set(0,-12,552);
+     else u.localBox.value.copy(u.lightBox.value)
+    }else u.localBox.value.set(u.eye.value.x,u.eye.value.y,180);
+    this.dirty=true;this.reflectDirty=true
    }
    // Follow the eye only after it leaves the high resolution coverage.
    // Reuse the exact same world-aligned map on every intervening frame.

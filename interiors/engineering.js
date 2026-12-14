@@ -697,8 +697,25 @@ function aeronautics(api){
      }
    }
    for(let s of [-1,1]){
-     tube(axis(-4.10,.014*s,az),axis(-2.239,0,az+s*.296),.012,0xfc8254,18,5);
+     let previous=axis(-4.12,.014*s,az);
+     for(const [x,r] of [...taper].reverse()){
+       const next=axis(x,.057,az+s*(r+.013));
+       tube(previous,next,.018,s>0?0xec63ff:0xff702c,18,5);previous=next
+     }
      tube(axis(-4.12,.015*s,az),axis(-2.239,s*.309,az),.012,0xed5aff,18,5)
+   }
+   // The luminous core of the exhibit continues into the fine branching
+   // streamers. Each strand is a separate filament inside the glass bay.
+   const plume=[0xff7029,0xffae2a,0xf45129,0xffd147,0xff5621,0xff9931];
+   for(let i=0;i<48;i++){
+     const a=i*2.39996,r=.08+.48*(i%11)/10,reach=.94+.82*(i%7)/6;
+     let start=axis(-4.084,.008*cos(a),az+.008*sin(a));
+     for(let j=1;j<=10;j++){
+       const t=j*.1,radius=r*t**.89*(.89+.18*cos(a+j*1.723));
+       const end=axis(-4.09-t*reach,radius*cos(a+.17*sin(j)),az+radius*sin(a+.18*cos(j))+.028*t*sin(i+j*4.83));
+       tube(start,end,.0175-.012*t,plume[i%6],18,4);
+       start=end
+     }
    }
    lampPool(-4.615,by,2.092,.99);
    for(let j=0;j<3;j++){
@@ -725,6 +742,25 @@ function aeronautics(api){
    for(let z of [.158,.843])tube([-8.488,by+.547,z],[.874,by+.547,z],.022,yellow);
    for(let i=0;i<6;i++)cabinet(-8.69+i*1.461,-13.71,.926,1.851,0,0x8a94a1,5);
    cabinet(-5.764,-9.273,.794,1.609,-.091,ivory,4);
+   // The demonstration rig's return lines turn down across the back of
+   // the chamber, with a thinner bypass around the cylindrical manifold.
+   for(const [x,color,r] of [[-7.28,nickel,.075],[-6.99,iron,.054],[-6.74,yellow,.05]]){
+     const y=by-.32;
+     const bend=Array.from({length:9},(_,j)=>[x-.14*(1-cos(j*pi/16)),y,2.59+.14*sin(j*pi/16)]);
+     wire([[x,y,.9],...bend,[x-1.3,y,2.73]],r,color,7,9);
+     for(let j=0;j<4;j++)round(x,y,r+.027,1.13+j*.392,.035,j===2?yellow:iron,7,12)
+   }
+   horizontalCylinder(axis(-8.21,0,.149),axis(-8.21,0,2.484),.276,nickel,7,18);
+   for(const height of [.364,1.21,1.927,2.411])round(-8.21,by,.317,height,.083,titanium,7,16);
+   wire([axis(-8.21,.01,1.795),axis(-8.03,0,1.881),axis(-7.701,0,1.881),axis(-7.62,0,1.793),axis(-7.62,0,.918)],.075,nickel);
+   for(let side of [-1,1]){
+     const top=2.167;
+     const line=(x,h)=>axis(x,.255*side,h);
+     wire([line(-1.472,1.943),line(-1.472,top-.063),line(-1.409,top),line(.912,top),line(.975,top-.063),line(.975,1.903)],.019,yellow,7,6);
+     for(let x of [-1.195,-.722,.458,.911])tube(line(x,1.89),line(x,top),.017,nickel,7,5);
+     for(let h of [.523,.724])tube(axis(-1.448,.542*side,h),axis(1.167,.542*side,h),.021,yellow,7,6);
+     for(let x of [-1.448,-.147,1.167])tube(axis(x,.542*side,.147),axis(x,.542*side,.871),.022,yellow,7,6)
+   }
    // Five separate monitors use the corresponding instrument graphics.
    const yaw=-.108,p=desk(-2.844,-6.765,3.746,.968,yaw,.812,true,ivory,0xf0eeeb,true);
    const displays=[
@@ -866,7 +902,9 @@ function aeronautics(api){
    box(tx-.195,ty+.28,.157,.118,.798,.023,navy,.03);
    chair(1.961,-2.663,-1.943,0xb7a79d);
    chair(.883,-1.857,-.206,0xb7a79d);
-   for(let [x,y] of [[1.764,-2.956],[-5.223,-6.617],[.349,-1.238],[6.541,-22.774]])pot(x,y,0,1.18)
+   // Low planting at the visitor rail keeps the laptop and flight
+   // demonstration in view. The taller planters flank the lab itself.
+   for(let [x,y,s] of [[1.764,-2.956,.826],[-5.223,-6.617,1.18],[.191,-1.222,.716],[6.541,-22.774,1.18]])pot(x,y,0,s)
  })
 }
 
