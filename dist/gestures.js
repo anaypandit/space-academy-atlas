@@ -1,11 +1,20 @@
 const radians=Math.PI/180;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const maxDepth=3.5;
-// Ground depth divided by the distance to the screen centre is 1/(1+v tan(pitch)).
+// MapLibre's padding moves the optical centre. Its field of view and the
+// raycaster's normalised coordinates still cover the entire canvas.
+function mapLens(map,width,height){
+ const {left=0,right=0,top=0,bottom=0}=map.getPadding?.()||{};
+ return {
+  cx:clamp((left+width-right)/2,0,width),
+  cy:clamp((top+height-bottom)/2,0,height),
+  f:.5*height/Math.tan(map.getVerticalFieldOfView()*radians*.5)
+ }
+}
+// Ground depth divided by the distance to the optical centre is 1/(1+v tan(pitch)).
 // At full tilt a top-edge zoom can otherwise fly to a point over 250 times as far.
-function distantGround(map,y,height){
- const v=(2*y/height-1)*Math.tan(map.getVerticalFieldOfView()*radians*.5);
- return 1+v*Math.tan(map.getPitch()*radians)<1/maxDepth
+function distantGround(pitch,y,{cy,f}){
+ return 1+(y-cy)/f*Math.tan(pitch*radians)<1/maxDepth
 }
 // Coordinates are in the flat Mercator frame used by the satellite map.
 // d is the distance along the optical axis to the selected roof or the ground.
@@ -13,17 +22,17 @@ function distantGround(map,y,height){
 export function makeOrbit(map,x,y,width,height,pick){
  const M=maplibregl.MercatorCoordinate;
  const pitch=map.getPitch(),bearing=map.getBearing(),zoom=map.getZoom();
- const f=.5*height/Math.tan(map.getVerticalFieldOfView()*radians*.5);
+ const lens=mapLens(map,width,height),{cx,cy,f}=lens;
  const D=f/(512*2**zoom),theta=pitch*radians;
- const u=(x-width/2)/f,v=(y-height/2)/f;
+ const u=(x-cx)/f,v=(y-cy)/f;
  const surface=pick?.(x/width,y/height);
- if(!surface&&distantGround(map,y,height))return makeOrbit(map,width/2,height/2,width,height);
+ if(!surface&&distantGround(pitch,y,lens))return makeOrbit(map,cx,cy,width,height);
  const anchor=surface||M.fromLngLat(map.unproject([x,y]));
  const altitude=anchor.z??0;
  const depth=(D*Math.cos(theta)-altitude)/(Math.cos(theta)+v*Math.sin(theta));
  const min=map.getMinZoom(),max=map.getMaxZoom();
  // Ignore impossible or stale roof hits, including a roof above the camera.
- if(surface&&(altitude<0||!(depth>0)||!Number.isFinite(depth)||!Number.isFinite(anchor.x+anchor.y)))
+ if(surface&&(altitude<0||altitude>=D*Math.cos(theta)||!(depth>0)||!Number.isFinite(depth)||!Number.isFinite(anchor.x+anchor.y)))
   return makeOrbit(map,x,y,width,height);
  // The mesh can still be on the preceding frame when a fly-to is interrupted.
  // Do not snap the camera back to that frame to honour a stale raycast.
@@ -37,10 +46,10 @@ export function makeOrbit(map,x,y,width,height,pick){
  }
  // A point in the last few pixels of the horizon can be hundreds of km away.
  // In that case use the ground beneath the center of the lens as a stable pivot.
- if((depth<=0||!Number.isFinite(depth)||depth>D*maxDepth)&&y!==height/2)
-  return makeOrbit(map,width/2,height/2,width,height);
+ if((depth<=0||!Number.isFinite(depth)||depth>D*maxDepth)&&(x!==cx||y!==cy))
+  return makeOrbit(map,cx,cy,width,height);
  let limit=map.getMaxPitch();
- // Above the screen midpoint, tilting up requires zooming in. At maximum zoom
+ // Above the optical centre, tilting up requires zooming in. At maximum zoom
  // the intersection of the viewing ray and the ground recedes very rapidly.
  // Keep the pivot pinned and allow up to 50% more depth before stopping tilt.
  // For a roof very close to the lens, allow at least one focal distance.
@@ -123,7 +132,8 @@ export function attachGestures(map,interrupt,pick){
   release();
   if(!g.orbit&&g.furthest<2&&performance.now()-g.began<330){
    if(!g.zoom&&g.button!==1)return;
-   const point=map.unproject(distantGround(map,g.py,g.height)?[g.width/2,g.height/2]:[g.px,g.py]);
+   const lens=mapLens(map,g.width,g.height);
+   const point=map.unproject(distantGround(map.getPitch(),g.py,lens)?[lens.cx,lens.cy]:[g.px,g.py]);
    if(g.zoom)map.easeTo({around:point,zoom:Math.min(map.getMaxZoom(),map.getZoom()+1),duration:325});
    else if(g.button===1)map.easeTo({center:point,duration:300})
   }
@@ -156,7 +166,7 @@ export function attachGestures(map,interrupt,pick){
  surface.addEventListener('lostpointercapture',cancelPointer,true);
  function nearHorizon(e){
   const box=map.getCanvas().getBoundingClientRect();
-  return box.height>0&&distantGround(map,e.clientY-box.top,box.height)
+  return box.height>0&&distantGround(map.getPitch(),e.clientY-box.top,mapLens(map,box.width,box.height))
  }
  // Keep MapLibre's native trackpad/wheel smoothing. Only change the anchor
  // when the cursor moves into or out of the narrow strip near the horizon.
@@ -186,8 +196,25 @@ export function attachGestures(map,interrupt,pick){
 // A compass tap resets the view. Turning the needle directly preserves tilt.
 export function compassControls(map,interrupt){
  const get=id=>document.getElementById(id);
- const compass=get('compass');
+ const compass=get('compass'),needle=compass.firstElementChild,tilt=get('tilt');
  let drag=null,turned=false,zoomTarget,turnTarget,lastPitch=55;
+ let bearing,tilted;
+ // Keep the needle and the action label in sync for drags, fly-to animations,
+ // touch gestures and keyboard shortcuts, including the initial map state.
+ function sync(){
+  const angle=map.getBearing(),raised=map.getPitch()>8;
+  if(bearing!==angle){
+   bearing=angle;
+   needle.style.transform='rotate('+(-angle)+'deg)'
+  }
+  if(tilted!==raised){
+   tilted=raised;
+   tilt.textContent=raised?'2D':'3D';
+   tilt.dataset.tip=raised?'View from above':'Tilt the map';
+   tilt.setAttribute('aria-label',raised?'Switch to 2D':'Tilt the map in 3D')
+  }
+ }
+ sync();map.on('move',sync);
  function smooth(opts,ms=395){
   interrupt();map.easeTo({...opts,duration:ms,easing:t=>1-(1-t)**3})
  }
@@ -213,13 +240,13 @@ export function compassControls(map,interrupt){
  get('turnRight').onclick=()=>turn(-90);
  get('plus').onclick=()=>zoom(1);
  get('minus').onclick=()=>zoom(-1);
- get('tilt').onclick=()=>{
+ tilt.onclick=()=>{
   const pitch=map.getPitch();
   if(pitch>8)lastPitch=pitch;
-  smooth({pitch:pitch>8?0:lastPitch},545)
+  smooth({pitch:pitch>8?0:Math.min(map.getMaxPitch(),lastPitch)},545)
  };
  compass.onpointerdown=e=>{
-  if(e.button!==0)return;
+  if(e.button!==0||e.isPrimary===false||drag)return;
   interrupt();map.stop();forget();turned=false;
   compass.setPointerCapture(e.pointerId);
   const box=compass.getBoundingClientRect();

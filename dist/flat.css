@@ -1,0 +1,37 @@
+body.flat :is(.tools,.layerContainer,#comparison,#visit,#interiorTour,#fromPhoto,#attribution),
+body.flat.examining #map .spot{display:none!important}
+body.flat #map{background:radial-gradient(ellipse at 61% 46%,#243f5c,#13253b 65%,#0c1829);overflow:hidden}
+body.flat #shade:before,body.flat #shade:after{display:none}
+body.flat #viewGallery{background:#266add;color:#fff;border-color:#6fa8ff3b}
+body.flat #viewGallery:hover{background:#2368ce}
+body.flat:not(.full) #detailsBody>.hero{display:none}
+.flatMap,.flatNotice,.flatPhoto{position:absolute}
+.flatMap{overflow:visible;pointer-events:none}
+.flatMap path{vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
+.flatLand{fill:#385878;fill-rule:evenodd;stroke:#90afc9;stroke-width:1.15}
+.flatBorders{fill:none;stroke:#acc8e38a;stroke-width:.85}
+.flatNotice{display:flex;align-items:center;justify-content:center;color:#c3d2e3;font-size:.85rem;line-height:1.3;padding-inline:12px;text-align:center;pointer-events:none}
+body.flat .flatPhoto{cursor:zoom-in;display:flex;flex-direction:column;padding:var(--pad) var(--pad) 0 0;gap:0;text-align:left;transform:none}
+.flatPhoto img{width:var(--photo-width,100%);height:auto;object-fit:contain;border-radius:19px}
+.flatCaption,.flatZoom{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.flatCaption{width:min(100%,max(330px,var(--photo-width,100%)));justify-content:space-between;min-width:0;flex:none;height:58px;color:#c1d1e4;font-weight:450;font-size:.85rem}
+.flatCredit,.flatCredit>*{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.flatCredit small:before{content:' · '}
+.flatZoom{color:white;font-weight:550;min-height:38px;border-radius:12px;padding:0 12px;background:#d5e5ff12;transition:background-color .18s}
+.flatPhoto:is(:hover,:focus-visible) .flatZoom{background:#d5e5ff26}
+body.flat.fold .flatPhoto{padding-left:var(--pad)}
+@media(max-width:940px){
+ .flatCredit{display:grid;gap:3px;font-size:.82rem}
+ .flatCredit small{color:#a4b9cf;font-size:.74rem}
+ .flatCredit small:before{content:none}
+}
+@media(max-width:740px) and (orientation:portrait),(max-width:560px){
+ body.flat .flatPhoto{padding-left:var(--pad);padding-top:max(48px,env(safe-area-inset-top))}
+ .flatCaption{font-size:.78rem;height:56px}
+ .flatNotice{font-size:clamp(.71rem,3.35vw,.85rem)}
+}
+@media(max-height:480px){
+ .flatCaption{height:37px;font-size:.74rem}
+ .flatZoom{min-height:32px}
+ .flatNotice{font-size:.74rem}
+}

@@ -1,5 +1,6 @@
+import {connectDisplays,drawRoom,releaseRoom} from './room-renderer.js?v=6';
 import * as T from './three.js';
-import {groundEffects,relief,entourage,lettering,peopleVertex,peopleTransform,peopleFragment,radiance,surroundings,localPerspective} from './scenery.js?v=5';
+import {groundEffects,relief,gardenInstances,lettering,plantVertex,plantTransform,plantFragment,radiance,surroundings,localPerspective} from './scenery.js?v=6';
 // The sun pass stores an orthographic depth field, independent of camera motion.
 // Shadows land on the map and on the other roofs. The translucent ground only
 // darkens the map at contact points and inside cast shadows.
@@ -14,7 +15,7 @@ uniform vec3 lightBox;
 uniform bool baking;
 uniform vec3 eye;
 #ifdef DETAIL
- ${peopleVertex}
+ ${plantVertex}
 #endif
 #ifdef LETTERS
  varying vec2 signUv;
@@ -28,7 +29,7 @@ uniform vec3 eye;
 void main(){
  vec3 p=position;
  #ifdef DETAIL
- ${peopleTransform}
+ ${plantTransform}
  #elif defined(LETTERS)
    albedo=pigment;kind=9.;signUv=uv;
  #elif defined(FOLIAGE)
@@ -66,6 +67,7 @@ uniform vec2 solar;
 uniform vec3 lightBox;
 uniform bool baking;
 uniform float texel;
+uniform float airfield;
 uniform float warmth;
 uniform bool reflectedPass;
 uniform float mirrorZ;
@@ -86,10 +88,8 @@ uniform sampler2D contactField;
 uniform vec3 contactBox;
 uniform float localPixel;
 #ifdef DETAIL
- varying float figure;
  varying vec2 sceneUv;
- varying vec2 actorUv;
- uniform sampler2D walkers;
+ varying vec2 plantUv;
  uniform sampler2D garden;
 #endif
 #ifdef LETTERS
@@ -181,7 +181,7 @@ vec3 groundLight(vec3 c,vec2 light){
 void main(){
  if(reflectedPass&&(vPos.z<mirrorZ+.006||abs(kind-5.)<.4||abs(kind-16.)<.4))discard;
  #ifdef DETAIL
-  ${peopleFragment}
+  ${plantFragment}
  #endif
  #ifdef LETTERS
   if(baking)discard;
@@ -250,10 +250,15 @@ void main(){
     if(!regionLoaded)ground=mix(ground,rock,distant);
     ground*=mix(vec3(1.06),vec3(1.18,.94,.84),warmth)*(.44+vis*.56)*(1.-occl*.37);
     ground=groundLight(ground,contact(p));
-    float haze=1.-exp(-.000117*dist);
+    float haze=1.-exp(-mix(.000117,.000042,airfield)*dist);
     vec3 purple=mix(vec3(.42,.515,.642),vec3(.667,.539,.485),warmth);
     if(p.z>130.)haze*=1.-.54*smoothstep(130.,1050.,p.z);
     ground=mix(ground,purple,haze);
+    if(airfield>.5){
+     float farSide=smoothstep(320.,2100.,dist);
+     float light=warmth*farSide*smoothstep(-.3,.88,dot(normalize(-ray.xy),normalize(solar)));
+     ground=ground*mix(vec3(1.),vec3(1.10,.95,.85),light)+vec3(.132,.047,.018)*light;
+    }
     ground=mix(ground,purple,.63*smoothstep(22000.,31000.,dist));
     gl_FragColor=vec4(ground,1.);
     #include <colorspace_fragment>
@@ -270,10 +275,10 @@ void main(){
  float b=0.;
  #ifdef DETAIL
    vec3 paint=pow(cut.rgb,vec3(2.2));
-   float rim=smoothstep(.29,.51,abs(actorUv.x-.5));
+   float rim=smoothstep(.29,.51,abs(plantUv.x-.5));
    col=paint*albedo*mix(vec3(.42,.49,.64),vec3(1.03,.99,.95),vis);
    col*=mix(vec3(1.),vec3(1.17,.91,.74),warmth);
-   col*=.57+.43*smoothstep(.0,.21,actorUv.y);
+   col*=.57+.43*smoothstep(.0,.21,plantUv.y);
    col+=rim*warmth*vec3(.073,.04,.011)*vis;
  #elif defined(FOLIAGE)
    vec3 crown=pow(leaf.rgb,vec3(2.1))*albedo;
@@ -435,6 +440,12 @@ void main(){
   col*=.80+.16*grit+.10*mottle;
  }
  vec3 sun=mix(vec3(.85,.789,.70),vec3(1.39,.78,.337),warmth);
+ // Tone low-angle sunlight on the airfield separately from the
+ // high-albedo arches. This keeps the grass close to the USGS footprint.
+ if(airfield>.5){
+  vec3 exposure=kind<2.5?vec3(.305,.40,.47):kind<4.5?vec3(.42,.47,.61):vec3(.73,.78,.91);
+  sun*=mix(vec3(.87),exposure,warmth);
+ }
  vec3 sky=mix(vec3(.232,.285,.34),vec3(.335,.367,.432),max(N.z,0.));
  sky*=mix(vec3(1.),vec3(.56,.63,.775),warmth);
  vec3 bounce=vec3(.078,.064,.046)*(1.-abs(N.z));
@@ -457,8 +468,70 @@ void main(){
  col*=1.+.022*(hash(floor(gl_FragCoord.xy))-.5);
  #endif
  float air=touring?1.-exp(-.000095*length(eye-p)):smoothstep(150.,3000.,length(eye-p))*(.022+.062*warmth);
+ if(airfield>.5) {
+   air*=.15;
+   float farView=smoothstep(60.,350.,eye.z);
+   float amberLight=warmth*farView;
+   float up=max(0.,N.z);
+   // Washed aprons, white anodised roof panels, mown fields and anodised
+   // edges catch different amounts of low-angle light across the site.
+   if(kind>1.5&&kind<2.5){
+     float roll=sin(p.x*.43+.34*noise(p.xy*.04));
+     float stalk=noise(p.xy*vec2(.095,.03));
+     col*=vec3(1.0,.98,.92)*(.88+.043*roll+.32*stalk);
+     col+=vec3(.009,.005,.003)*warmth*up*vis;
+   }
+   if(kind>2.5&&kind<4.5){
+     vec2 sampleAt=p.xy*vec2(.013,.045);
+     float coarse=noise(sampleAt)*.36+noise(p.xy*.024)*.64;
+     col*=.839+.35*coarse;
+     if(kind<3.5){
+       col+=vec3(.022,.017,.015)*warmth*up*vis;
+       float wear=noise(p.xy*vec2(.04,.011)+1.75)*.34+noise(p.xy*vec2(.15,.17))*.23;
+       col*=.86+.47*wear;
+     }
+   }
+   col*=mix(vec3(1.),vec3(1.03,1.,1.05),amberLight);
+   if(kind>4.5&&kind<5.5)col+=vec3(.27,.145,.083)*amberLight*max(0.,dot(-ray.xy,normalize(solar)));
+   if(kind<1.5||kind>6.5){
+    float roof=smoothstep(1.,12.,p.z);
+    float arch=1.-smoothstep(115.,149.,length(p.xy));
+    vec3 pearl=vec3(.26,.16,.092)*up+vec3(.114,.047,.014);
+    col+=pearl*roof*amberLight*arch*.62;
+   }
+   col*=mix(vec3(1.02,1.02,1.01),vec3(1.065,1.09,1.12),warmth);
+   if(p.z<.80&&kind<5.5){
+    vec2 stamp=contact(p);
+    col+=vec3(.43,.18,.055)*warmth*stamp.y*(.82+.15*farView);
+    // Keep contact below wheels and poles in the light pools.
+    col*=1.-.72*stamp.x;
+    if(p.z<.26&&kind>1.5&&kind<4.5&&textureSize(campusImage,0).x>1){
+     vec2 q=p.xy/.9+vec2(1237.,779.);
+     float threshold=1.-smoothstep(846.,942.,q.x);
+     // The proposed west connector replaces grass on the aerial. Keep its
+     // concrete and both curved shoulders visible up to the existing strip.
+     if(kind>2.5&&kind<3.5&&q.y>915.&&q.y<1070.)threshold=1.-smoothstep(842.,855.,q.x);
+     if(q.y<275.&&q.x<1330.)threshold=max(threshold,1.-smoothstep(113.,251.,q.y));
+     if(q.y>1150.){
+      // Blend the grass and airside service strip into the aerial. The
+      // proposed road crosses the south canal at x=1466 and continues east.
+      float south=kind<2.5?1.:1.-smoothstep(1410.,1448.,q.x);
+      threshold=max(threshold,max(south*smoothstep(1192.,1260.,q.y),smoothstep(1430.,1463.,q.y)));
+     }
+     if(threshold>.0001){
+      float c=cos(rotation),s=sin(rotation);
+      vec2 coords=mat2(c,-s,-s,-c)*p.xy/siteExtent+.5;
+      vec3 photo=pow(texture2D(campusImage,coords).rgb,vec3(2.2));
+      vec3 daylight=mix(vec3(1.06),vec3(1.18,.94,.84),warmth);
+      photo*=touring?daylight:vec3(1.04,1.015,.98);
+      col=mix(col,photo,threshold*(kind<2.5?.81:.98));
+     }
+    }
+   }
+   if(kind>6.5&&kind<7.5)col+=vec3(.08,.070,.065)*warmth*max(0.,N.z);
+ }
  float forward=pow(max(dot(normalize(vec3(solar,.6)),-ray),0.),10.);
- col+=warmth*vec3(1.,.55,.21)*forward*.049;
+ col+=warmth*vec3(1.,.55,.21)*forward*mix(.049,.018,airfield);
  col=mix(col,mix(vec3(.45,.53,.63),vec3(.78,.52,.34),warmth),air);
  col=mix(vec3(dot(col,vec3(.22,.71,.07))),col,1.05);
  #if defined(DETAIL) || defined(FOLIAGE)
@@ -515,11 +588,11 @@ function common(site,box){
  const offset=new T.Vector3();box.getCenter(offset);
  const span=Math.max(box.max.x-box.min.x,box.max.y-box.min.y)/2+Math.max(65,box.max.z*2.84);
  const uniforms={};
- const values={solar,lightBox:new T.Vector3(offset.x,offset.y,span),eye:new T.Vector3(),baking:false,depthField:null,groundMap:null,pavingMap:null,stoneMap:null,aridMap:null,boughs:null,texel:1/2048,warmth:.14,rotation:angle,touring:false,skyAtlas:null,hasSky:false,amber:false,dusk:0,skyPower:site.id==='mesa'?.32:1,
+ const values={airfield:site.id==='ellington'?1:0,solar,lightBox:new T.Vector3(offset.x,offset.y,span),eye:new T.Vector3(),baking:false,depthField:null,groundMap:null,pavingMap:null,stoneMap:null,aridMap:null,boughs:null,texel:1/2048,warmth:.14,rotation:angle,touring:false,skyAtlas:null,hasSky:false,amber:false,dusk:0,skyPower:site.id==='mesa'?.32:1,
   nearReady:false,nearShadow:null,contactBox:new T.Vector3(),contactField:null,localBox:new T.Vector3(),localPixel:1/2048,
   climate:['NV','AZ','CO','UT'].includes(site.code)&&site.id!=='flagstaff'?1:0,
   summit:site.id==='flagstaff'?.22:site.id==='mesa'?.054:['CO','NV','UT','WA'].includes(site.code)?.164:['WV','PA','CA','AL','TN'].includes(site.code)?.078:.01,
-  launch:site.id==='fl'?1:0,downtown:site.id==='philadelphia'?1:0,siteExtent:site.extent,campusImage:null,regionPhoto:null,regionLoaded:false,demAvailable:false,shadeFill:0,walkers:null,garden:null,typeface:null,reflectedPass:false,mirrorZ:0,reflectionReady:false,reflectionMap:null,viewport:new T.Vector2(),vista:site.id==="tx"?new T.Vector2(0,-1):site.id==="fl"?new T.Vector2(1,0):new T.Vector2(0,0)};
+  launch:site.id==='fl'?1:0,downtown:site.id==='philadelphia'?1:0,siteExtent:site.extent,campusImage:null,regionPhoto:null,regionLoaded:false,demAvailable:false,shadeFill:0,garden:null,typeface:null,reflectedPass:false,mirrorZ:0,reflectionReady:false,reflectionMap:null,viewport:new T.Vector2(),vista:site.id==="tx"?new T.Vector2(0,-1):site.id==="fl"?new T.Vector2(1,0):new T.Vector2(0,0)};
  for(let k in values)uniforms[k]={value:values[k]};
  return uniforms
 }
@@ -559,7 +632,7 @@ function reflectionHeight(planes,eye){
  return z
 }
 
-export function buildObject(site,geometry,trees,{crowd=[],gardens=[],signs=[],marks=[],panes=[]}={}){
+export function buildObject(site,geometry,trees,{gardens=[],signs=[],marks=[],panes=[]}={}){
  geometry.computeBoundingBox();
  const box3=geometry.boundingBox.clone();
  let pad=0;
@@ -575,8 +648,7 @@ export function buildObject(site,geometry,trees,{crowd=[],gardens=[],signs=[],ma
  }
  part(geometry);
  if(trees.length)part(canopy(trees),{FOLIAGE:1});
- if(crowd.length)part(entourage(crowd,true),{DETAIL:1,PEOPLE:1});
- if(gardens.length)part(entourage(gardens,false),{DETAIL:1});
+ if(gardens.length)part(gardenInstances(gardens),{DETAIL:1});
  if(signs.length){
    const [g,atlas]=lettering(signs);u.typeface.value=atlas;
    part(g,{LETTERS:1})
@@ -595,11 +667,59 @@ export function buildObject(site,geometry,trees,{crowd=[],gardens=[],signs=[],ma
  g.translate(box.x,box.y,.014);
  const ground=part(g,{GROUND:1});
  const sky=surroundings(u);sky.visible=false;root.add(sky);
- const effects=groundEffects(u,trees,crowd,gardens,marks);
+ const effects=groundEffects(u,trees,gardens,marks);
  const planes=reflectors(geometry);
  const bounds=planes.flatMap(p=>p.bounds);
  root.userData={u,ground,sky,effects,pad,planes,bounds,water:planes.length>0};
  return root
+}
+// Use only frames MapLibre already requested during an approach. One resident
+// image upload or program link per frame, on the selected exterior's renderer.
+// Nothing here fetches data, draws pixels, queues callbacks or retains old sites.
+function prepareFlight(layer,gl){
+ const {renderer,model,prepare,scene,camera}=layer;
+ if(!layer.map.isMoving()||document.hidden||navigator.connection?.saveData||
+    gl.isContextLost()||!renderer.extensions.has('KHR_parallel_shader_compile')){
+  layer.prepare=null;return
+ }
+ if(prepare.wait>0){prepare.wait--;return}
+ if(!prepare.depth){
+  const {u,ground,sky}=model.userData;
+  prepare.screen=model.children.filter(m=>m!==sky);
+  prepare.depth=prepare.screen.filter(m=>m!==ground);
+  prepare.images=[...Object.values(layer.maps),u.skyAtlas.value].filter(t=>
+   layer.pendingImages.has(t)&&t.image?.complete&&t.image.naturalWidth>0);
+ }
+ if(prepare.images.length){
+  const image=prepare.images.shift();
+  layer.pendingImages.delete(image);
+  renderer.resetState();
+  renderer.initTexture(image);
+  return
+ }
+ // In Three r170 compile() queues the same parallel links as compileAsync()
+ // without polling materials that a new selection may already have disposed.
+ // The depth and screen passes use different output color spaces.
+ if(prepare.depth.length){
+  renderer.resetState();
+  renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+  try{
+   renderer.setRenderTarget(layer.depth);
+   renderer.compile(prepare.depth.shift(),camera,scene)
+  }finally{renderer.setRenderTarget(null)}
+ }else{
+  renderer.compile(prepare.screen.shift(),camera,scene);
+  if(!prepare.screen.length)layer.prepare=null
+ }
+}
+// The host reserves the far end of the depth buffer for its map layers.
+// The shadow samplers and room unprojection both use standard device depth.
+// Preserve the map range when returning control to MapLibre.
+function fullDepth(gl,draw){
+ const range=gl.getParameter(gl.DEPTH_RANGE);
+ if(range[0]===0&&range[1]===1){draw();return}
+ gl.depthRange(0,1);
+ try{draw()}finally{gl.depthRange(range[0],range[1])}
 }
 export function modelLayer(make){
  return {
@@ -625,8 +745,8 @@ export function modelLayer(make){
    this.maps={groundMap:loadImage('aerial_grass_rock',map),stoneMap:loadImage('asphalt_02',map),pavingMap:loadImage('concrete_pavement',map),aridMap:loadImage('grass_path_2',map),boughs:null};
    this.maps.boughs=loadSheet('crowns',map);
    this.maps.garden=loadSheet('garden',map);
-   this.maps.walkers=loadSheet('walkers',map);
    this.sunsets=[loadImage('sky-day',map),loadImage('sky-sun',map)];
+   this.pendingImages=new Set([...Object.values(this.maps),...this.sunsets]);
    const refresh=()=>{this.dirty=true;this.reflectDirty=true;map.triggerRepaint()};
    for(const t of [...Object.values(this.maps),...this.sunsets]){
      if(t.image?.complete)continue;
@@ -660,7 +780,32 @@ export function modelLayer(make){
    u.warmth.value=golden?.95:.115;
    this.dirty=true;this.reflectDirty=true;this.map.triggerRepaint()
   },
+  changeRoom(room){
+   if(this.room===room||(!this.room&&!room))return;
+   if(this.room){
+    this.scene.remove(this.model);
+    releaseRoom(this.model);
+    this.model=this.outside;
+    this.outside=null;
+    this.scene.add(this.model);
+   }
+   this.room=room;
+   if(room){
+    this.outside=this.model;
+    this.scene.remove(this.outside);
+    this.model=make(this.site,room);
+    for(const k in this.maps)this.model.userData.u[k].value=this.maps[k];
+    this.scene.add(this.model);
+    connectDisplays(this.model,this.map)
+   }else if(this.roomDepth){
+    this.roomDepth.dispose();this.roomDepth=null
+   }
+   this.dirty=true;this.reflectDirty=true;
+  },
   set(site){
+   this.changeRoom(null);
+   this.prepare=null;
+   this.site=site;
    this.angle=site?.angle||0;
    if(site&&site.id===this.current&&this.model)return;
    this.current=site?.id;
@@ -674,9 +819,13 @@ export function modelLayer(make){
     const p=maplibregl.MercatorCoordinate.fromLngLat(site.coord,0),s=p.meterInMercatorCoordinateUnits();
     this.matrix=new T.Matrix4().makeTranslation(p.x,p.y,p.z).multiply(new T.Matrix4().makeRotationZ(site.angle*Math.PI/180)).scale(new T.Vector3(s,s,s));
     this.model=make(site);
+    this.prepare={wait:2};
     this.setMirror();
     const u=this.model.userData.u;
     for(let k in this.maps)u[k].value=this.maps[k];
+    if(this.current==='ellington'&&!u.campusImage.value){
+     u.campusImage.value=new T.TextureLoader().load('terrain/ellington.jpg',()=>this.map.triggerRepaint())
+    }
     this.scene.add(this.model);this.dirty=true;this.reflectDirty=true
    }
    this.map.triggerRepaint()
@@ -690,10 +839,13 @@ export function modelLayer(make){
   },
   visit(walk){
    if(!this.model)return;
+   this.prepare=null;
+   this.changeRoom(walk?.room||null);
    const {u,ground,sky}=this.model.userData;
    this.walk=walk;u.touring.value=!!walk;this.setMirror(walk?.eye);
    const env=this.model.userData;
    sky.visible=false;
+   if(env.indoor){this.lighting(this.golden,this.direction);return}
    if(!env.mapGround)env.mapGround=ground.geometry;
    if(walk&&!env.terrain){
     env.alive=true;
@@ -723,14 +875,27 @@ export function modelLayer(make){
     }
     u.localPixel.value=1/this.nearTarget.width;
     u.shadeFill.value=walk.fill||0;
-    const span=Math.max(65,Math.min(250,walk.eye.z*2.3+68));
-    u.localBox.value.set(walk.eye.x+Math.sin(walk.yaw)*span*.37,walk.eye.y-Math.cos(walk.yaw)*span*.37,span);
+    // An aerial camera can be hundreds of metres from the buildings.
+    // Keep a single stable light field over the actual site in this case.
+    this.aerial=walk.eye.z>80;
+    if(this.aerial){
+     if(this.current==='ellington')u.localBox.value.set(0,-12,552);
+     else u.localBox.value.copy(u.lightBox.value)
+    }else{
+     const span=Math.max(65,Math.min(250,walk.eye.z*2.3+68));
+     u.localBox.value.set(walk.eye.x+Math.sin(walk.yaw)*span*.37,walk.eye.y-Math.cos(walk.yaw)*span*.37,span)
+    }
     if(!u.campusImage.value)u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg',()=>this.map.triggerRepaint())
    }else u.shadeFill.value=0;
    this.lighting(this.golden,this.direction)
   },
   render(gl,args){
-   if(!this.model||!this.enabled||!this.walk&&this.map.getZoom()<10.5)return;
+   if(!this.model||!this.enabled)return;
+   if(!this.walk&&this.map.getZoom()<10.5){
+    if(this.prepare)prepareFlight(this,gl);
+    return
+   }
+   this.prepare=null;
    const renderer=this.renderer,{u,ground,sky}=this.model.userData;
    const projection=this.camera.projectionMatrix;
    if(this.walk){
@@ -748,28 +913,34 @@ export function modelLayer(make){
    // an offscreen target otherwise reuses an obsolete viewport.
    renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
 
+   if(this.room){
+    fullDepth(gl,()=>drawRoom(this,gl.drawingBufferWidth,gl.drawingBufferHeight));
+    return
+   }
    // Follow the eye only after it leaves the high resolution coverage.
    // Reuse the exact same world-aligned map on every intervening frame.
-   if(this.walk&&Math.hypot(u.eye.value.x-u.localBox.value.x,u.eye.value.y-u.localBox.value.y)>u.localBox.value.z*.64){
+   if(this.walk&&!this.aerial&&Math.hypot(u.eye.value.x-u.localBox.value.x,u.eye.value.y-u.localBox.value.y)>u.localBox.value.z*.64){
      u.localBox.value.x=u.eye.value.x;u.localBox.value.y=u.eye.value.y;
      this.dirty=true;this.reflectDirty=true
    }
    if(this.dirty){
-    this.model.userData.effects(this.walk?u.localBox.value:u.lightBox.value);
-    u.baking.value=true;ground.visible=false;sky.visible=false;u.depthField.value=null;u.nearShadow.value=null;u.nearReady.value=false;
-    renderer.setRenderTarget(this.depth);renderer.clear(true,true,false);
-    renderer.render(this.scene,this.camera);
-    renderer.setRenderTarget(null);
-    u.texel.value=1/this.depth.width;u.depthField.value=this.depth.depthTexture;
-    if(this.walk){
-     const saved=u.lightBox.value.clone(),local=u.localBox.value;
-     u.lightBox.value.copy(local);
-     renderer.setRenderTarget(this.nearTarget);renderer.clear(true,true,false);
+    fullDepth(gl,()=>{
+     this.model.userData.effects(this.walk?u.localBox.value:u.lightBox.value);
+     u.baking.value=true;ground.visible=false;sky.visible=false;u.depthField.value=null;u.nearShadow.value=null;u.nearReady.value=false;
+     renderer.setRenderTarget(this.depth);renderer.clear(true,true,false);
      renderer.render(this.scene,this.camera);
      renderer.setRenderTarget(null);
-     u.lightBox.value.copy(saved);u.nearShadow.value=this.nearTarget.depthTexture;u.nearReady.value=true
-    }
-    u.baking.value=false;ground.visible=true;this.dirty=false;
+     u.texel.value=1/this.depth.width;u.depthField.value=this.depth.depthTexture;
+     if(this.walk&&(!this.aerial||this.current==='ellington')){
+      const saved=u.lightBox.value.clone(),local=u.localBox.value;
+      u.lightBox.value.copy(local);
+      renderer.setRenderTarget(this.nearTarget);renderer.clear(true,true,false);
+      renderer.render(this.scene,this.camera);
+      renderer.setRenderTarget(null);
+      u.lightBox.value.copy(saved);u.nearShadow.value=this.nearTarget.depthTexture;u.nearReady.value=true
+     }
+     u.baking.value=false;ground.visible=true;this.dirty=false;
+    });
    }
    u.viewport.value.set(gl.drawingBufferWidth,gl.drawingBufferHeight);
    // Keep the same mirror on every frame of every drag, with no idle timer.

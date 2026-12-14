@@ -2,11 +2,14 @@
 // The gallery strip and the site navigator continue to use small previews.
 const $=id=>document.getElementById(id);
 const limit=(n,min,max)=>Math.min(max,Math.max(min,n));
-export function imageViewer({site,images,stops,stopRotation}){
+export function imageViewer({site,images,match,stopRotation}){
  const modal=$('lightbox'),stage=$('photoSurface'),main=$('full'),preview=$('photoPreview');
  const status=$('resolution'),strip=$('strip'),pointers=new Map();
  let current=null,catalog=null,index=0,scale=1,x=0,y=0,fit=1,width=1,height=1;
  let serial=0,drag=null,moved=false,loading=false,startTap=0,lastTouch=null,lastClick=null,pending=null;
+ // Reversing a pinch can leave a fractional remainder at 1×. Normalize
+ // it once so swipe, pan, the Fit label and every zoom control agree.
+ const fitThreshold=1.001;
  function render(){
   const w=stage.clientWidth,h=stage.clientHeight;
   if(!current||!w||!h)return;
@@ -19,15 +22,15 @@ export function imageViewer({site,images,stops,stopRotation}){
    img.style.width=rw+'px';img.style.height=rh+'px';
    img.style.transform='translate3d('+Math.round((w-rw)/2+x)+'px,'+Math.round((h-rh)/2+y)+'px,0)'
   }
-  stage.classList.toggle('enlarged',scale>1.001);
-  $('photoSmaller').disabled=scale<=1.001;
+  stage.classList.toggle('enlarged',scale>1);
+  $('photoSmaller').disabled=scale===1;
   $('photoLarger').disabled=scale>=maximum()-.001;
-  $('photoFit').textContent=scale<=1.001?'Fit':Math.round(scale*100)+'%';
+  $('photoFit').textContent=scale===1?'Fit':Math.round(scale*100)+'%';
  }
  function reset(){x=y=0;scale=1;render()}
  function maximum(){return limit(2.6/fit,4,20)}
  function zoom(next,pt={x:0,y:0}){
-  const v=limit(next,1,maximum()),factor=v/scale;
+  const v=next<=fitThreshold?1:Math.min(next,maximum()),factor=v/scale;
   x=pt.x-(pt.x-x)*factor;y=pt.y-(pt.y-y)*factor;
   scale=v;render()
  }
@@ -41,6 +44,10 @@ export function imageViewer({site,images,stops,stopRotation}){
   image.alt='';image.loading='lazy';image.decoding='async';image.src=item.src;
   b.append(image);return b
  }
+ function revealThumbnail(){
+  if(modal.open&&current&&strip.clientWidth)
+   strip.children[index]?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+ }
  function open(i){
   const active=site();if(!active||!Number.isSafeInteger(i))return;
   const list=images(active);
@@ -49,8 +56,10 @@ export function imageViewer({site,images,stops,stopRotation}){
   index=((i%list.length)+list.length)%list.length;
   current=list[index];
   const id=++serial,item=current,master=item.full||item.src;
-  const matching=stops().findIndex(o=>o.photo===index);
-  $('fromPhoto').hidden=matching<0;$('fromPhoto').dataset.index=matching;
+  const matching=match(active,index);
+  $('fromPhoto').hidden=!matching;
+  $('fromPhoto').dataset.index=matching?.index??'';
+  $('fromPhoto').dataset.site=matching?.target.id??'';
   $('viewerPlace').textContent=active.city+', '+active.code;
   $('photoCount').textContent=(index+1)+' / '+list.length;
   $('photoTitle').textContent=item.title;
@@ -66,7 +75,7 @@ export function imageViewer({site,images,stops,stopRotation}){
    b.classList.toggle('active',j===index);
    b.setAttribute('aria-current',String(j===index))
   }
-  strip.children[index]?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+  revealThumbnail();
   width=item.width||1;height=item.height||1;loading=true;
   main.hidden=true;main.alt=item.title;preview.hidden=!item.full;
   if(item.full)preview.src=item.src;
@@ -106,6 +115,9 @@ export function imageViewer({site,images,stops,stopRotation}){
   main.removeAttribute('src');preview.removeAttribute('src')
  });
  new ResizeObserver(()=>render()).observe(stage);
+ // In short landscape views the strip is hidden. Bring the active image
+ // back into view when the strip reappears or gets narrower.
+ new ResizeObserver(revealThumbnail).observe(strip);
  function step(dir){open(index+dir)}
  $('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);
  $('photoFit').onclick=reset;
@@ -166,7 +178,7 @@ export function imageViewer({site,images,stops,stopRotation}){
    if(lastClick&&e.timeStamp-lastClick.time<330&&gap(lastClick,p)<8){lastClick=null;return}
    lastClick={...p,time:e.timeStamp}
   }
-  zoom(scale>1.001?1:Math.min(3,Math.max(2,1/fit)),p)
+  zoom(scale>1?1:Math.min(3,Math.max(2,1/fit)),p)
  }
  stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=finish;
  window.addEventListener('blur',clearDrag);

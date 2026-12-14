@@ -60,11 +60,22 @@ assert.ok(error<.001);
 // perspective projection and range after clamping on desktop and narrow screens.
 const rad=Math.PI/180;
 let edges=0,limited=0;
-for(const [w,h] of [[1200,800],[390,844],[912,414]]){
+// The last two numbers are the expected projection of map.getCenter().
+// Include the floating sidebar, a phone sheet and asymmetric safe areas.
+const viewports=[
+ [1200,800,{},600,400],
+ [390,844,{},195,422],
+ [912,414,{},456,207],
+ [1200,800,{left:384},792,400],
+ [390,844,{bottom:318},195,263],
+ [912,414,{left:310,right:60,bottom:94,top:18},581,169],
+ [1001,641,{left:0,right:225.5,top:104,bottom:0},387.75,372.5]
+];
+for(const [w,h,padding,cx,cy] of viewports){
  const lens=h/2/Math.tan(map.getVerticalFieldOfView()*rad/2);
  const near=lens/(512*2**map.getMaxZoom());
  for(const zoom of [1.45,12,16,18,19.1])for(const start of [0,44,57,68,71.5]){
-  const camera={...map,getZoom:()=>zoom,getPitch:()=>start};
+  const camera={...map,getZoom:()=>zoom,getPitch:()=>start,getPadding:()=>padding};
   for(const x of [2,w*.5,w-2])for(const y of [0,10,h*.12,h*.37,h*.5,h*.91])for(const roof of [0,12,38]){
    const pivot=M.fromLngLat([-95.098,29.565],roof);
    const orbit=makeOrbit(camera,x,y,w,h,()=>pivot);
@@ -74,11 +85,11 @@ for(const [w,h] of [[1200,800],[390,844],[912,414]]){
     continue
    }
    if(orbit.x!==x||orbit.y!==y){
-    assert.equal(orbit.x,w/2);assert.equal(orbit.y,h/2);
+    assert.equal(orbit.x,cx);assert.equal(orbit.y,cy);
     continue
    }
    const cos=Math.cos(start*rad),sin=Math.sin(start*rad);
-   const original=(lens/(512*2**zoom)*cos-pivot.z)/(cos+(y-h*.5)/lens*sin);
+   const original=(lens/(512*2**zoom)*cos-pivot.z)/(cos+(y-cy)/lens*sin);
    const initial=orbit.solve(map.getBearing(),start);
    assert.ok(Math.abs(initial.zoom-zoom)<1e-8&&initial.pitch===start);
    if(orbit.limit<camera.getMaxPitch())limited++;
@@ -92,7 +103,7 @@ for(const [w,h] of [[1200,800],[390,844],[912,414]]){
     const side=X*Math.cos(a)+Y*Math.sin(a),along=Y*Math.cos(a)-X*Math.sin(a);
     const d=lens/(512*2**r.zoom)-along*Math.sin(p)-pivot.z*Math.cos(p);
     assert.ok(d>0&&d<=Math.max(near,original*1.5)+1e-13,'pivot depth exceeded safe travel');
-    const px=w/2+lens*side/d,py=h/2+lens*(along*Math.cos(p)-pivot.z*Math.sin(p))/d;
+    const px=cx+lens*side/d,py=cy+lens*(along*Math.cos(p)-pivot.z*Math.sin(p))/d;
     const drift=Math.hypot(px-x,py-y);
     assert.ok(drift<.001,'edge pivot drifted '+drift+' px');
     error=Math.max(error,drift);edges++
@@ -100,7 +111,7 @@ for(const [w,h] of [[1200,800],[390,844],[912,414]]){
   }
  }
 }
-assert.ok(limited>0&&edges>30000);
+assert.ok(limited>0&&edges>80000);
 const edgeMap={...map,getPitch:()=>0,getZoom:()=>18};
 const edge=makeOrbit(edgeMap,600,10,1200,800);
 assert.ok(edge.limit>30&&edge.limit<71.5);
@@ -127,13 +138,20 @@ const depth=(D*Math.cos(pitch)-selected.z)/(Math.cos(pitch)+v*Math.sin(pitch));
 const side=u*depth,along=D*Math.sin(pitch)+(v*Math.cos(pitch)-Math.sin(pitch))*depth;
 selected.x+=side*Math.cos(angle)-along*Math.sin(angle);
 selected.y+=side*Math.sin(angle)+along*Math.cos(angle);
-const aim=hit=>makeOrbit(current,480+u*f,325+v*f,960,650,()=>hit);
-const roof=aim(selected),ground=aim(null);
-const steady=roof.solve(current.getBearing(),current.getPitch());
-assert.ok(steady.center.distanceTo(maplibregl.LngLat.convert(current.getCenter()))<.001);
-assert.notDeepEqual(roof.solve(38,50),ground.solve(38,50));
-const stale=aim(new M(selected.x+.00002,selected.y,selected.z));
-assert.deepEqual(stale.solve(38,50),ground.solve(38,50));
+for(const [padding,cx,cy] of [[{},480,325],[{left:362},661,325],[{bottom:289},480,180.5],[{left:260,bottom:155},610,247.5]]){
+ const camera={...current,getPadding:()=>padding};
+ const x=cx+u*f,y=cy+v*f;
+ const aim=hit=>makeOrbit(camera,x,y,960,650,(nx,ny)=>{
+  assert.ok(Math.abs(nx*960-x)<1e-7&&Math.abs(ny*650-y)<1e-7,'roof ray must use full-canvas coordinates');
+  return hit
+ });
+ const roof=aim(selected),ground=aim(null);
+ const steady=roof.solve(current.getBearing(),current.getPitch());
+ assert.ok(steady.center.distanceTo(maplibregl.LngLat.convert(current.getCenter()))<.001);
+ assert.notDeepEqual(roof.solve(38,50),ground.solve(38,50));
+ const stale=aim(new M(selected.x+.00002,selected.y,selected.z));
+ assert.deepEqual(stale.solve(38,50),ground.solve(38,50));
+}
 // Command-drag, right-drag, and middle-drag have the same sense above and
 // below the centre, even if the browser only delivers a final pointerup.
 map.getZoom=()=>16;map.getPitch=()=>57;
@@ -170,11 +188,51 @@ assert.equal(press({}),false);
 assert.equal(send(s,'dblclick',426,1),true);
 assert.deepEqual(actions.pop(),{zoom:17,duration:300});
 assert.equal(send(s,'dblclick',426,250),false);
+// Changing the sidebar or phone sheet does not resize the canvas. Horizon
+// checks, the pivot marker and click shortcuts must all follow new padding.
+let padding={left:354,bottom:72};
+map.getPadding=()=>padding;
+send(s,'pointerdown',426,1,{button:2});move(441,7);
+assert.equal(s.pivot.style.left,'657px');assert.equal(s.pivot.style.top,'289px');
+send(window,'pointerup',441,7,{button:2});
+assert.ok(actions.pop().pitch<71.5);
+map.unproject=point=>point;
+send(s,'pointerdown',426,1,{ctrlKey:true});end(426,1);
+assert.deepEqual(actions.pop(),{around:[657,289],zoom:17,duration:325});
+send(s,'pointerdown',426,1,{button:1});send(window,'pointerup',426,1,{button:1});
+assert.deepEqual(actions.pop(),{center:[657,289],duration:300});
+send(s,'pointerdown',426,72,{metaKey:true});end(426,72);
+assert.deepEqual(actions.pop(),{around:[96,72],zoom:17,duration:325});
+assert.equal(press({}),false);
+assert.equal(send(s,'dblclick',426,72),false);
+assert.equal(send(s,'dblclick',426,1,{shiftKey:true}),true);
+assert.deepEqual(actions.pop(),{zoom:15,duration:300});
+enabled=true;reconfigured.length=0;
+send(s,'wheel',426,1,{deltaY:-.7});
+padding={bottom:315};
+send(s,'wheel',426,1,{deltaY:-.7});
+assert.deepEqual(reconfigured,[{around:'center'},true]);
+assert.equal(send(s,'dblclick',426,1),false);
+send(s,'pointerdown',426,1,{ctrlKey:true});end(426,1);
+assert.deepEqual(actions.pop(),{around:[96,1],zoom:17,duration:325});
 // The compass must include the first angular movement, even on quick flicks.
-const buttons={};
-document.getElementById=id=>buttons[id]??={};
-compassControls({...map,on(){},isRotating:()=>false,isZooming:()=>false},()=>{});
+const buttons={compass:{firstElementChild:{style:{}}}},listeners={};
+document.getElementById=id=>buttons[id]??={dataset:{},setAttribute(k,v){this[k]=v}};
+const controls={...map,on(k,fn){listeners[k]=fn},getPitch:()=>0,isRotating:()=>false,isZooming:()=>false};
+const shortcuts=compassControls(controls,()=>{});
 const compass=buttons.compass;
+const needle=compass.firstElementChild,tilt=buttons.tilt;
+assert.equal(needle.style.transform,'rotate(-21deg)');
+assert.equal(tilt.textContent,'3D');assert.equal(tilt.dataset.tip,'Tilt the map');
+assert.match(tilt['aria-label'],/3D/);
+controls.getPitch=()=>46;controls.getBearing=()=>-42;listeners.move();
+assert.equal(needle.style.transform,'rotate(42deg)');
+assert.equal(tilt.textContent,'2D');assert.equal(tilt.dataset.tip,'View from above');
+assert.match(tilt['aria-label'],/2D/);
+tilt.onclick();assert.equal(actions.pop().pitch,0);
+controls.getPitch=()=>0;controls.getBearing=()=>21;listeners.move();
+tilt.onclick();assert.equal(actions.pop().pitch,46);
+assert.match(tilt['aria-label'],/3D/);
 Object.assign(compass,{getBoundingClientRect:()=>({left:100,top:100,width:40,height:40}),setPointerCapture(){}});
 const pointer=(x,y)=>({button:0,pointerId:1,clientX:x,clientY:y});
 compass.onpointerdown(pointer(120,104));compass.onpointermove(pointer(136,120));
@@ -183,8 +241,18 @@ compass.onpointerup(pointer(136,120));compass.onclick({detail:1});
 assert.equal(actions.length,0);
 compass.onpointerdown(pointer(120,104));compass.onpointerup(pointer(104,120));
 assert.deepEqual(actions.pop(),{bearing:111});
+// A keyboard activation after dragging still resets north and tilt together.
+controls.getPitch=()=>33;
+compass.onclick({detail:0});
+const reset=actions.pop();assert.equal(reset.bearing,0);assert.equal(reset.pitch,0);
+shortcuts.reset('bearing');
+const north=actions.pop();assert.equal(north.bearing,0);assert.equal(north.pitch,33);
+shortcuts.reset('pitch');
+const level=actions.pop();assert.equal(level.bearing,21);assert.equal(level.pitch,0);
+shortcuts.stepPitch(60);assert.equal(actions.pop().pitch,71.5);
+shortcuts.stepPitch(-60);assert.equal(actions.pop().pitch,0);
 buttons.turnLeft.onclick();assert.equal(actions.pop().bearing,111);
 buttons.turnRight.onclick();assert.equal(actions.pop().bearing,-69);
-console.log('Passed stale roof, horizon zoom, wheel, trackpad, right-drag and compass checks.');
+console.log('Passed padded roof, horizon zoom, wheel, trackpad, right-drag and compass checks.');
 console.log('Checked '+edges+' constrained projections, including '+limited+' near-horizon tilt caps.');
 console.log('Passed pointer capture, direct release, dead zone, tilt reversal, escape, ordinary pan and Ctrl tests. Checked '+n+' roof and ground pivots. Maximum drift '+error.toFixed(6)+' px.');

@@ -3,178 +3,231 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d131d">
-<title>Space Academy · Proposal Atlas</title>
+<meta name="theme-color" content="#111721">
+<meta name="description" content="Explore official U.S. Space Academy proposals on a satellite map. Compare the plans with 3D campus and interior studies.">
+<title>Space Academy Atlas</title>
 <link rel="icon" href="orbit.svg">
 <link rel="preload" as="font" type="font/woff2" href="inter.woff2" crossorigin>
+<link rel="preload" as="fetch" href="data.json?v=6" crossorigin>
 <link rel="stylesheet" href="maplibre.css">
-<link rel="stylesheet" href="atlas.css?v=5">
-<script src="maplibre.js"></script>
+<link rel="stylesheet" href="atlas.css?v=6">
+<script src="maplibre.js" defer></script>
 </head>
 <body>
-<main id="maparea" aria-label="United States campus map">
+<button id="skip" class="glass">Skip to search</button>
+<main id="maparea" aria-label="Space Academy proposal map">
  <div id="map"></div>
  <div id="shade"></div>
- <div class="glass" id="shotTools" hidden><button id="visit" aria-keyshortcuts="V" title="Explore campus at ground level (V)"><i data-i="walk"></i>3D tour</button><button id="frame" hidden aria-keyshortcuts="C"></button><button id="light" aria-label="Golden hour" aria-pressed="true"></button></div>
- <div id="guide" aria-hidden="true"></div>
  <div class="maptop">
   <div class="layerContainer">
-   <button class="glass" title="Map layers" aria-label="Map layers" id="layers" aria-expanded="false"><i data-i="layers"></i><span>Satellite</span><i data-i="down"></i></button>
-   <div class="glass pop" id="layerMenu" hidden>
-    <button data-base="sat">Satellite <i data-i="check"></i></button>
-    <button data-base="streets">Street map <i data-i="check"></i></button>
-    <div class="line"></div>
-    <button id="labels">Map labels <i data-i="check"></i></button>
-   </div>
+   <button id="layers" class="tool glass" data-tip="Map layers" aria-expanded="false" aria-controls="layerMenu"><i data-i="layers"></i></button>
+   <section class="glass menu" id="layerMenu" aria-label="Map layers" hidden>
+    <h3>Map layers</h3>
+    <button data-base="sat"><i data-i="earth"></i>Satellite<i data-i="check"></i></button>
+    <button data-base="streets"><i data-i="satellite"></i>Street map<i data-i="check"></i></button>
+    <button id="labels" aria-pressed="true"><i data-i="type"></i>Place names<i data-i="check"></i></button>
+   </section>
   </div>
-  <button class="glass square" id="info" title="About the atlas" aria-label="About the atlas"><i data-i="info"></i></button>
+  <button class="tool glass" id="info" data-tip="Help &amp; controls"><i data-i="help"></i></button>
  </div>
- <div class="tools">
-  <button id="overview" class="glass square" title="United States overview" aria-label="United States overview"><i data-i="home"></i></button>
-  <button id="center" hidden class="glass square" title="Center on campus" aria-label="Center on campus"><i data-i="target"></i></button>
-  <div class="rose">
-   <button id="turnLeft" aria-label="Rotate counterclockwise" title="Rotate counterclockwise"><i data-i="left"></i></button>
-   <button id="compass" class="glass square" title="Reset north and tilt · Drag to rotate" aria-label="Reset north and tilt"><svg viewBox="0 0 32 32" width="30" height="30"><path fill="#ff716f" d="M16 1 22 16 16 14 10 16Z"/><path fill="#e2e8f3" d="M16 31 22 16 16 14 10 16Z"/></svg></button>
-   <button id="turnRight" aria-label="Rotate clockwise" title="Rotate clockwise"><i data-i="right"></i></button>
+ <div class="tools" aria-label="Map controls">
+  <button id="overview" class="tool glass" data-tip="Show the U.S."><i data-i="home"></i></button>
+  <button id="center" hidden class="tool glass" data-tip="Recenter site"><i data-i="target"></i></button>
+  <div class="rose glass">
+   <button id="turnLeft" class="tool" aria-label="Rotate left" data-tip="Rotate left"><i data-i="undo"></i></button>
+   <button id="compass" data-tip="Reset north &amp; tilt" aria-label="Reset north and tilt">
+    <svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true"><path fill="#ff736d" d="M16 1 23 17 16 14 9 17Z"/><path fill="#eff5ff" d="M16 31 23 16 16 13 9 16Z"/></svg>
+   </button>
+   <button id="turnRight" class="tool" data-tip="Rotate right"><i data-i="redo"></i></button>
   </div>
   <div class="glass bundle">
-   <button class="square" id="plus" title="Zoom in" aria-label="Zoom in"><i data-i="plus"></i></button>
-   <button class="square" id="minus" title="Zoom out" aria-label="Zoom out"><i data-i="minus"></i></button>
+   <button id="plus" data-tip="Zoom in"><i data-i="plus"></i></button>
+   <button id="minus" data-tip="Zoom out"><i data-i="minus"></i></button>
   </div>
-  <button class="glass square" id="tilt" title="Toggle map tilt">3D</button>
- </div>
- <div id="legend" class="glass">
-  <span><u></u>State proposal</span><span><u class="alt"></u>Other site</span><span><u class="gold"></u>Private</span>
+  <button class="glass tool" id="tilt" data-tip="Tilt the map">3D</button>
  </div>
  <div id="comparison" hidden>
-  <div class="glass switch"><button id="before"><i data-i="satellite"></i>Before</button><button id="after" class="active"><i data-i="cube"></i>Proposal</button></div>
-  <button class="glass square" id="rotate" aria-pressed="false" title="Orbit campus" aria-label="Orbit campus"><i data-i="rotate"></i></button>
+  <div class="glass switch" role="group" aria-label="Compare site">
+   <button id="before"><i data-i="earth"></i>Before</button>
+   <button id="after" class="active"><i data-i="cube"></i><span>Proposal</span></button>
+  </div>
+  <div id="shotTools" class="glass bundle horizontal">
+   <button id="frame" aria-keyshortcuts="C" data-tip="Close-up"><i data-i="focus"></i></button>
+   <button id="rotate" aria-pressed="false" data-tip="Orbit site"><i data-i="rotate"></i></button>
+   <button id="light" aria-pressed="true" data-tip="Switch to daylight"><i data-i="dusk"></i></button>
+  </div>
  </div>
- <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (Ctrl + /)">Keyboard shortcuts</button>
  <div id="attribution"><a target="_blank" rel="noopener" href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri · World Imagery</a> · USGS</div>
-
 </main>
-<aside id="sidebar">
- <button id="handle" aria-label="Expand or collapse panel"></button>
- <header>
-  <button id="brand" title="Return to all sites">
+<aside id="sidebar" aria-label="Browse locations">
+ <button id="handle" aria-label="Expand site panel" aria-expanded="false"><span></span></button>
+ <header class="mast">
+  <button id="brand" aria-label="Space Academy Atlas home">
    <img src="orbit.svg" alt=""><span>Space Academy<small>Proposal Atlas</small></span>
   </button>
-  <button id="collapse" class="icon" title="Collapse panel" aria-label="Collapse panel"><i data-i="panel"></i></button>
+  <button id="back" class="back" hidden><i data-i="left"></i><span>All sites</span></button>
+  <div class="headTools">
+   <button id="saveActive" class="icon" data-tip="Save site" hidden><i data-i="bookmark"></i></button>
+   <button id="copyLink" class="icon" data-tip="Copy site link" hidden><i data-i="share"></i></button>
+   <button id="collapse" class="icon" data-tip="Hide panel" aria-expanded="true" aria-controls="sidebar"><i data-i="panel"></i></button>
+   <button id="moreSheet" class="icon" aria-label="Expand panel" aria-expanded="false" aria-controls="sidebar"><i data-i="up"></i></button>
+  </div>
  </header>
- <section id="catalog">
+ <section id="catalog" aria-label="Site list">
   <div class="browse">
-   <label class="search"><i data-i="search"></i><input id="query" type="search" placeholder="Search city, state, or site" aria-label="Search city, state, or site" autocomplete="off"><kbd>/</kbd></label>
-   <div class="filters">
-    <button class="active" data-tab="all">All sites</button>
-    <button data-tab="art"><i data-i="photo"></i>Renderings</button>
-    <button data-tab="saved"><i data-i="bookmark"></i>Saved</button>
+   <label class="search"><i data-i="search"></i><input id="query" type="search" placeholder="Search sites and rooms" aria-label="Search by city, state, site or room" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+   <div class="filters" role="group" aria-label="Filter sites">
+    <button data-tab="all" aria-label="All sites" aria-pressed="true">All</button>
+    <button data-tab="art" aria-pressed="false">Renderings</button>
+    <button data-tab="interiors" aria-pressed="false">Interiors</button>
+    <button data-tab="saved" aria-pressed="false"><i data-i="bookmark"></i>Saved<span id="savedCount" hidden></span></button>
    </div>
   </div>
-  <div class="listHead"><span id="count"></span><button id="sort"><i data-i="sort"></i><span>Featured</span></button></div>
+  <div class="listHead"><span id="count" aria-live="polite"></span>
+   <div class="sortArea"><button id="sort" aria-expanded="false" aria-controls="sortMenu"><span>Featured</span><i data-i="down"></i></button>
+    <div id="sortMenu" class="glass menu" hidden>
+     <button data-sort="featured">Featured<i data-i="check"></i></button>
+     <button data-sort="state">State A–Z<i data-i="check"></i></button>
+     <button data-sort="city">City A–Z<i data-i="check"></i></button>
+    </div>
+   </div>
+  </div>
   <div id="list"></div>
  </section>
- <section id="detail" hidden></section>
+ <section id="detail" hidden aria-label="Site details">
+  <div class="siteIntro">
+   <div><h1 id="placeTitle" tabindex="-1"></h1><p id="placeSub"></p></div>
+   <div id="houston" hidden role="group" aria-label="Houston locations">
+    <button data-open="tx"><i data-i="campus"></i>Main campus</button>
+    <button data-open="ellington"><i data-i="plane"></i>Airfield</button>
+   </div>
+   <div class="siteActions">
+    <button id="visit" class="primary" aria-keyshortcuts="V"><i data-i="walk"></i>3D tour</button>
+    <button id="interiorTour" hidden><i data-i="door"></i>Interiors</button>
+    <button id="viewGallery" data-photo="0"><i data-i="photo"></i><span>Gallery</span></button>
+   </div>
+  </div>
+  <div class="scroll" id="detailsBody"></div>
+ </section>
 </aside>
-<button class="glass square" id="expand" aria-label="Open proposals" title="Open proposals" hidden><i data-i="panel"></i></button>
-<section id="tour" aria-label="3D campus tour" hidden>
- <div id="look" role="application" aria-label="3D campus view. Drag to look around. Use WASD to walk, Q and E to change height, and R to reset." tabindex="0"></div>
+<button class="glass" id="expand" aria-label="Show sites" aria-controls="sidebar" hidden><i data-i="panel"></i><span>Sites</span></button>
+
+<section id="tour" aria-label="3D tour" hidden>
+ <div id="look" role="application" aria-label="3D view. Drag to look around, scroll to zoom or use WASD to move. Slide two fingers up or down to change height." tabindex="0"></div>
  <div id="study" hidden><img id="refImg" alt=""></div>
  <div id="split" hidden>
-  <div id="scrubLine"><i data-i="panel"></i></div>
-  <input type="range" min="0" max="100" id="divider" value="50" aria-label="Original image width">
+  <div id="scrubLine"><i data-i="divide"></i></div>
+  <input type="range" min="0" max="100" id="divider" value="50" aria-label="Share of view showing original artwork">
  </div>
  <div class="walkTop">
-  <button id="walkExit" class="glass"><i data-i="left"></i>Map</button>
-  <div class="glass walkActions">
-   <button id="compareStudy" aria-pressed="false" title="Compare the original artwork with this view (X)"><i data-i="panel"></i>Compare</button>
-   <button id="walkLight" aria-label="Change lighting" title="Change lighting (G)"></button>
-   <button id="walkHelp" aria-label="How to explore" title="How to explore"><i data-i="info"></i></button>
+  <button id="walkExit" class="glass back"><i data-i="left"></i>Map</button>
+  <div class="walkActions">
+   <button id="compareStudy" class="glass" aria-pressed="false" aria-keyshortcuts="X"><i data-i="compare"></i><span>Compare</span></button>
+   <button id="walkLight" class="glass tool" data-tip="Switch to daylight" aria-keyshortcuts="G"><i data-i="dusk"></i></button>
+   <button id="walkHelp" class="glass tool" data-tip="Tour controls" aria-expanded="false" aria-controls="tourGuide"><i data-i="help"></i></button>
   </div>
  </div>
- <div id="tourGuide" hidden>
-   <strong>Drag to look around</strong>
-   <span class="desktopHelp">Scroll to zoom · WASD to move · Q / E to change height</span>
-   <span class="touchHelp">Pinch to zoom. Choose a view below to move around campus.</span>
+ <div id="tourGuide" class="glass" hidden>
+  <strong>Exploring in 3D</strong>
+  <p>Drag to look around. Scroll or pinch to zoom.</p>
+  <p class="desktopHelp">Use <b>W A S D</b> to move and <b>Q / E</b> for height. Hold <b>Shift</b> to move faster.</p>
+  <p class="touchHelp">Drag the pad to walk. Slide two fingers up or down together to change height.</p>
+  <p>Choose the view name below to see all stops. Use <b>Compare</b> where a matching drawing is available.</p>
  </div>
- <div class="walkRail glass"><button id="walkReset" title="Reset viewpoint (R)" aria-label="Reset viewpoint"><i data-i="target"></i></button><button id="walkPlus" aria-label="Zoom in"><i data-i="plus"></i></button><button id="walkMinus" aria-label="Zoom out"><i data-i="minus"></i></button></div>
- <div id="matched" hidden><span>Proposal image</span><span>3D study</span></div>
- <div class="walkFoot">
-  <div class="studyLinks"><button type="button" id="viewPhoto" hidden><i data-i="photo"></i>Full image</button>
+ <div class="walkRail">
+  <button class="tool glass" id="walkReset" data-tip="Reset view" aria-keyshortcuts="R"><i data-i="target"></i></button>
+  <div class="glass bundle">
+   <button id="walkPlus" data-tip="Zoom in"><i data-i="plus"></i></button>
+   <button id="walkMinus" data-tip="Zoom out"><i data-i="minus"></i></button>
+  </div>
+ </div>
+ <div id="joystick" class="glass" aria-label="Drag to walk" role="group"><i data-i="move"></i><div></div></div>
+ <div id="matched" hidden><span>Original image</span><span>3D model</span></div>
+ <div class="studyLinks"><button type="button" class="glass" id="viewPhoto" hidden><i data-i="photo"></i>Full image</button>
    <a id="refCredit" target="_blank" rel="noopener" hidden></a></div>
-  <div class="walkCaption"><div aria-live="polite"><span id="spotPlace"></span><h2 id="spotTitle"></h2></div>
-   <div class="walkStep glass"><button id="stepBack" aria-label="Previous viewpoint" title="Previous viewpoint ([)"><i data-i="left"></i></button><span id="where"></span><button id="stepNext" aria-label="Next viewpoint" title="Next viewpoint (])"><i data-i="right"></i></button></div>
+ <div class="walkFoot">
+  <div class="walkCaption glass">
+   <button id="stepBack" data-tip="Previous view" aria-keyshortcuts="["><i data-i="left"></i></button>
+   <button id="chooseView" aria-controls="angles" aria-expanded="false">
+    <span class="captionText" aria-live="polite"><span id="spotPlace"></span><strong id="spotTitle"></strong></span>
+    <span class="viewCount"><span id="where"></span><i data-i="up"></i></span>
+   </button>
+   <button id="stepNext" data-tip="Next view" aria-keyshortcuts="]"><i data-i="right"></i></button>
   </div>
-  <nav id="angles" aria-label="Campus viewpoints"></nav>
+  <nav id="angles" class="glass" aria-label="All viewpoints" hidden></nav>
  </div>
+ <div id="loadingRoom" class="glass" role="status" hidden>Opening room…</div>
 </section>
 
-<dialog id="keys" aria-labelledby="keysTitle">
- <button class="icon close" aria-label="Close shortcuts"><i data-i="x"></i></button>
- <h2 id="keysTitle">Map shortcuts</h2>
- <dl>
-  <dt>Pan</dt><dd><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dd>
-  <dt>Zoom</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd>
-  <dt>Rotate</dt><dd><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></dd>
-  <dt>Tilt</dt><dd><kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dd>
-  <dt>Reset north</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd></dd>
-  <dt>Reset tilt</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>U</kbd></dd>
-  <dt>Reset both</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd></dd>
-  <dt>Switch map layers</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>1</kbd></dd>
-  <dt>Search sites</dt><dd><kbd>/</kbd></dd>
-  <dt>Toggle desktop panel</dt><dd><kbd>,</kbd></dd>
-  <dt>Close-up or campus view</dt><dd><kbd>C</kbd></dd>
-  <dt>Explore in 3D</dt><dd><kbd>V</kbd></dd>
-  <dt>Close or go back</dt><dd><kbd>Esc</kbd></dd>
- </dl>
- <p>Hold ⌘ or Ctrl and drag to rotate and tilt around a point. Click with that key held to zoom to a spot. Double-click or pinch to zoom.</p>
+<dialog id="about" aria-labelledby="aboutHeading">
+ <div class="dialogTitle"><h2 id="aboutHeading">Using the atlas</h2><button class="icon close" aria-label="Close help"><i data-i="x"></i></button></div>
+ <div class="helpBody">
+  <div class="how"><i data-i="pin"></i><div><strong>Find a site</strong><p>Choose a pin or search by city, state, campus or room. Zoom in to separate nearby pins. Use the bookmark to save a site on this device.</p></div></div>
+  <div class="how"><i data-i="earth"></i><div><strong>Compare the land</strong><p>Choose <b>Before</b> for the aerial image. Switch to <b>Proposal</b> or <b>Illustration</b> to see the model from the same angle.</p></div></div>
+  <div class="how"><i data-i="walk"></i><div><strong>Explore in 3D</strong><p>Choose <b>Interiors</b> to find sites with rooms. Start a tour or open a room from the site panel. Drag to look around. Select the current view name for more stops. <b>Compare</b> lets you slide between a drawing and the model.</p></div></div>
+  <div class="how"><i data-i="photo"></i><div><strong>Inspect a drawing</strong><p>Open the gallery and click, double-tap or pinch to zoom. Drag to pan. Choose <b>View in 3D</b> on matching images.</p></div></div>
+  <div class="how"><i data-i="rotate"></i><div><strong>Move the map</strong><p>Drag to pan. Scroll or pinch to zoom. Right-drag or hold <b>⌘</b> or <b>Ctrl</b> while dragging to tilt and rotate. On touchscreens, use two fingers. Tap the compass to reset north and tilt.</p></div></div>
+  <button id="shortcuts" class="helpLink"><i data-i="keys"></i>Keyboard shortcuts<i data-i="right"></i></button>
+  <details><summary>About the proposals and models<i data-i="down"></i></summary>
+   <p>The atlas covers state-backed U.S. Space Academy proposals and their named alternatives and supporting facilities. Sources were reviewed December 14, 2026. Each site links to the public material behind it.</p>
+   <p>This independent atlas estimates architectural dimensions and placement. Interior studies follow published images. Sites without detailed building drawings have separately labeled illustrations. Aerial imagery may predate a submission.</p>
+   <p>Map imagery © Esri, Vantor, Earthstar Geographics, Airbus, USDA, USGS and the GIS User Community. Elevation from <a href="https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer" target="_blank" rel="noopener">USGS 3DEP</a>. Site aerials from <a href="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer" target="_blank" rel="noopener">USGS</a>. Boundaries from Natural Earth. Street map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</p>
+   <p>Surface textures and <a href="https://polyhaven.com/a/kloppenheim_05_puresky" target="_blank" rel="noopener">sky</a> <a href="https://polyhaven.com/a/kloppenheim_06_puresky" target="_blank" rel="noopener">panoramas</a> from Poly Haven. Foliage uses generated textures. Built with MapLibre GL JS and Three.js.</p>
+  </details>
+ </div>
 </dialog>
-<dialog id="about">
- <button class="icon close" aria-label="Close"><i data-i="x"></i></button>
- <img src="orbit.svg" alt="" width="54"><h2>Space Academy Atlas</h2>
- <p>Explore 17 state proposals for the U.S. Space Academy and one independent Nevada concept. The map includes campus alternatives, supporting sites and supplemental land identified through December 13, 2026.</p>
- <p>Choose a site and select <b>Close-up</b> or press <b>C</b> to inspect the architecture. Switch between <b>Before</b> and <b>Proposal</b> at any angle. Orbit rotates around the center of your view. Select the sun icon to switch between daylight and simulated golden hour lighting. Before always shows the original imagery.</p>
- <h3>3D tour</h3>
- <p>Use <b>3D tour</b> or press <b>V</b> to visit specific viewpoints. Drag to look around. Scroll or pinch to zoom. Use <b>W A S D</b> to move, <b>Q</b> and <b>E</b> to change height and <b>R</b> to reset. On views with a matching image, <b>Compare</b> reveals the original rendering. Press Escape to return.</p>
- <h3>Image gallery</h3>
- <p>Open a campus image to see its source and pixel dimensions. Click or double-tap to zoom, drag to pan, and press <b>0</b> to fit. Use the arrow keys or swipe to change images. The full-image button opens the largest available version in a new tab.</p>
- <h3>Map gestures</h3>
- <p>Drag to move and scroll or pinch to zoom. Hold <b>⌘</b> on Mac or <b>Ctrl</b> on Windows and drag sideways to rotate, or up and down to tilt. Click with that key held to zoom in on a point or open a site in close-up. Right-drag or use two fingers to change the angle. Turn the compass by dragging its needle. A click resets north and tilt. Press <b>?</b> to see all shortcuts.</p>
- <h3>How to read the models</h3>
- <p>Eleven models interpret published architectural images. The others illustrate possible layouts or reuse of existing buildings. Dimensions, heights, and placements are estimates. The images and linked sources in each panel show what the proponents supplied.</p>
- <p>Satellite and aerial photography may predate the proposals. Images reflect different capture dates. Nearby markers separate as you zoom in.</p>
- <p class="credits">Imagery © Esri, Vantor, Earthstar Geographics, Airbus, USDA, USGS and the GIS User Community. Elevation from <a href="https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer" target="_blank" rel="noopener">USGS 3DEP</a>. Site views from <a href="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer" target="_blank" rel="noopener">USGS</a>. Boundaries from Natural Earth. Street map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Surface textures from Poly Haven include <a target="_blank" rel="noopener" href="https://polyhaven.com/a/aerial_grass_rock">grass</a>, <a target="_blank" rel="noopener" href="https://polyhaven.com/a/asphalt_02">asphalt</a>, <a target="_blank" rel="noopener" href="https://polyhaven.com/a/concrete_pavement">concrete</a> and <a target="_blank" rel="noopener" href="https://polyhaven.com/a/grass_path_2">path</a>. Sky panoramas from <a href="https://polyhaven.com/a/kloppenheim_05_puresky" target="_blank" rel="noopener">Kloppenheim 05</a> and <a href="https://polyhaven.com/a/kloppenheim_06_puresky" target="_blank" rel="noopener">Kloppenheim 06</a> by Greg Zaal and Jarod Guest. People and foliage use generated textures. Built with MapLibre GL JS and Three.js.</p>
+<dialog id="keys" aria-labelledby="keysTitle">
+ <div class="dialogTitle"><h2 id="keysTitle">Keyboard shortcuts</h2><button class="icon close" aria-label="Close shortcuts"><i data-i="x"></i></button></div>
+ <div class="helpBody">
+  <h3>Map</h3><dl>
+   <dt>Search</dt><dd><kbd>/</kbd></dd><dt>Move</dt><dd><kbd>← ↑ ↓ →</kbd></dd><dt>Zoom</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd>
+   <dt>Tilt or rotate</dt><dd><kbd>Shift</kbd> <kbd>← ↑ ↓ →</kbd></dd><dt>Reset north or tilt</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N / U</kbd></dd>
+   <dt>Reset both</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd></dd>
+   <dt>Switch map layers</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>1</kbd></dd><dt>Hide or show panel</dt><dd><kbd>,</kbd></dd>
+   <dt>Close-up</dt><dd><kbd>C</kbd></dd><dt>Open tour</dt><dd><kbd>V</kbd></dd>
+  </dl>
+  <h3>3D tour</h3><dl>
+   <dt>Move and look around</dt><dd><kbd>W A S D</kbd> <kbd>← ↑ ↓ →</kbd></dd><dt>Lower or raise camera</dt><dd><kbd>Q / E</kbd></dd>
+   <dt>Previous or next view</dt><dd><kbd>[</kbd> <kbd>]</kbd></dd><dt>Compare</dt><dd><kbd>X</kbd></dd><dt>Lighting</dt><dd><kbd>G</kbd></dd><dt>Reset view</dt><dd><kbd>R</kbd></dd>
+  </dl>
+  <h3>Gallery</h3><dl>
+   <dt>Change image</dt><dd><kbd>← →</kbd></dd><dt>Pan when zoomed</dt><dd><kbd>Shift</kbd> <kbd>← →</kbd> <kbd>↑ ↓</kbd></dd>
+   <dt>Zoom or fit</dt><dd><kbd>+ / −</kbd> <kbd>0</kbd></dd>
+   <dt>Close or go back</dt><dd><kbd>Esc</kbd></dd>
+  </dl>
+ </div>
 </dialog>
 <dialog id="lightbox" aria-labelledby="photoTitle">
  <div class="viewerTop">
-   <div class="albumName"><span id="viewerPlace"></span><span id="photoCount"></span></div>
-   <button class="glass" id="fromPhoto" hidden><i data-i="walk"></i>View in 3D</button>
-   <button class="icon close" aria-label="Close gallery"><i data-i="x"></i></button>
+  <div class="albumName"><span id="viewerPlace"></span><span id="photoCount"></span></div>
+  <button class="primary" id="fromPhoto" hidden><i data-i="cube"></i><span>View in 3D</span></button>
+  <button class="icon close" aria-label="Close gallery"><i data-i="x"></i></button>
  </div>
  <div class="stage">
-  <button id="prev" aria-label="Previous image" class="glass square"><i data-i="left"></i></button>
+  <button id="prev" aria-label="Previous image" class="glass tool"><i data-i="left"></i></button>
   <div id="photoSurface" aria-label="Click to zoom. Drag to pan.">
-    <img alt="" id="photoPreview" draggable="false" aria-hidden="true" hidden>
-    <img alt="" id="full" draggable="false" hidden>
+   <img alt="" id="photoPreview" draggable="false" aria-hidden="true" hidden>
+   <img alt="" id="full" draggable="false" hidden>
   </div>
-  <button id="next" aria-label="Next image" class="glass square"><i data-i="right"></i></button>
+  <button id="next" aria-label="Next image" class="glass tool"><i data-i="right"></i></button>
  </div>
  <div class="photoCaption">
-  <div class="photoMeta">
-   <strong id="photoTitle" aria-live="polite"></strong>
+  <div class="photoMeta"><strong id="photoTitle" aria-live="polite"></strong>
    <div class="photoSource"><a id="credit" target="_blank" rel="noopener"></a><span id="resolution"></span></div>
   </div>
-  <div class="photoActions">
-   <div role="group" aria-label="Image zoom" class="magnify">
-    <button id="photoSmaller" title="Zoom out (−)" aria-label="Zoom out of image"><i data-i="minus"></i></button>
-    <button id="photoFit" title="Fit image (0)" aria-label="Fit image">Fit</button>
-    <button id="photoLarger" title="Zoom in (+)" aria-label="Zoom into image"><i data-i="plus"></i></button>
+  <div class="photoActions"><div role="group" aria-label="Image zoom" class="magnify">
+    <button id="photoSmaller" aria-label="Zoom out of image" data-tip="Zoom out"><i data-i="minus"></i></button>
+    <button id="photoFit" aria-label="Fit image" data-tip="Fit image">Fit</button>
+    <button id="photoLarger" aria-label="Zoom into image" data-tip="Zoom in"><i data-i="plus"></i></button>
    </div>
-   <a id="photoOriginal" target="_blank" rel="noopener" aria-label="Open full image in a new tab" title="Open full image in a new tab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H4v15h15v-6M14 4h6v6M10 14 20 4"/></svg></a>
+   <a id="photoOriginal" target="_blank" rel="noopener" aria-label="Open full image in a new tab" data-tip="Full size"><i data-i="external"></i></a>
   </div>
  </div>
  <div id="strip" aria-label="Gallery previews"></div>
 </dialog>
-<script type="module" src="app.js?v=5"></script>
+<div id="tooltip" role="tooltip" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<noscript>This atlas requires JavaScript to load the map.</noscript>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

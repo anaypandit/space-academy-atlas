@@ -1,10 +1,27 @@
-import {imageViewer} from './gallery.js?v=5';
-import {walkthrough,readLocation} from './visit.js?v=5';
-import {attachGestures,compassControls} from './gestures.js?v=6';
-import {modelLayer} from './models.js?v=5';
-import {descriptions} from './description.js?v=5';
+import {imageViewer} from './gallery.js?v=6';
+import {walkthrough,readLocation} from './visit.js?v=6';
+import {attachGestures,compassControls} from './gestures.js?v=7';
+import {modelLayer} from './models.js?v=6';
+import {descriptions} from './description.js?v=6';
+import {matchPhoto,views as stopsBySite} from './viewpoints.js?v=6';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
+ door:'<path d="M4 21V5l10-3v20L4 19V5h15v16h-5M10.5 13v-1"/>',
+ pause:'<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+ up:'<path d="m6 15 6-6 6 6"/>',
+ share:'<path d="M8 10v-1h-3a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3v1M12 14V2M7.8 6.2 12 2l4.2 4.2"/>',
+ help:'<circle cx="12" cy="12" r="9.3"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.25c-1.13.7-1.5 1.1-1.5 2.2M12 17v.1"/>',
+ plane:'<path d="M10 8.7 3 13v2l7-1.7.6 5.3-2.3 1.5V22l3.7-.8 3.7.8v-1.9l-2.3-1.5.6-5.3 7 1.7v-2l-7-4.3V5c0-3.8-4-3.8-4 0z"/>',
+ campus:'<path d="M2 9 12 3l10 6H2ZM4 20h16M2 22h20M6 12v5m4-5v5m4-5v5m4-5v5"/>',
+ earth:'<circle cx="12" cy="12" r="9.3"/><ellipse cx="12" cy="12" rx="4" ry="9.3"/><path d="M3 12h18"/>',
+ keys:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/>',
+ undo:'<path d="M3 4v6h6M3 10a9 9 0 1 1 2.1 8"/>',
+ redo:'<path d="M21 4v6h-6m6 0a9 9 0 1 0-2.1 8"/>',
+ type:'<path d="M3 6V4h18v2M12 4v16M8 20h8"/>',
+ external:'<path d="M14 3h7v7M21 3 11 13M10 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-4"/>',
+ compare:'<path d="M12 2v20M8 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3M16 5h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"/>',
+ divide:'<path d="m7 8-4 4 4 4m10-8 4 4-4 4M3 12h18"/>',
+ move:'<path d="m9 5 3-3 3 3m4 4 3 3-3 3M5 9l-3 3 3 3m4 4 3 3 3-3"/>',
  walk:'<circle cx="13.5" cy="4" r="2"/><path d="m7 21 4-7 .8-6 2.3 4 4 2M6 14l1-4 4.8-2m-.8 6 4.2 2.7L16.8 21"/>',
  sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
  dusk:'<path d="M2 17h20M5 21h14M6 17a6 6 0 1 1 12 0M12 2v4m-9 3 2 2m16-2-2 2"/>',
@@ -29,18 +46,63 @@ const icons={
 };
 const icon=name=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
 all('[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i));
-const sites=await (await fetch('data.json?v=5')).json(),byId=Object.fromEntries(sites.map(s=>[s.id,s]));
+const sites=await (await fetch('data.json?v=6')).json(),byId=Object.fromEntries(sites.map(s=>[s.id,s]));
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
-const mobile=()=>matchMedia('(max-width:740px)').matches;
-const tablet=()=>matchMedia('(min-width:741px) and (max-aspect-ratio:1/1)').matches;
+const mobile=()=>matchMedia('(max-width:740px) and (orientation:portrait),(max-width:560px)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const priority=[...sites].sort((a,b)=>(a.kind==='main'?0:a.kind==='private'?1:2)-(b.kind==='main'?0:b.kind==='private'?1:2));
-let closeView=false,active=null,filtered=sites,tab='all',alphabetical=false,saved=new Set(),base='sat',labels=true,rotating=false,ready=false;
-try{saved=new Set(JSON.parse(localStorage.getItem('atlas-favorites')||'[]'))}catch{}
-const kind=s=>({main:'State proposal',option:'Alternative site',support:'Supporting campus',land:'Supplemental land',private:'Private proposal'})[s.kind];
-const classFor=s=>s.kind==='main'?'':s.kind==='private'?'gold':'alt';
+const body=document.body;
+const primary=s=>s.kind==='main'||s.kind==='candidate';
+const priority=[...sites].sort((a,b)=>Number(primary(b))-Number(primary(a)));
+let lastResult=null,priorScroll=0,fromList=false,closeView=false,active=null,filtered=sites,tab='all',order='featured',saved=new Set(),base='sat',labels=true,rotating=false,ready=false;
+let manuallyMoved=false,golden=true,findTimer,tipTimer,toastTimer,shown;
+try{
+ saved=new Set(JSON.parse(localStorage.getItem('atlas-favorites')||'[]').filter(id=>Object.hasOwn(byId,id)));
+ golden=localStorage.getItem('atlas-light')!=='day'
+}catch{}
+const kind=s=>({main:'State proposal',option:'Alternative site',support:'Supporting site',candidate:'State candidate'})[s.kind];
+const classFor=s=>primary(s)?'':'alt';
 const header=s=>s.city+', '+s.code;
 const thumb=s=>'thumb/'+s.id+'.webp';
+const houston=s=>s.id==='tx'||s.id==='ellington';
+const isFolded=()=>body.classList.contains('fold');
+const expanded=()=>body.classList.contains('full');
+const tip=(el,label)=>{el.dataset.tip=label;el.setAttribute('aria-label',label)};
+for(const el of all('[data-tip]'))if(!el.ariaLabel)el.setAttribute('aria-label',el.dataset.tip);
+function toast(message){
+ const el=$('toast');el.textContent=message;el.hidden=false;
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,2400)
+}
+function hideTooltip(){clearTimeout(tipTimer);$('tooltip').hidden=true;shown=null}
+function describe(el,delay=260){
+ if(shown===el)return;
+ hideTooltip();
+ if(!el||el.disabled||matchMedia('(hover:hover) and (min-width:650px)').matches&&el.matches('.tools>.tool,.walkRail>.tool,#layers'))return;
+ shown=el;
+ tipTimer=setTimeout(()=>{
+  if(!el.isConnected||!el.offsetWidth)return;
+  const t=$('tooltip'),dialog=el.closest('dialog');
+  (dialog||body).append(t);
+  t.textContent=el.dataset.tip;t.hidden=false;
+  const r=el.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight;
+  let x=r.x+(r.width-w)*.5,y=r.top-h-8,from='center bottom';
+  if(el.closest('.tools,.walkRail')&&!el.closest('.rose')){
+   x=r.left-w-10;y=r.y+(r.height-h)*.5;from='right center'
+  }else if(y<10){y=r.bottom+8;from='center top'}
+  t.style.left=Math.max(8,Math.min(innerWidth-w-8,x))+'px';t.style.top=Math.max(7,Math.min(innerHeight-h-8,y))+'px';
+  t.style.setProperty('--from',from)
+ },delay)
+}
+document.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')describe(e.target.closest('[data-tip]'))});
+document.addEventListener('pointerout',e=>{if(shown&&!shown.contains(e.relatedTarget))hideTooltip()});
+document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))describe(e.target.closest('[data-tip]'),110)});
+document.addEventListener('focusout',hideTooltip);
+document.addEventListener('pointerdown',e=>{
+ hideTooltip();
+ if(e.pointerType==='touch'&&!e.target.closest('#compass'))describe(e.target.closest('[data-tip]'),520)
+},true);
+document.addEventListener('pointerup',hideTooltip);
+document.addEventListener('scroll',hideTooltip,true);
+window.addEventListener('blur',hideTooltip);
 const views=s=>[...s.gallery,{src:'terrain/'+s.id+'.jpg',credit:'USGS National Map',title:'Aerial view of the site',url:'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer'}];
 const satellite='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const world=[[-180,-85], [180,-85],[180,85],[-180,85],[-180,-85]];
@@ -65,34 +127,60 @@ const style={version:8,glyphs:new URL('0-255.pbf',location.href).href.replace('0
   'text-letter-spacing':.16,'text-padding':9,'text-max-width':14
  },paint:{'text-color':'#e2ecf8','text-halo-color':'#122133','text-halo-width':1.1,'text-opacity':zoomVal(2,.51,4,.68,7,.81)}}
 ]};
-function homeCamera(){
- const w=Math.max(140,$('maparea').clientWidth),h=Math.max(220,$('maparea').clientHeight);
- const dx=59.5/360,dy=.093;
- return {center:[-96.6,38.7],zoom:Math.max(1.5,Math.log2(Math.min((w-(mobile()?16:60))/(512*dx),(h-(mobile()?110:160))/(512*dy)))),pitch:0,bearing:0}
+// Use map padding so dragging and projection remain aligned with the visible map.
+function margins(){
+ const side=$('sidebar'),css=getComputedStyle(side);
+ const none={left:0,right:0,top:0,bottom:0};
+ if(isFolded())return none;
+ if(mobile()){
+  const height=parseFloat(css.getPropertyValue('--sheet'));
+  return {...none,bottom:Math.round(Math.min(innerHeight*.65,height)+(parseFloat(css.bottom)||0)+(active&&!body.classList.contains('flat')?58:18))}
+ }
+ return {...none,left:Math.round(side.offsetWidth+2*parseFloat(css.left))}
 }
-const map=new maplibregl.Map({container:'map',style,...homeCamera(),attributionControl:false,renderWorldCopies:false,minZoom:1.45,maxZoom:19.1,maxPitch:71.5,pixelRatio:Math.min(devicePixelRatio||1,mobile()?1.35:1.7),
+let space=margins();
+function free(){
+ return {w:Math.max(130,$('maparea').clientWidth-space.left-space.right),
+   h:Math.max(120,$('maparea').clientHeight-space.top-space.bottom)}
+}
+function homeCamera(){
+ const {w,h}=free();
+ const dx=59.5/360,dy=.093;
+ return {center:[-96.6,38.7],padding:space,zoom:Math.max(1.45,Math.log2(Math.min(Math.max(164,w-(mobile()?13:58))/(512*dx),Math.max(150,h-(mobile()?76:105))/(512*dy)))),pitch:0,bearing:0}
+}
+let map=null,flat=null;
+try{
+ map=new maplibregl.Map({container:'map',style,...homeCamera(),attributionControl:false,renderWorldCopies:false,minZoom:1.45,maxZoom:19.1,maxPitch:71.5,pixelRatio:Math.min(devicePixelRatio||1,mobile()?1.35:1.7),
  boxZoom:false,keyboard:false,dragPan:{deceleration:2200,maxSpeed:1100,linearity:.29},bearingSnap:5,
  pitchWithRotate:true,clickTolerance:4,canvasContextAttributes:{antialias:true},fadeDuration:120});
-map.addControl(new maplibregl.ScaleControl({unit:'imperial',maxWidth:90}),'bottom-left');
+ if(!map.getCanvas().getContext('webgl2'))throw Error('WebGL unavailable');
+}catch{
+ // Imagery, site information, saved locations and deep links still work on
+ // machines with hardware acceleration disabled or unavailable.
+ map?.remove();map=null;
+ const host=$('map');
+ host.replaceChildren();host.className='';
+ body.classList.add('flat');
+ const {flatMap}=await import('./flat.js?v=6');
+ flat=await flatMap({host,sites,views})
+}
+map?.addControl(new maplibregl.ScaleControl({unit:'imperial',maxWidth:90}),'bottom-left');
 // Retain native two-finger gestures and cursor-centered wheel and trackpad zoom.
-map.scrollZoom.setWheelZoomRate(1/500);
-map.scrollZoom.setZoomRate(1/142);
-const campus=modelLayer();
-const cameraKeys=compassControls(map,()=>{manuallyMoved=true;stopRotation();menu(false);clearTimeout(findTimer)});
-let manuallyMoved=false,golden=true;
-try{golden=localStorage.getItem('atlas-light')!=='day'}catch{}
+map?.scrollZoom.setWheelZoomRate(1/500);
+map?.scrollZoom.setZoomRate(1/142);
+const campus=map&&modelLayer();
+const cameraKeys=map&&compassControls(map,()=>{manuallyMoved=true;stopRotation();menu(false);clearTimeout(findTimer)});
 function showLight(){
- $('walkLight').innerHTML=icon(golden?'dusk':'sun')+'<span>'+(golden?'Golden hour':'Daylight')+'</span>';
- $('walkLight').setAttribute('aria-pressed',golden);
- $('walkLight').title=golden?'Switch to daylight (G)':'Switch to golden hour (G)'
+ for(const el of [$('walkLight'),$('light')]){
+  el.innerHTML=icon(golden?'dusk':'sun');
+  el.setAttribute('aria-pressed',golden);
+  tip(el,golden?'Switch to daylight':'Golden hour')
+ }
 }
 function light(){
  if(!active)return;
- campus.lighting(golden,preset(active,true)[1]);
- showLight();$('light').setAttribute('aria-pressed',golden);
- $('light').title=golden?'Switch to daylight':'Switch to golden hour';
- $('light').innerHTML=icon(golden?'dusk':'sun')+'<span>'+(golden?'Golden hour':'Daylight')+'</span>';
- document.body.classList.toggle('golden',golden);position()
+ campus.lighting(golden,preset(active,true)[1]);showLight();
+ body.classList.toggle('golden',golden);position()
 }
 $('light').onclick=()=>{
  golden=!golden;
@@ -100,109 +188,199 @@ $('light').onclick=()=>{
  light()
 };
 for(let event of ['mousedown','touchstart','wheel']){
- map.on(event,()=>{stopRotation();manuallyMoved=true;clearTimeout(findTimer)})
+ map?.on(event,()=>{stopRotation();manuallyMoved=true;clearTimeout(findTimer)})
 }
-const releaseGesture=attachGestures(map,()=>{manuallyMoved=true;stopRotation();menu(false);clearTimeout(findTimer)},(x,y)=>campus.pick(x,y));
-const modifier=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl';
-$('guide').innerHTML='<kbd>'+modifier+'</kbd> + drag to rotate and tilt <i></i> <kbd>'+modifier+'</kbd> + click to zoom';
-
-map.on('error',e=>{if(e.sourceId!=='satellite')console.warn(e.error)});
+const releaseGesture=!map?()=>{}:attachGestures(map,()=>{manuallyMoved=true;stopRotation();menu(false);clearTimeout(findTimer)},(x,y)=>campus.pick(x,y));
+map?.on('error',e=>{if(!['satellite','streets'].includes(e.sourceId))console.warn(e.error)});
 function position(){
- const w=map.getContainer().clientWidth,h=map.getContainer().clientHeight,z=map.getZoom();
+ if(body.classList.contains('walking'))return;
+ flat?.update(active,space);
+ if(flat&&active){for(const s of sites)s.marker.hidden=true;return}
+ const w=$('map').clientWidth,h=$('map').clientHeight-space.bottom,z=map?.getZoom()??3;
  const occupied=[],texts=[];
- let compact=w<630;
- for(let s of priority){
-  let mark=s.marker;
+ const compact=w-space.left<630;
+ for(const s of preview?[preview,...priority.filter(s=>s!==preview)]:priority){
+  const mark=s.marker;
   if(!mark)continue;
-  let p=map.project(s.coord),x=p.x,y=p.y;
-  const chosen=s===active, primary=s.kind==='main'||s.kind==='private';
-  let visible=(filtered.includes(s)||chosen)&&x>=-20&&x<w+20&&y>=-20&&y<h+20&&(!chosen||z<10.7);
-  if(visible&&!chosen&&occupied.some(([u,v])=>Math.hypot(x-u,y-v)<(primary?(compact?10:12):z<5?29:21)))visible=false;
+  const p=(map||flat).project(s.coord),x=p.x,y=p.y,chosen=s===active,main=primary(s);
+  let visible=(filtered.includes(s)||chosen)&&x>=space.left-10&&x<w+20&&y>=-20&&y<h+8&&(!chosen||z<10.7);
+  if(visible&&!chosen&&occupied.some(([u,v])=>Math.hypot(x-u,y-v)<(main?(compact?13:16):z<5?29:21)))visible=false;
   if(mark.hidden===visible)mark.hidden=!visible;
   if(!visible)continue;
-  occupied.push([x,y]);mark.style.transform='translate3d('+(x-15).toFixed(1)+'px,'+(y-15).toFixed(1)+'px,0)';
-
-  if(labels&&(z>=5.1||primary&&(!compact||w>470||['tx','mesa','fl','oh','springs','ca','wa','pittsburgh'].includes(s.id))||filtered.length===1))texts.push({mark,x,y,s});else if(!s.label.hidden)s.label.hidden=true;
+  occupied.push([x,y]);mark.style.transform='translate3d('+(x-17).toFixed(1)+'px,'+(y-17).toFixed(1)+'px,0)';
+  mark.classList.toggle('tipWest',x>w-168);
+  mark.classList.toggle('tipEast',x<space.left+156);
+  mark.classList.toggle('tipBelow',y<95);
+  if(labels&&(z>=5.1||main&&(!compact||w-space.left>470||['tx','mesa','fl','oh','springs','ca','wa','pittsburgh'].includes(s.id))||filtered.length<=3))texts.push({mark,x,y,s});
+  else if(!s.label.hidden)s.label.hidden=true
  }
  const done=[];
- for(let {mark,x,y,s} of texts){
-  const l=s.label,width=s.letters*(compact?6.35:7.35)+8;let placed=false;
-  for(let [a,b] of [[x,y+24],[x,y-24],[x+22+width/2,y],[x-22-width/2,y]]){
-   if(a-width/2<5||a+width/2>w-5||b<11||b>h-26||(a+width/2>w-75&&b>h-310)||(b<77&&a+width/2>w-190))continue;
+ for(const {x,y,s} of texts){
+  const l=s.label,width=s.width||s.letters*(compact?6.7:7.65)+8;let placed=false;
+  for(const [a,b] of [[x,y+24],[x,y-24],[x+22+width/2,y],[x-22-width/2,y]]){
+   if(a-width/2<space.left+4||a+width/2>w-5||b<11||b>h-24||(a+width/2>w-73&&b>h-306)||(b<77&&a+width/2>w-132))continue;
    if(occupied.some(([u,v])=>Math.abs(u-a)<width/2+13&&Math.abs(v-b)<21)||done.some(([u,v,W])=>Math.abs(u-a)<(width+W)/2+3&&Math.abs(v-b)<19))continue;
    done.push([a,b,width]);placed=true;
-   const top=Math.round(b-y+15),left=Math.round(a-x+15);
+   const top=Math.round(b-y+17),left=Math.round(a-x+17);
    if(top!==s.labelTop){s.labelTop=top;l.style.top=top+'px'}
    if(left!==s.labelLeft){s.labelLeft=left;l.style.left=left+'px'}
    break
   }
-  if(l.hidden===placed)l.hidden=!placed;
+  if(l.hidden===placed)l.hidden=!placed
  }
+ if(!map)return;
  if(active&&golden){
    const az=(preset(active,true)[1]+15-map.getBearing())*Math.PI/180;
    $('shade').style.setProperty('--az',(50+Math.sin(az)*73).toFixed(1)+'%');
    $('shade').style.setProperty('--glare',(Math.pow(Math.max(0,Math.cos(az)),4)*Math.min(1,Math.max(0,(map.getPitch()-31)/31))).toFixed(3))
  }
- $('compass').firstElementChild.style.transform='rotate('+(-map.getBearing())+'deg)';
  $('shade').style.setProperty('--air',Math.max(0,Math.min(1,(map.getPitch()-51)/20))*Math.max(0,Math.min(1,(z-9)/3)));
- const tilt=map.getPitch()>8?'2D':'3D';
- if($('tilt').textContent!==tilt)$('tilt').textContent=tilt;
 }
 for(const s of sites){
- let m=document.createElement('button');m.className='spot '+classFor(s);m.ariaLabel=header(s)+' · '+s.place;
- m.innerHTML='<span class="point"></span><span class="text">'+(s.id==='vegas'?'Las Vegas':s.city)+'</span><span class="hint"><img alt="" loading="lazy" src="'+thumb(s)+'"><span>'+header(s)+'<small>'+s.place+'</small></span></span>';
+ const m=document.createElement('button');m.className='spot '+classFor(s);m.ariaLabel=header(s)+' · '+s.place;
+ const label=s.id==='ellington'?'Ellington':s.city;
+ m.innerHTML='<span class="point"></span><span class="text">'+safe(label)+'</span><span class="hint"><img alt="" loading="lazy" src="'+thumb(s)+'"><span>'+safe(header(s))+'<small>'+safe(s.place)+'</small></span></span>';
  m.onclick=e=>select(s,false,true,e.metaKey||e.ctrlKey);m.onmouseenter=()=>highlight(s,true);m.onmouseleave=()=>highlight(s,false);
  $('map').append(m);s.marker=m;s.label=m.querySelector('.text');s.letters=s.label.textContent.length
 }
+let preview=null;
 function highlight(s,on){
  s.marker.classList.toggle('lit',on);$('entry-'+s.id)?.classList.toggle('lit',on)
 }
 let moved=true;
-map.on('move',()=>{moved=true});map.on('resize',()=>{moved=true});
-map.on('render',()=>{if(moved){moved=false;position()}});
+map?.on('move',()=>{moved=true});map?.on('resize',()=>{moved=true});
+map?.on('render',()=>{if(moved){moved=false;position()}});
+function syncSaved(){
+ const count=$('savedCount');count.textContent=saved.size;count.hidden=!saved.size;
+ if(!active)return;
+ const is=saved.has(active.id);
+ $('saveActive').setAttribute('aria-pressed',is);
+ tip($('saveActive'),is?'Remove from saved':'Save site')
+}
 function saveButton(s){
  const is=saved.has(s.id);
- return '<button class="icon '+(is?'saved':'')+'" data-save="'+s.id+'" aria-pressed="'+is+'" aria-label="'+(is?'Unsave ':'Save ')+s.city+'" title="'+(is?'Remove from saved':'Save location')+'">'+icon('bookmark')+'</button>'
+ return '<button class="icon" data-save="'+s.id+'" aria-pressed="'+is+'" aria-label="'+(is?'Unsave ':'Save ')+safe(header(s)+' · '+s.place)+'" data-tip="'+(is?'Remove from saved':'Save site')+'">'+icon('bookmark')+'</button>'
 }
-function cacheSave(el){
- const s=byId[el.dataset.save];
+function save(s){
+ hideTooltip();
  if(saved.has(s.id))saved.delete(s.id);else saved.add(s.id);
- try{localStorage.setItem('atlas-favorites',JSON.stringify([...saved]))}catch{}
- el.outerHTML=saveButton(s);renderList()
+ try{localStorage.setItem('atlas-favorites',JSON.stringify([...saved]))}catch{toast('Saved for this visit')}
+ syncSaved();
+ if(tab==='saved')renderList();
+ else{
+  const entry=$('entry-'+s.id)?.querySelector('[data-save]');
+  if(entry){
+   const focus=entry===document.activeElement;
+   entry.outerHTML=saveButton(s);
+   if(focus)$('entry-'+s.id)?.querySelector('[data-save]')?.focus({preventScroll:true})
+  }
+ }
 }
+const words={
+ fl:'Cape Canaveral NASA Brevard UCF Orlando',tx:'Clear Lake NASA JSC Texas Space Commission',
+ ellington:'airfield airport flight hangars EFD Houston Spaceport Texas Space Commission',
+ pittsburgh:'airport Allegheny',ut:'Davis County',oh:'Wright Patterson air force base',
+ mesa:'Tempe Phoenix Gateway Horizon Bay',reno:'Fernley',grissom:'Peru Indiana',
+ md:'NASA',flagstaff:'Moon Yard NAU',springs:'UCCS'
+};
+const hasInterior=s=>stopsBySite[s.id]?.some(view=>view.interior);
+const normalize=text=>text.toLowerCase().replace(/[.,·–—-]+/g,' ').trim();
+const stateCodes=new Map(sites.flatMap(s=>[[normalize(s.state),s.code],[normalize(s.code),s.code]]));
+const searchIndex=new Map(sites.map(s=>[s,normalize([s.city,s.code,s.state,s.place,kind(s),words[s.id]||''].join(' '))]));
+const roomIndex=new Map(sites.map(s=>[s,stopsBySite[s.id].filter(v=>v.interior).map(v=>({view:v,title:normalize(v.title)}))]));
+const matchedRooms=new Map();
+function matchesSite(s,query,state){
+ if(state)return s.code===state;
+ const location=searchIndex.get(s);
+ const unmatched=query.filter(word=>!location.includes(word));
+ if(!unmatched.length){
+  const title=query.join(' ');
+  if(title.length>=3){
+   const exact=roomIndex.get(s).filter(r=>r.title.includes(title));
+   if(exact.length)matchedRooms.set(s,exact.map(r=>r.view))
+  }
+  return true
+ }
+ // A city and room may be searched together. Require all remaining words
+ // to occur in one room, not separate stops at opposite ends of the tour.
+ const hits=roomIndex.get(s).filter(r=>unmatched.every(word=>r.title.includes(word)));
+ if(!hits.length)return false;
+ matchedRooms.set(s,hits.map(r=>r.view));
+ return true
+}
+const plural=(n,item)=>n+' '+item+(n===1?'':'s');
 function renderList(){
- const query=$('query').value.trim().toLowerCase();
- filtered=sites.filter(s=>(tab==='all'||(tab==='saved'?saved.has(s.id):s.rendered))&&query.split(/[, ]+/).every(word=>[s.city,s.code,s.state,s.place,kind(s),s.id==='fl'?'cape canaveral nasa brevard ucf orlando':'',s.id==='tx'?'clear lake nasa jsc':'',s.id==='pittsburgh'?'airport':'',s.id==='ut'?'davis county':'',s.id==='oh'?'wright patterson air force base':'',s.id==='mesa'?'tempe phoenix gateway':''].join(' ').toLowerCase().includes(word)));
- const rows=alphabetical?[...filtered].sort((a,b)=>a.state.localeCompare(b.state)||a.city.localeCompare(b.city)):filtered;
- $('count').textContent=rows.length+' site'+(rows.length===1?'':'s')+' · '+new Set(rows.map(s=>s.code)).size+' state'+(new Set(rows.map(s=>s.code)).size===1?'':'s');
+ preview=null;
+ const phrase=normalize($('query').value);
+ const query=phrase.split(/\s+/),state=stateCodes.get(phrase);
+ matchedRooms.clear();
+ filtered=sites.filter(s=>(tab==='all'||(tab==='saved'?saved.has(s.id):tab==='interiors'?hasInterior(s):s.rendered))&&matchesSite(s,query,state));
+ if(order!=='featured')filtered.sort((a,b)=>a[order].localeCompare(b[order])||a.city.localeCompare(b.city)||a.place.localeCompare(b.place));
+ const rows=filtered;
+ $('count').textContent=plural(rows.length,'site')+' · '+plural(new Set(rows.map(s=>s.code)).size,'state');
+ const emptySaved=tab==='saved'&&!saved.size;
  $('list').innerHTML=rows.map(s=>{
-  const number=s.gallery.length;
-  return '<div class="entry" id="entry-'+s.id+'"><button class="row" data-open="'+s.id+'"><span class="thumb"><img src="'+thumb(s)+'" loading="lazy" alt=""></span><span class="rowtext"><strong>'+header(s)+'</strong><span class="sub">'+s.place+'</span><span class="images">'+(number?icon('photo')+number+' image'+(number===1?'':'s'):icon('cube')+'Illustrative model')+'</span></span></button>'+saveButton(s)+'</div>'
- }).join('')||'<div class="empty"><strong>'+(tab==='saved'&&!saved.size?'No saved sites yet':'No matching sites')+'</strong><p>'+(tab==='saved'&&!saved.size?'Use the bookmark beside a site to keep it here.':'Try a different city or state, or clear the search.')+'</p></div>';
- all('.row').forEach(b=>{let s=byId[b.dataset.open];b.onmouseenter=()=>highlight(s,true);b.onmouseleave=()=>highlight(s,false)});
- all('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-pressed',b.dataset.tab===tab)});
- for(let s of sites)s.marker.classList.remove('lit');position()
+  const hit=matchedRooms.get(s)?.[0];
+  const src=hit?s.gallery[hit.photo].src:thumb(s);
+  return '<div class="entry" id="entry-'+s.id+'"><button class="row" data-open="'+s.id+'"><span class="thumb"><img src="'+safe(src)+'" loading="lazy" alt=""></span><span class="rowtext"><strong>'+safe(header(s))+'</strong><span class="sub">'+safe(hit?hit.title:s.place)+'</span></span></button>'+saveButton(s)+'</div>'
+ }).join('')||'<div class="empty">'+icon(emptySaved?'bookmark':'search')+'<strong>'+(emptySaved?'No saved sites yet':'No matching sites')+'</strong><p>'+(emptySaved?'Use the bookmark beside a site to save it here.':'Try another city or state.')+'</p><button id="clearSearch">Show all sites</button></div>';
+ if($('clearSearch'))$('clearSearch').onclick=()=>{tab='all';$('query').value='';filter()};
+ for(const b of all('.row')){
+  const s=byId[b.dataset.open];
+  const hover=on=>{
+   if(active)return;
+   preview=on?s:null;highlight(s,on);position()
+  };
+  b.onmouseenter=()=>hover(true);b.onmouseleave=()=>hover(false);
+  b.onfocus=()=>{if(b.matches(':focus-visible'))hover(true)};b.onblur=()=>hover(false)
+ }
+ for(const b of all('[data-tab]'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
+ for(const b of all('[data-sort]'))b.setAttribute('aria-pressed',b.dataset.sort===order);
+ for(const s of sites)s.marker.classList.remove('lit');
+ syncSaved();position()
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-open]'),k=e.target.closest('[data-save]'),img=e.target.closest('[data-photo]');
- if(b)select(byId[b.dataset.open],false,true,e.metaKey||e.ctrlKey);if(k)cacheSave(k);if(img)album.open(+img.dataset.photo);
- if(!e.target.closest('.layerContainer'))menu(false)
+ const b=e.target.closest('[data-open]'),k=e.target.closest('[data-save]'),img=e.target.closest('[data-photo]'),room=e.target.closest('[data-room]');
+ if(b&&!(active?.id===b.dataset.open&&b.closest('#houston'))){
+  const fromResults=b.classList.contains('row');
+  select(byId[b.dataset.open],false,true,e.metaKey||e.ctrlKey);
+  if(fromResults&&mobile()&&(tab==='interiors'||matchedRooms.has(active)))expandSheet(true)
+ }
+ if(k)save(byId[k.dataset.save]);
+ if(img)album.open(+img.dataset.photo);
+ if(room)openStop(+room.dataset.room);
+ if(!e.target.closest('.layerContainer'))menu(false);
+ if(!e.target.closest('.sortArea'))sortMenu(false)
 });
-all('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;renderList();$('list').scrollTop=0;focusMatches()});
-let findTimer;
+function filter(){
+ renderList();$('list').scrollTop=0;focusMatches()
+}
+for(const b of all('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;filter()};
 function focusMatches(){
  clearTimeout(findTimer);
  findTimer=setTimeout(()=>{
-  if(active||!filtered.length)return;
-  if($('query').value.trim()===''&&tab!=='saved'){map.easeTo({...homeCamera(),duration:450});return}
+  if(!map||active||!filtered.length||!ready)return;
+  manuallyMoved=false;
+  if($('query').value.trim()===''&&tab!=='saved'){map.easeTo({...homeCamera(),duration:reduced?0:410});return}
   const bounds=new maplibregl.LngLatBounds();
   filtered.forEach(s=>bounds.extend(s.coord));
-  map.fitBounds(bounds,{padding:Math.min(80,$('maparea').clientWidth*.16),duration:650,maxZoom:8.8,linear:true})
- },300)
+  const {w,h}=free(),inset=Math.min(76,w*.12,h*.15);
+  const camera=map.cameraForBounds(bounds,{padding:inset,maxZoom:8.8});
+  if(camera)map.easeTo({...camera,padding:space,pitch:0,bearing:0,duration:reduced?0:610})
+ },235)
 }
-$('query').oninput=()=>{renderList();$('list').scrollTop=0;focusMatches()};
+$('query').oninput=filter;
 $('query').onfocus=()=>{if(mobile())expandSheet(true)};
-$('sort').onclick=()=>{alphabetical=!alphabetical;$('sort').lastElementChild.textContent=alphabetical?'State A–Z':'Featured';renderList();$('list').scrollTop=0};
+document.addEventListener('focusin',e=>{
+ if(!e.target.closest('.sortArea'))sortMenu(false);
+ if(!e.target.closest('.layerContainer'))menu(false)
+});
+function sortMenu(open){$('sortMenu').hidden=!open;$('sort').setAttribute('aria-expanded',open)}
+$('sort').onclick=()=>sortMenu($('sortMenu').hidden);
+for(const b of all('[data-sort]'))b.onclick=()=>{
+ order=b.dataset.sort;$('sort').querySelector('span').textContent=b.textContent;
+ sortMenu(false);renderList();$('list').scrollTop=0;$('sort').focus({preventScroll:true})
+};
 // Each shot gives horizontal span in metres, compass bearing, pitch, and
 // east and south offsets in metres from the proposal reference point.
 const shots={
@@ -216,7 +394,7 @@ const shots={
  flagstaff:[[660,-7,58,0,0],[305,2,68,0,47]],
  philadelphia:[[445,6,58,0,0],[226,0,70,0,20]],
  thirdcreek:[[1370,-7,54,325,-45],[564,-5,61,325,-19]],
- vegas:[[1490,2,54,65,30],[375,-6,65,-9,94]],
+ ellington:[[1050,114,61,18,-28],[420,112,67,-44,-15]],
  ca:[[525,4,49,15,-15],[202,-51,65,-93,-31]],
  ut:[[490,7,53,49,2],[198,38,63,62,29]],
  wa:[[674,-17,51,0,5],[336,-28,64,-17,11]],
@@ -241,72 +419,140 @@ function preset(s,close){
 function fitSite(s,fast=false,local=false){
  manuallyMoved=false;
  const [size,bearing,pitch,east,south]=preset(s,closeView);
- const w=$('maparea').clientWidth,h=$('maparea').clientHeight;
+ const {w,h}=free();
  const factor=Math.min(w*(closeView?.93:.845),Math.max(120,h-103)*(closeView?(s.id==='tx'?1.13:1.37):1.13))/size;
  const z=Math.log2(factor*40075017*Math.cos(s.coord[1]*Math.PI/180)/512);
  const p=maplibregl.MercatorCoordinate.fromLngLat(s.coord),unit=p.meterInMercatorCoordinateUnits();
  const focus=new maplibregl.MercatorCoordinate(p.x+east*unit,p.y+south*unit).toLngLat();
- const camera={center:focus,zoom:Math.max(11.8,Math.min(map.getMaxZoom(),z)),bearing,pitch};
+ const camera={padding:space,center:focus,zoom:Math.max(11.8,Math.min(map.getMaxZoom(),z)),bearing,pitch};
  if(fast||reduced)map.jumpTo(camera);
- else if(local&&map.getZoom()>10&&map.getCenter().distanceTo(focus)<5500)map.easeTo({...camera,duration:780,easing:t=>t*t*(3-2*t)});
- else map.flyTo({...camera,duration:map.getZoom()<10?1710:1410,curve:1.34})
+ else if(local&&map.getZoom()>10&&map.getCenter().distanceTo(focus)<5500)map.easeTo({...camera,duration:675,easing:t=>t*t*(3-2*t)});
+ else map.flyTo({...camera,duration:map.getZoom()<10?1430:1220,curve:1.34})
 }
 function framing(close){
  closeView=close;
- $('frame').hidden=!active;$('shotTools').hidden=!active;
  $('frame').setAttribute('aria-pressed',close);
- $('frame').innerHTML=icon(close?'wide':'focus')+(close?'Campus view':'Close-up');
- $('frame').title=close?'Show the full site (C)':'Inspect the architecture (C)'
+ $('frame').innerHTML=icon(close?'wide':'focus');
+ tip($('frame'),close?'Full site':'Close-up')
 }
 $('frame').onclick=()=>{
  if(!active)return;
- stopRotation();framing(!closeView);fitSite(active,false,true);
-}
+ stopRotation();framing(!closeView);fitSite(active,false,true)
+};
 let showProposal=true;
-const tour=walkthrough({campus,map,site:()=>active,showLight,
+const tour=flat?{open:false,stops:()=>stopsBySite[active?.id]||[]}:walkthrough({campus,map,site:()=>active,showLight,icon,toast,
  reset:()=>{
   if(!active)return;
-  toggle(showProposal);
+  resizePanel();toggle(showProposal);
   if(!manuallyMoved)fitSite(active,true)
  },
- toggleLight:()=>$('light').click(),
+ toggleLight:()=>{golden=!golden;try{localStorage.setItem('atlas-light',golden?'golden':'day')}catch{}light()},
  stop:()=>{
-  releaseGesture();stopRotation();menu(false);clearTimeout(findTimer);map.stop();
+  ensureModel();
+  hideTooltip();releaseGesture();stopRotation();menu(false);clearTimeout(findTimer);
+  const flying=map.isMoving();map.stop();
   showProposal=campus.enabled;
   if(!showProposal)toggle(true);
-  if(!manuallyMoved&&map.getZoom()<11)fitSite(active,true)
+  if(!manuallyMoved&&(flying||map.getZoom()<11))fitSite(active,true)
  }});
+function link(url,title){
+ return '<a target="_blank" rel="noopener" href="'+safe(url)+'">'+title+icon('external')+'</a>'
+}
+async function copy(value,message,source){
+ try{await navigator.clipboard.writeText(value);toast(message)}
+ catch{
+  const temp=document.createElement('textarea');
+  temp.style.cssText='position:fixed;top:0;left:-5000px';temp.value=value;
+  body.append(temp);temp.select();
+  try{if(document.execCommand('copy'))toast(message);else prompt('Copy this text',value)}
+  catch{prompt('Copy this text',value)}
+  finally{temp.remove();source?.focus({preventScroll:true})}
+ }
+}
 function makePanel(s){
- const photos=views(s);
- $('visit').hidden=!tour.stops().length;
- const links= (s.url===s.reference?'':'<a target="_blank" rel="noopener" href="'+safe(s.reference)+'">Site source</a>');
- const same=sites.filter(t=>t!==s&&t.code===s.code);
- const details=s.rendered?'This model follows the published renderings. Dimensions and building locations are estimated.':'The proposal identifies the site without a detailed architectural rendering. The model shows one possible layout.';
- $('detail').innerHTML='<div class="detailHead"><button id="back">'+icon('left')+'All sites</button>'+saveButton(s)+'</div><div class="scroll"><button class="hero" data-photo="0" aria-label="Open gallery"><img alt="'+safe(photos[0].title)+'" src="'+photos[0].src+'"><span>'+icon('photo')+(s.gallery.length?photos.length+' views':'Aerial view')+'</span></button>'+
- (photos.length>1?'<div class="previews">'+photos.slice(1,5).map((p,i)=>'<button data-photo="'+(i+1)+'" aria-label="'+safe(p.title)+'"><img src="'+p.src+'" alt="">'+(i===3&&photos.length>5?'<span>+'+(photos.length-4)+'</span>':'')+'</button>').join('')+'</div>':'')+
- '<div class="type"><u class="'+classFor(s)+'"></u>'+kind(s)+'</div><h2>'+s.city+', '+s.code+'</h2><div class="location">'+icon('pin')+(s.kind==='private'?'Near State Highway 160':s.place)+'</div><p class="summary">'+descriptions[s.id]+'</p><div class="modelNote">'+icon('cube')+(s.rendered?'3D estimate based on renderings':'Illustrative layout')+'</div><details><summary>Model and location notes'+icon('down')+'</summary><p class="note">'+details+'</p><button class="coords" id="copy" title="Copy coordinates">'+s.coord[1].toFixed(5)+'° N, '+Math.abs(s.coord[0]).toFixed(5)+'° W '+icon('copy')+'</button><p class="note">'+s.note+'</p></details><div class="sources"><a target="_blank" rel="noopener" href="'+safe(s.url)+'">'+(s.rendered?'Proposal materials':'View source')+'</a>'+links+'</div>'+
- (same.length?'<h3>Also in '+s.state+'</h3>'+same.map(o=>'<button class="related" data-open="'+o.id+'">'+o.city+' · '+o.place+icon('right')+'</button>').join(''):'')+'</div>';
- const scroll=$('detail').querySelector('.scroll');
- scroll.addEventListener('scroll',()=>{scroll.classList.toggle('scrolled',scroll.scrollTop>scroll.querySelector('.hero').offsetHeight-50)},{passive:true});
- $('back').onclick=()=>home();
- $('copy').onclick=async()=>{
-   const button=$('copy'),t=button.innerHTML;
-   try{await navigator.clipboard.writeText(s.coord.slice().reverse().join(', '));button.textContent='Coordinates copied';setTimeout(()=>button.innerHTML=t,1700)}
-   catch{const range=document.createRange();range.selectNodeContents(button);window.getSelection().removeAllRanges();window.getSelection().addRange(range)}
- };
+ const photos=views(s),title=safe(header(s)),stops=tour.stops();
+ const matches=matchedRooms.get(s);
+ const rooms=stops.map((view,i)=>({...view,i,match:matches?.includes(view)})).filter(v=>v.interior);
+ if(matches)rooms.sort((a,b)=>Number(b.match)-Number(a.match));
+ const first=!!matches||tab==='interiors'&&rooms.length>0;
+ const main=s.rendered?'Proposal':'Illustration';
+ $('visit').hidden=!map||!stops.length;
+ $('interiorTour').hidden=!map||!rooms.length;
+ $('interiorTour').onclick=()=>{if(rooms.length)openStop(rooms[0].i)};
+ $('visit').innerHTML=icon('walk')+(s.rendered?'3D tour':'3D illustration');
+ $('after').querySelector('span').textContent=main;
+ $('placeTitle').textContent=header(s);$('placeSub').textContent=s.place;
+ $('houston').hidden=!houston(s);
+ for(const button of all('#houston button'))button.setAttribute('aria-pressed',button.dataset.open===s.id);
+ $('viewGallery').querySelector('span').textContent=s.gallery.length?'Gallery':'Site photo';
+ $('viewGallery').setAttribute('aria-label',s.gallery.length?'Open gallery, '+plural(photos.length,'image'):'Site photo');
+ const same=sites.filter(t=>t!==s&&t.code===s.code&&!houston(s));
+ const basis=s.rendered?'The 3D model follows the published artwork. Building dimensions and locations are estimates.'+(rooms.length?' The interiors reproduce visible features. Areas beyond the drawings are estimated.':''):'The state identified this location. The 3D illustration is an imagined layout. No detailed architectural rendering was available.';
+ const roomButton=v=>'<button class="roomRow" data-room="'+v.i+'"><img loading="lazy" src="'+safe(s.gallery[v.photo].src)+'" alt=""><span>'+safe(v.title)+'</span>'+icon('right')+'</button>';
+ const interiors=rooms.length?'<section class="detailsSection rooms"><h3>Interiors<small>'+plural(rooms.length,'view')+'</small></h3>'+rooms.slice(0,3).map(roomButton).join('')+
+  (rooms.length>3?'<details class="moreRooms"><summary>Show '+(rooms.length-3)+' more'+icon('down')+'</summary>'+rooms.slice(3).map(roomButton).join('')+'</details>':'')+'</section>':'';
+ const links=link(s.url,s.rendered?'Proposal materials':'Proposal source')+(s.reference&&s.url!==s.reference?link(s.reference,'Site source'):'');
+ $('detailsBody').innerHTML=(first?interiors:'')+'<button class="hero" data-photo="0" aria-label="Open gallery for '+title+'"><img alt="'+safe(photos[0].title)+'" src="'+safe(photos[0].src)+'"><span>'+icon('photo')+(s.gallery.length?plural(photos.length,'image'):'Aerial view')+'</span></button>'+
+ (photos.length>2?'<div class="previews">'+photos.slice(1,5).map((p,i)=>'<button class="stripThumb" data-photo="'+(i+1)+'" aria-label="'+safe(p.title)+'"><img src="'+safe(p.src)+'" alt="">'+(i===3&&photos.length>5?'<span>+'+(photos.length-4)+'</span>':'')+'</button>').join('')+'</div>':'')+
+ (first?'':interiors)+
+ '<div class="type">'+kind(s)+(flat?'':s.rendered?' · 3D estimate':' · Illustrative layout')+'</div><p class="summary">'+safe(descriptions[s.id])+'</p>'+
+ '<details><summary>'+icon('info')+'Model and location notes'+icon('down')+'</summary><p class="note">'+basis+'</p><button class="coords" id="copy" data-tip="Copy coordinates">'+s.coord[1].toFixed(5)+'° N, '+Math.abs(s.coord[0]).toFixed(5)+'° W '+icon('copy')+'</button><p class="note">'+safe(s.note)+'</p></details><div class="sources">'+links+'</div>'+
+ (same.length?'<section class="detailsSection"><h3>Also in '+safe(s.state)+'</h3>'+same.map(o=>'<button class="related" data-open="'+o.id+'">'+icon('pin')+'<span>'+safe(o.city)+'<small>'+safe(o.place)+'</small></span>'+icon('right')+'</button>').join('')+'</section>':'');
+ const more=$('detailsBody').querySelector('.moreRooms');
+ if(more)more.ontoggle=()=>{more.querySelector('summary').firstChild.nodeValue=more.open?'Show fewer':'Show '+(rooms.length-3)+' more'};
+ $('detailsBody').scrollTo({top:0,behavior:'instant'});
+ $('copy').onclick=()=>copy(s.coord.slice().reverse().join(', '),'Coordinates copied',$('copy'));
+ syncSaved()
+}
+$('back').onclick=()=>home();
+$('copyLink').onclick=()=>copy(location.href,'Site link copied',$('copyLink'));
+$('saveActive').onclick=()=>save(active);
+function panel(site){
+ preview=null;
+ const show=!!site;
+ body.classList.toggle('examining',show);body.classList.toggle('houstonSite',!!site&&houston(site));
+ body.classList.remove('full','fold');
+ $('catalog').hidden=$('brand').hidden=show;
+ for(const id of ['detail','back','saveActive','copyLink'])$(id).hidden=!show;
+ $('comparison').hidden=$('center').hidden=!show||!map;
+ $('overview').hidden=show;
+ for(const s of sites){highlight(s,false);s.marker.classList.toggle('selected',s===site)}
+ if(site)makePanel(site);
+ else $('detailsBody').replaceChildren();
+ resizePanel()
+}
+let selection=0;
+function ensureModel(){
+ if(!active||!map||campus.site===active)return;
+ campus.set(active);light()
 }
 function select(s,fast=false,historyUpdate=true,close=false){
  if(!s)return;
+ if(!active){
+  priorScroll=$('list').scrollTop;lastResult=s.id;fromList=expanded()||document.activeElement===$('query')
+ }
  if(historyUpdate&&location.hash!=='#'+s.id)history.pushState({close},'','#'+s.id);
- // A selection during style startup is already in the URL. The load
- // handler will consume that location exactly once.
  if(!ready)return;
  if(tour.open)tour.close(false,false);
- releaseGesture();stopRotation();active=s;framing(close);document.body.classList.remove('full','fold');document.body.classList.add('examining');
- clearTimeout(findTimer);$('query').blur();$('catalog').hidden=true;$('detail').hidden=false;$('comparison').hidden=false;$('center').hidden=false;$('legend').hidden=true;
- $('handle').setAttribute('aria-expanded',false);makePanel(s);resizePanel();map.stop();
- campus.set(s);light();toggle(true);setAerial(s);fitSite(s,fast);
- for(let a of sites)highlight(a,false);position()
+ releaseGesture();stopRotation();active=s;framing(close);
+ clearTimeout(findTimer);$('query').blur();hideTooltip();sortMenu(false);menu(false);
+ panel(s);map?.stop();
+ if(historyUpdate)$('placeTitle').focus({preventScroll:true});
+ if(!map)return;
+ const step=++selection;
+ if(campus.site&&campus.site!==s)campus.set(null);
+ showLight();body.classList.toggle('golden',golden);
+ toggle(s.rendered);setAerial(s);manuallyMoved=false;
+ // Paint the selected site first. Build the large meshes only if this
+ // location is still active and the published/illustrative view is visible.
+ const enter=()=>{
+  if(step!==selection||active!==s||tour.open)return;
+  if(campus.enabled)ensureModel();
+  if(!manuallyMoved&&!rotating)fitSite(s,fast,true);
+  position()
+ };
+ if(fast||!s.rendered)enter();
+ else requestAnimationFrame(()=>setTimeout(enter,0))
 }
 function setAerial(s){
  if(map.getLayer('air')){map.removeLayer('air');map.removeSource('air')}
@@ -317,12 +563,24 @@ function setAerial(s){
  map.addLayer({id:'air',type:'raster',source:'air',minzoom:10},'sat')
 }
 function home(clear=false,update=true){
+ selection++;
  if(tour.open)tour.close(false,false);
- clearTimeout(findTimer);active=null;releaseGesture();framing(false);stopRotation();document.body.classList.remove('full','fold','examining','golden','original');
- $('catalog').hidden=false;$('detail').hidden=true;$('detail').innerHTML='';$('legend').hidden=false;$('comparison').hidden=true;$('center').hidden=true;
- if(clear){tab='all';$('query').value='';renderList()}
- resizePanel();if(ready){campus.set(null);setAerial(null)}
- manuallyMoved=false;map.stop();map.flyTo({...homeCamera(),duration:reduced?0:1320});
+ clearTimeout(findTimer);active=null;releaseGesture();framing(false);stopRotation();
+ body.classList.remove('golden','original');
+ if(clear){tab='all';$('query').value='';renderList();$('list').scrollTop=0}
+ panel(null);
+ if(!clear&&lastResult){
+  if(fromList&&mobile())expandSheet(true);
+  $('list').scrollTop=priorScroll;
+  const row=$('entry-'+lastResult)?.querySelector('.row');
+  if(!mobile()||expanded()){
+   (row||$('query')).focus({preventScroll:true});
+   if(row&&document.activeElement.matches(':focus-visible'))row.scrollIntoView({block:'nearest',behavior:'instant'})
+  }
+ }
+ lastResult=null;fromList=false;
+ if(ready&&map){campus.set(null);setAerial(null)}
+ manuallyMoved=false;map?.stop();map?.flyTo({...homeCamera(),duration:reduced?0:1190});
  if(update&&location.hash)history.pushState(null,'',location.pathname+location.search);
  position()
 }
@@ -334,14 +592,14 @@ function toggle(on){
    let selected=(id==='after')===on;$(id).classList.toggle('active',selected);$(id).setAttribute('aria-pressed',selected)
  }
 }
-$('before').onclick=()=>toggle(false);$('after').onclick=()=>toggle(true);
+$('before').onclick=()=>toggle(false);$('after').onclick=()=>{ensureModel();toggle(true)};
 $('center').onclick=()=>{stopRotation();framing(false);fitSite(active,false,true)};
 $('overview').onclick=() =>home(true);$('brand').onclick=()=>home(true);
 let raf=0;
-function stopRotation(){if(!rotating)return;rotating=false;cancelAnimationFrame(raf);$('rotate').setAttribute('aria-pressed',false)}
+function stopRotation(){if(!rotating)return;rotating=false;cancelAnimationFrame(raf);$('rotate').setAttribute('aria-pressed',false);tip($('rotate'),'Orbit site');$('rotate').innerHTML=icon('rotate')}
 $('rotate').onclick=()=>{
  if(rotating)return stopRotation();
- manuallyMoved=true;map.stop();rotating=true;$('rotate').setAttribute('aria-pressed',true);
+ manuallyMoved=true;map.stop();rotating=true;$('rotate').setAttribute('aria-pressed',true);tip($('rotate'),'Stop orbit');$('rotate').innerHTML=icon('pause');
  let previous=performance.now(),bearing=map.getBearing();
  const start=previous,initialPitch=map.getPitch(),orbitCenter=map.getCenter();
  function orbit(t){
@@ -357,46 +615,83 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRotatio
 function menu(open){$('layerMenu').hidden=!open;$('layers').setAttribute('aria-expanded',open)}
 $('layers').onclick=()=>menu($('layerMenu').hidden);
 function updateMenu(){
- all('[data-base]').forEach(b=>b.querySelector('svg').style.visibility=b.dataset.base===base?'visible':'hidden');
- $('labels').querySelector('svg').style.visibility=labels?'visible':'hidden'
+ all('[data-base]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.base===base));
+ $('labels').setAttribute('aria-pressed',labels)
 }
 all('[data-base]').forEach(b=>b.onclick=()=>{
- if(!ready)return;
+ if(!ready||!map)return;
  base=b.dataset.base;
  for(let id of ['sat','streets'])map.setLayoutProperty(id,'visibility',id===base?'visible':'none');
  map.setLayoutProperty('tone','visibility',base==='sat'?'visible':'none');
- $('layers').querySelector('span').textContent=base==='sat'?'Satellite':'Street map';
+
  $('attribution').innerHTML=base==='sat'?'<a target="_blank" rel="noopener" href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri · World Imagery</a> · USGS':'© <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
- updateMenu();menu(false)
+ updateMenu();menu(false);$('layers').focus({preventScroll:true})
 });
 $('labels').onclick=()=>{
- if(!ready)return;labels=!labels;
+ if(!ready||!map)return;labels=!labels;
  map.setLayoutProperty('names','visibility',labels?'visible':'none');updateMenu();position()
 };
-const album=imageViewer({site:()=>active,images:views,stops:tour.stops,stopRotation});
+const album=imageViewer({site:()=>active,images:views,match:(site,index)=>map&&matchPhoto(site,index,byId),stopRotation});
+function openStop(index,push='push'){
+ if(map)return tour.to(index,push);
+ // Keep shared tour links useful by opening the drawing for that camera.
+ const stop=tour.stops()[index];
+ if(location.hash!=='#'+active.id)history.replaceState(null,'','#'+active.id);
+ album.open(stop?.photo??0)
+}
+$('fromPhoto').onclick=()=>{
+ const button=$('fromPhoto'),destination=byId[button.dataset.site];
+ if(!destination||button.hidden)return;
+ const target=+button.dataset.index;
+ $('lightbox').close();
+ if(active!==destination)select(destination,true,true);
+ tour.to(target,'push')
+};
 $('info').onclick=()=>{stopRotation();$('about').showModal()};
 $('shortcuts').onclick=()=>{stopRotation();menu(false);$('keys').showModal()};
-all('dialog').forEach(d=>{d.querySelector('.close').onclick=()=>d.close();d.onclick=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}}});
+all('dialog').forEach(d=>{d.addEventListener('close',hideTooltip);d.querySelector('.close').onclick=()=>d.close();d.onclick=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}}});
+function search(){
+ if(active)home();
+ body.classList.remove('fold');resizePanel();
+ if(mobile())expandSheet(true);
+ $('query').focus({preventScroll:true})
+}
+$('skip').onclick=search;
 function expandSheet(on){
- document.body.classList.toggle('full',on);
- $('handle').setAttribute('aria-expanded',String(on))
+ body.classList.toggle('full',on);
+ for(const id of ['handle','moreSheet']){
+  $(id).setAttribute('aria-expanded',String(on));
+  $(id).setAttribute('aria-label',on?'Collapse panel':'Expand panel')
+ }
+ if(!on&&mobile())$('query').blur();
+ $('map').inert=on||tour.open;
+ for(const el of all('.tools,.maptop,#comparison'))el.inert=on;
+ $('shade').onclick=on?()=>expandSheet(false):null
 }
-function resizePanel(){
- if(mobile()||tablet())document.body.classList.remove('fold');
- expandSheet(mobile()&&document.body.classList.contains('full'));
- $('expand').hidden=!(mobile()||tablet())&&!document.body.classList.contains('fold');
- $('expand').innerHTML=mobile()||tablet()?'<img src="orbit.svg" alt="">Space Academy':icon('panel');
- map.resize()
+function resizePanel(animated=false){
+ if(mobile())body.classList.remove('fold');
+ if(!mobile()&&expanded())expandSheet(false);
+ else if(!expanded())expandSheet(false);
+ $('brand').setAttribute('aria-label',mobile()?'Browse all sites':'Space Academy Atlas home');
+ $('expand').hidden=!isFolded();
+ if(tour.open)return;
+ space=margins();
+ if(!map){position();return}
+ map.resize();
+ if(animated&&!reduced)map.easeTo({padding:space,duration:300});
+ else map.setPadding(space);
+ position()
 }
-$('collapse').onclick=()=>{document.body.classList.add('fold');resizePanel()};
-$('expand').onclick=()=>{if(tablet())home(true);else if(mobile()){if(active)home();else expandSheet(!document.body.classList.contains('full'))}else{document.body.classList.remove('fold');resizePanel()}};
-$('handle').onclick=()=>expandSheet(!document.body.classList.contains('full'));
+$('collapse').onclick=()=>{stopRotation();body.classList.add('fold');resizePanel(true);$('expand').focus({preventScroll:true})};
+$('expand').onclick=()=>{body.classList.remove('fold');resizePanel(true);$('collapse').focus({preventScroll:true})};
+$('handle').onclick=$('moreSheet').onclick=()=>expandSheet(!expanded());
 let handleY;
 $('handle').ontouchstart=e=>{handleY=e.touches[0].clientY};
 $('handle').ontouchend=e=>{
  const dy=e.changedTouches[0].clientY-handleY;
- if(Math.abs(dy)>14){if(e.cancelable)e.preventDefault();expandSheet(dy<0)}
+ if(Math.abs(dy)>13){if(e.cancelable)e.preventDefault();expandSheet(dy<0)}
 };
+$('brand').onclick=()=>{if(mobile())expandSheet(!expanded());else home(true)};
 window.addEventListener('keydown',e=>{
  if($('lightbox').open)return album.keydown(e);
  if($('about').open||$('keys').open)return;
@@ -404,7 +699,7 @@ window.addEventListener('keydown',e=>{
  const typing=document.activeElement===$('query'),key=e.key.toLowerCase();
  const handle=(fn)=>{e.preventDefault();fn()};
  if(e.ctrlKey&&e.code==='Slash')return handle(()=>$('shortcuts').click());
- if(e.ctrlKey&&e.shiftKey&&!typing){
+ if(map&&e.ctrlKey&&e.shiftKey&&!typing){
   if(key==='n')return handle(()=>cameraKeys.reset('bearing'));
   if(key==='u')return handle(()=>cameraKeys.reset('pitch'));
   if(key==='r')return handle(()=>cameraKeys.reset());
@@ -412,12 +707,23 @@ window.addEventListener('keydown',e=>{
  }
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.repeat&&['escape',',','?','v','c'].includes(key))return;
+ const popover=!$('layerMenu').hidden?['layerMenu','layers',menu]:!$('sortMenu').hidden?['sortMenu','sort',sortMenu]:null;
+ if(popover){
+  const [id,trigger,show]=popover;
+  if(key==='escape')return handle(()=>{show(false);$(trigger).focus({preventScroll:true})});
+  if(['arrowdown','arrowup','home','end'].includes(key))return handle(()=>{
+   const buttons=all('#'+id+' button'),at=buttons.indexOf(document.activeElement);
+   const next=key==='end'?buttons.length-1:key==='home'?0:key==='arrowup'?(at<=0?buttons.length-1:at-1):(at+1)%buttons.length;
+   buttons[next].focus({preventScroll:true})
+  });
+  if(key!=='tab'&&key!==' '&&key!=='enter')return
+ }
  if(!typing){
-  if(key==='v'&&active&&!e.repeat)return handle(()=>tour.to(0,'push'));
+  if(map&&key==='v'&&active&&!e.repeat)return handle(()=>tour.to(0,'push'));
   if(e.key==='?')return handle(()=>$('shortcuts').click());
-  if(e.key===','&&!mobile()&&!tablet())return handle(()=>$(document.body.classList.contains('fold')?'expand':'collapse').click());
-  if(key==='+'||key==='='||key==='-')return handle(()=>cameraKeys.zoom(key==='-'?-1:1));
-  if(key.startsWith('arrow')){
+  if(e.key===','&&!mobile())return handle(()=>$(document.body.classList.contains('fold')?'expand':'collapse').click());
+  if(map&&!expanded()&&(key==='+'||key==='='||key==='-'))return handle(()=>cameraKeys.zoom(key==='-'?-1:1));
+  if(map&&!expanded()&&key.startsWith('arrow')){
    const dx=(key==='arrowright')-(key==='arrowleft'),dy=(key==='arrowdown')-(key==='arrowup');
    e.preventDefault();stopRotation();manuallyMoved=true;
    if(e.shiftKey){if(dx)cameraKeys.turn(-dx*15);else cameraKeys.stepPitch(-dy*10)}
@@ -425,25 +731,43 @@ window.addEventListener('keydown',e=>{
    return
   }
  }
- if(active&&e.key.toLowerCase()==='c'&&!e.repeat){$('frame').click();return}
- if(e.key==='Escape'){if(!$('layerMenu').hidden)menu(false);else if(document.activeElement===$('query')){$('query').value='';$('query').blur();renderList()}else if(document.body.classList.contains('full'))expandSheet(false);else if(active)home()}
- if(e.key==='/'&&document.activeElement!==$('query')){e.preventDefault();if(active)home();document.body.classList.remove('fold');resizePanel();$('query').focus()}
- if(e.key==='Enter'&&document.activeElement===$('query')&&filtered.length)select(filtered[0])
+ if(map&&active&&!expanded()&&e.key.toLowerCase()==='c'&&!e.repeat){$('frame').click();return}
+ if(e.key==='Escape'){if(!$('layerMenu').hidden)menu(false);else if(!$('sortMenu').hidden)sortMenu(false);else if(document.activeElement===$('query')){$('query').value='';$('query').blur();filter()}else if(document.body.classList.contains('full'))expandSheet(false);else if(active)home()}
+ if(e.key==='/'&&!typing)return handle(search);
+ if(e.key==='Enter'&&document.activeElement===$('query')&&filtered.length){
+  e.preventDefault();
+  select(filtered[0]);
+  if(mobile()&&(tab==='interiors'||matchedRooms.has(active)))expandSheet(true)
+ }
 });
 function route(first=false){
  if(!ready)return;
+ hideTooltip();
  for(const d of all('dialog[open]'))d.close();
  const {id,index}=readLocation(),s=Object.hasOwn(byId,id)?byId[id]:null;
- if(!s){if(!first||active)home(false,false);return}
+ if(!s){
+  if(id)history.replaceState(null,'',location.pathname+location.search);
+  if(!first||active)home(false,false);return
+ }
  if(s!==active)select(s,first||index>=0,false,!!history.state?.close);
- if(index>=0)tour.to(index,'replace');
+ if(index>=0)openStop(index,'replace');
  else if(tour.open)tour.close(false)
 }
 window.addEventListener('popstate',()=>route());
 let resizeTimer;
-window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{resizePanel();if(tour.open||manuallyMoved||map.isMoving())return;if(active&&map.getZoom()>10&&!rotating)fitSite(active,true);else if(!active&&map.getZoom()<5)map.jumpTo(homeCamera())},120)});
-updateMenu();renderList();resizePanel();
-map.once('style.load',()=>{
- map.addLayer(campus);ready=true;
- route(true);position()
+window.addEventListener('resize',()=>{
+ hideTooltip();clearTimeout(resizeTimer);
+ resizeTimer=setTimeout(()=>{
+  resizePanel();
+  if(!map||tour.open||manuallyMoved||map.isMoving())return;
+  if(active&&map.getZoom()>10&&!rotating)fitSite(active,true);else if(!active&&map.getZoom()<5)map.jumpTo(homeCamera())
+ },110)
 });
+updateMenu();renderList();resizePanel();
+function start(){
+ if(map)map.addLayer(campus);
+ ready=true;route(true);position()
+}
+if(map)map.once('style.load',start);
+else start();
+

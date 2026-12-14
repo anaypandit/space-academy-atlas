@@ -51,16 +51,6 @@ export const views={
   {"title":"Timber studios","eye":[-38,34,2.16],"target":[-73,-5,5.88],"fov":73,"sun":112},
   {"title":"Round court","eye":[-237,258,154],"target":[-6,5,2],"fov":68,"sun":103}
  ],
- schriever: [
-  {"title":"Observatory","eye":[31,78,2.24],"target":[12,15,13.11],"fov":66,"sun":48},
-  {"title":"Prairie boardwalk","eye":[78.8,88,2.38],"target":[76,-41,5.1],"fov":74,"sun":-53},
-  {"title":"Field station","eye":[-142,227,133],"target":[-4,3,3],"fov":68,"sun":94}
- ],
- powers: [
-  {"title":"Design pavilion","eye":[-19,49,2.27],"target":[4,-21,9.64],"fov":71,"sun":73},
-  {"title":"Rain garden","eye":[0,111,2.65],"target":[3,-18,10.44],"fov":67,"sun":127},
-  {"title":"High plains campus","eye":[203,267,165],"target":[4,2,2],"fov":66,"sun":64}
- ],
  eagle: [
   {"title":"Radio astronomy court","eye":[17,57,2.65],"target":[0,1,16.4],"fov":76,"sun":103},
   {"title":"Laboratory porch","eye":[-70,59,2.2],"target":[-90,6,7.94],"fov":74,"sun":56},
@@ -70,6 +60,16 @@ export const views={
   {"title":"Earth science gallery","eye":[1.25,38,2.33],"target":[0,-9,10.62],"fov":76,"sun":129},
   {"title":"Planet exhibit","eye":[-6,28,2.22],"target":[-20,8,5.43],"fov":69,"sun":87},
   {"title":"Research court","eye":[-185,221,137],"target":[0,-6,4],"fov":65,"sun":121}
+ ],
+ ellington: [
+  {title:'Flight apron', eye:[-754.526,-466.417,418.609], target:[62.922,-74.421,62.534], fov:47.054, shift:-.00953, sun:122, fill:.15, photo:0},
+  {title:'Airfield plan', eye:[4.5,-3.6,1707.114], target:[4.5,-3.60016,.217], fov:50.773, sun:52, photo:1, plan:true,
+    comparison:{eye:[36,-54.9,1707.114],target:[36,-54.90016,.217],fov:67.906915}},
+  {title:'Hangar doors', eye:[-117,-138,7], target:[-87,-74,9], fov:65, sun:309, fill:.25},
+  {title:'Garden courtyard', eye:[-5.09,0,3.13], target:[24.83,-5.12,4.89], fov:87, sun:55, fill:.54},
+  {title:'Solar canopies', eye:[182,-276,25], target:[-7,-64,5], fov:73, sun:230, fill:.14},
+  {title:'Garden courts', eye:[189.31,178.45,45], target:[80.69,62.07,5.43], fov:75, sun:-65, fill:.37},
+  {title:'Terminal entrance', eye:[179,13,6], target:[92,7,12], fov:75, sun:35, fill:.21}
  ],
  tx: [
   {"title":"Astronaut memorial","eye":[0,514,3.05],"target":[0,395,5.9],"fov":77,"sun":22,"photo":4},
@@ -81,7 +81,7 @@ export const views={
  fl: [
   {"title":"Arrival canopy","eye":[-386,0,2.09],"target":[0,0,44],"fov":82,"photo":1,"fill":0.23},
   {"title":"Reflecting pool","eye":[-330,0,4.65],"target":[0,0,42],"fov":56,"sun":94,"photo":2},
-  {"title":"Stadium ceremony","eye":[273.7,-859,1.74],"target":[197,-892.65,13.38],"fov":74,"photo":12,"sun":265},
+  {"title":"Stadium field","eye":[273.7,-859,1.74],"target":[197,-892.65,13.38],"fov":74,"photo":12,"sun":265},
   {"title":"Cadet promenade","eye":[-210,-183,2.04],"target":[-210,-267,10.3],"fov":74,"photo":10},
   {"title":"Academic core","eye":[-400,0,104],"target":[-95,0,28],"fov":62,"photo":0}
  ],
@@ -116,11 +116,6 @@ export const views={
   {"title":"Main entrance","eye":[327.0,-16.0,2.35],"target":[324.0,-102.0,12.8],"fov":65},
   {"title":"The Great Lawn","eye":[325.0,836.0,243],"target":[325.0,75.0,0],"fov":55,"photo":0},
   {"title":"South pavilion","eye":[328.3,423.0,2.07],"target":[321.0,368.0,11],"fov":86}
- ],
- vegas: [
-  {"title":"Spaceport entrance","eye":[1.71,239.0,2.33],"target":[7.82,164.0,13.75],"fov":92,"photo":1},
-  {"title":"Terminal approach","eye":[305.0,166.0,2.37],"target":[393.0,18.0,13.2],"fov":63,"photo":2},
-  {"title":"Airfield and campus","eye":[70.0,936.0,467],"target":[94.0,57.0,0],"fov":73,"photo":0}
  ],
  oh: [
   {"title":"Ceremonial gateway","eye":[-155.0,56.0,2.18],"target":[-155.0,-14.0,10.91],"fov":80,"photo":0},
@@ -202,3 +197,23 @@ export const views={
   {"title":"Aviation campus","eye":[212,373,141],"target":[0,0,0],"fov":69}
  ]
 };
+
+// Append the interiors after the original exterior views. Existing shared
+// links therefore still resolve to the same places.
+import {rooms} from './rooms.js?v=6';
+for (const room of rooms) views[room.site].push(room);
+export function matchPhoto(site,index,sites){
+ const image=site.gallery[index];
+ if(!image)return null;
+ const target=image.model?sites[image.model]:site;
+ if(!target)return null;
+ const candidates=views[target.id];
+ let photo=image.model?target.gallery.findIndex(item=>item.src===image.src):index;
+ if(photo<0)return null;
+ // Some publications include a tighter crop or a poster of the same view.
+ if(site.id==='pittsburgh'&&(index===13||index===14))photo=12;
+ if(site.id==='fl'&&(index===13||index===14))photo=1;
+ let stop=candidates.findIndex(view=>view.interior&&view.photo===photo);
+ if(stop<0)stop=candidates.findIndex(view=>view.photo===photo);
+ return stop>=0?{target,index:stop,view:candidates[stop]}:null
+}
