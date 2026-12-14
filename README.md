@@ -2,7 +2,7 @@
 
 Explore U.S. Space Academy proposals in a satellite map with 3D campus studies. Select a marker or search for a site to see its proposal, references and images.
 
-[Open the private atlas](https://space-academy-atlas-2026.localgerbil1.chatgpt.site/) · [Houston](https://space-academy-atlas-2026.localgerbil1.chatgpt.site/#tx) · [Merritt Island](https://space-academy-atlas-2026.localgerbil1.chatgpt.site/#fl) · [Pittsburgh](https://space-academy-atlas-2026.localgerbil1.chatgpt.site/#pittsburgh)
+[Open the live atlas](https://anaypandit.github.io/space-academy-atlas/) · [Houston](https://anaypandit.github.io/space-academy-atlas/#tx) · [Merritt Island](https://anaypandit.github.io/space-academy-atlas/#fl) · [Pittsburgh](https://anaypandit.github.io/space-academy-atlas/#pittsburgh)
 
 ## Run locally
 
@@ -45,3 +45,7 @@ Run the data, geometry, camera and gesture checks from the repository root using
 node tests/atlas.mjs
 node tests/gestures.mjs
 ```
+
+## GitHub Pages
+
+The public site is served from the root of the `gh-pages` branch. Its files mirror the contents of `dist/` on `main`, with `.nojekyll` to keep static assets unchanged. To publish an update, sync the contents of `dist/` to the root of `gh-pages` and retain `.nojekyll`.
