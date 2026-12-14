@@ -1,52 +1,88 @@
 # Space Academy Atlas
 
-Explore U.S. Space Academy proposals in a satellite map with 3D campus studies. Select a marker or search for a site to see its proposal, references and images.
+[**Explore the live map**](https://anaypandit.github.io/space-academy-atlas/) · [Walk through Mesa](https://anaypandit.github.io/space-academy-atlas/#mesa/view/1) · [Visit Kennedy Space Center](https://anaypandit.github.io/space-academy-atlas/#fl/view/2) · [See Houston](https://anaypandit.github.io/space-academy-atlas/#tx/view/1)
 
-[Open the live atlas](https://anaypandit.github.io/space-academy-atlas/) · [Houston](https://anaypandit.github.io/space-academy-atlas/#tx) · [Merritt Island](https://anaypandit.github.io/space-academy-atlas/#fl) · [Pittsburgh](https://anaypandit.github.io/space-academy-atlas/#pittsburgh)
+Explore **41 locations in 17 states** proposed for a U.S. Space Academy. Choose a campus, switch between aerial photography and an estimated 3D design, then inspect the proposal artwork alongside the model.
+
+[![The model of Mesa’s entrance, with copper roofs, two flags and an observation tower](docs/mesa.jpg)](https://anaypandit.github.io/space-academy-atlas/#mesa/view/1)
+
+*The Mesa approach, rendered in the browser. All screenshots here show the interactive 3D scenes.*
+
+## Explore a campus
+
+1. Search by city, state or site, or select a marker. **Renderings** filters for sites with published architectural imagery. Bookmarks stay in this browser.
+2. Choose **Before** or **Proposal** to keep the same map angle while changing the overlay. Use **Close-up** to inspect the buildings or **Orbit** to circle the site.
+3. Open **3D tour** to explore 119 exterior viewpoints across the atlas. Where a matching image exists, **Compare** gives you a draggable divider between the proposal image and the model.
+4. Open the gallery to inspect a drawing at its available resolution. Zoom around the cursor, drag to pan, or open the full image in a separate tab. The source credit links to the original publication.
+
+| [The reflecting pool in Florida](https://anaypandit.github.io/space-academy-atlas/#fl/view/2) | [Mesa’s copper dome at dusk](https://anaypandit.github.io/space-academy-atlas/#mesa/view/3) |
+| --- | --- |
+| ![The Florida mall and water garden](docs/kennedy.jpg) | ![Glass entrance between copper shells](docs/dome.jpg) |
+
+## Controls
+
+| View | Action | Mouse, touch or keyboard |
+| --- | --- | --- |
+| Map | Pan and zoom | Drag, scroll, pinch or use the arrow and plus/minus keys |
+| Map | Rotate and tilt about a point | Hold **⌘** on Mac or **Ctrl** on Windows and drag, or right-drag. Shift + arrows works from the keyboard. |
+| Map | Zoom to a point | **⌘** or **Ctrl** + click |
+| Map | Search, close-up, tour, help | **/**, **C**, **V**, **?** |
+| Tour | Look and move | Drag or use arrows to look, **W A S D** to move, **Q / E** for elevation, **Shift** for speed |
+| Tour | Change viewpoint | **[** and **]**, or select a named stop |
+| Tour | Lighting, comparison, reset | **G**, **X**, **R** |
+| Gallery | Previous and next | Swipe or use **← / →** |
+| Gallery | Zoom and fit | Click, double-tap, pinch, scroll or use **+ / −**. Press **0** to fit. |
+| Any | Close the current view | **Esc** |
+
+Share a campus or tour stop by copying the browser URL. For example, [the stadium ceremony](https://anaypandit.github.io/space-academy-atlas/#fl/view/3) opens directly at the third Florida viewpoint.
+
+## What the models represent
+
+The atlas covers state submissions, alternative sites, supporting campuses, supplemental land and one independent Nevada proposal. The source list reflects materials gathered through December 13, 2026.
+
+- **11 architectural studies** use published renderings as visual references. Footprints, dimensions, heights and camera positions are estimates.
+- **30 illustrative models** show possible layouts or reuse of existing facilities where architectural evidence is limited. Some markers represent a wider area. Each site panel explains the location choice and links to its source.
+- **130 gallery entries** cover 129 distinct proposal images, plus a separate USGS aerial for each site. The viewer loads a preview, then the largest available local copy. Some original figures are small, so the gallery shows their pixel dimensions and avoids enlarging them until you zoom.
+
+This independent visualization does not establish final designs, parcel boundaries, site selection or agency endorsement. Aerial imagery can predate a proposal. Landscaping, people, vehicles, lighting and reflections are illustrative.
 
 ## Run locally
 
-The deployable website lives in `dist/`. It works without a build step or an API key. From the repository root, run
+The static site lives in `dist/`. Serve it over HTTP from the repository root. No build step or API key is required.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [localhost](http://127.0.0.1:8000/) in a browser with WebGL 2. The satellite and street layers require internet access. The project includes a local USGS aerial image at each site.
+Open [localhost:8000](http://127.0.0.1:8000/) in a browser with WebGL 2 enabled. Internet access is needed for the national basemaps. The site-level aerials, elevation grids, source images and renderer are bundled.
 
-## Explore a campus
+### Tests
 
-| Action | Controls |
-| --- | --- |
-| Pan and zoom | Drag, scroll, pinch, double-click or use the arrow and zoom keys |
-| Rotate and tilt | Command-drag on Mac or Ctrl-drag on Windows to pivot around a building or ground point. Right-drag and Shift with arrow keys also work |
-| Move closer | Command-click or Ctrl-click on a location. Use the same shortcut on a site to open its close-up |
-| Reorient | Drag the compass to turn, hover for quarter turns or click the needle to reset north and tilt |
-| Lighting | Select the sun icon to switch between daylight and golden hour. The water reflects the architecture at close range |
-| Compare | Switch between Before and Proposal without changing the viewpoint |
-| Frame a site | Press C for a close-up or the full campus. Orbit circles the current center |
-| Search or find shortcuts | Press / for search or ? for the shortcut guide |
-
-## What the map shows
-
-The December 13, 2026 collection covers 41 sites in 17 states, including alternatives, supporting sites and a private Nevada concept. Eleven studies interpret publicly available architectural renderings. Thirty others show illustrative campus layouts or reuse of existing structures. All heights, dimensions and placement are estimates. Some markers identify a general area. Each site includes location notes and source links. The Before layer shows available imagery, which varies in capture date.
-
-The map uses MapLibre GL JS, Three.js and Inter. Vendor license files accompany those assets. The About panel credits Esri and imagery contributors, USGS, OpenStreetMap, Natural Earth and Poly Haven. Source galleries retain their own credits and links. Check the original sources before redistributing third-party materials.
-
-## Project files
-
-- `dist/data.json` and `dist/description.js` contain site metadata, descriptions, source URLs and gallery records.
-- `dist/models.js` builds geometry in local meters. `dist/materials.js` handles surface textures, shadows, reflections and foliage.
-- `dist/app.js` manages map layers, camera presets and selection. `dist/gestures.js` provides modifier-key gestures and compass controls.
-- `dist/index.html` and `dist/atlas.css` provide the responsive interface.
-
-Run the data, geometry, camera and gesture checks from the repository root using Node.js 22.12 or later.
+Use Node.js 22.12 or newer from the repository root. The tests use built-in modules.
 
 ```sh
 node tests/atlas.mjs
 node tests/gestures.mjs
+node tests/scenes.mjs
 ```
 
-## GitHub Pages
+The checks cover location records, camera framing, gesture anchors and cancellation, geometry, instanced assets, water elevations, terrain grids and image dimensions. For a visual check, orbit a reflecting pool, toggle the proposal, enter a tour, compare a matching photo and return to the same map.
 
-The public site is served from the root of the `gh-pages` branch. Its files mirror the contents of `dist/` on `main`, with `.nojekyll` to keep static assets unchanged. To publish an update, sync the contents of `dist/` to the root of `gh-pages` and retain `.nojekyll`.
+### Site structure
+
+| Files in `dist/` | Purpose |
+| --- | --- |
+| `data.json`, `description.js` | Proposal records, coordinates, sources, image credits and location notes |
+| `app.js`, `gestures.js` | MapLibre layers, search, bookmarks, history, compass and camera interaction |
+| `models.js`, `materials.js`, `scenery.js` | Site-specific geometry in local meters, Three.js shaders, shadows, terrain and reflected views |
+| `viewpoints.js`, `visit.js`, `movement.js` | Exterior camera positions, comparison, movement and collision checks |
+| `gallery.js`, `media/`, `plates/` | Responsive viewer, small previews and full-size images |
+| `terrain/`, `region/`, `materials/` | Local aerials, regional imagery, elevation and surface textures |
+
+GitHub Pages serves the root of the `gh-pages` branch. Publish the contents of `dist/` there and retain `.nojekyll`. The source, screenshots and tests live on `main`.
+
+## Sources and credits
+
+Proposal artwork belongs to its credited creators. The gallery and [site records](dist/data.json) link to the respective publications. Imagery is provided by [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) and contributors, [USGS National Map](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer) and [USGS 3DEP](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer). Street data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Boundaries from [Natural Earth](https://www.naturalearthdata.com/).
+
+Surface and sky textures from [Poly Haven](https://polyhaven.com/), including [Kloppenheim 05](https://polyhaven.com/a/kloppenheim_05_puresky) and [Kloppenheim 06](https://polyhaven.com/a/kloppenheim_06_puresky). People and planting use generated textures. Bundled software includes [MapLibre GL JS](dist/maplibre-license.txt), [Three.js](dist/three-license.txt) and [Inter](dist/inter-license.txt).

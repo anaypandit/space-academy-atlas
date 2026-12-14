@@ -327,3 +327,153 @@ body:not(.examining) header{padding:23px 21px}
 @media(max-width:360px){#shotTools #frame,#shotTools #light{padding:0 9px;font-size:.79rem}.switch button{font-size:.78rem;padding-inline:7px}}
 @media(min-width:741px) and (max-aspect-ratio:1/1){.browse{padding-bottom:15px}#legend{gap:12px}}
 @media(prefers-reduced-motion:reduce){#rotate[aria-pressed=true] svg{animation:none}}
+
+/* Ground-level viewer. The MapLibre canvas and the model stay mounted. */
+#shotTools #visit,#fromPhoto{font-size:.9rem;gap:6px;height:44px;padding:0 15px;font-weight:600;white-space:nowrap}
+#shotTools #visit{background:#2264d6}
+#shotTools #visit:hover{background:#2a74f7}
+#fromPhoto{height:35px;margin-left:auto;margin-right:14px;background:#235cbb;border-radius:10px}
+.walking #maparea{inset:0}
+.walking #maparea>:not(#map),.walking #map>:not(.maplibregl-canvas-container),.walking #sidebar,.walking #expand{display:none!important}
+.walking #map,#tour,#look,#study,#split{position:absolute;inset:0}
+#tour{z-index:20;isolation:isolate;--pad:clamp(16px,2.4vw,42px);--split:50%;user-select:none}
+#look{outline:none;touch-action:none;cursor:grab}
+#look:active{cursor:grabbing}
+#tour .glass{background:linear-gradient(125deg,#101a2beb,#0b1321ed);border:1px solid #ffffff24;box-shadow:0 4px 15px #0a131c26;backdrop-filter:blur(14px);border-radius:15px;overflow:hidden}
+.walkTop,.walkFoot{position:absolute;left:0;right:0;display:flex;justify-content:space-between;pointer-events:none}
+.walkTop{top:0;padding:max(var(--pad),env(safe-area-inset-top)) var(--pad) 0}
+.walkTop button,.walkFoot button,.walkFoot a,.walkFoot nav{pointer-events:auto}
+.walkTop button,.walkStep button,.walkRail button{height:43px;min-width:42px;padding:0 13px;font-size:.905rem;gap:7px;font-weight:580}
+#walkExit{gap:4px;padding:0 17px 0 11px}
+.walkActions,.walkStep{display:flex;align-items:center}
+.walkActions button+button,.walkRail button+button{border-left:1px solid #ffffff20}
+#tour button:hover{background-color:#2a4363}
+#tour [aria-pressed=true]:not(#walkLight){background:#285fc1;color:white}
+#walkLight svg{color:#ffca79}
+#walkHelp{padding:0 12px}
+.walkRail{position:absolute;right:var(--pad);top:50%;transform:translateY(-50%);display:flex;flex-direction:column}
+.walkRail button+button{border:0;border-top:1px solid #ffffff1a}
+.walkRail button{padding:0}
+.walkFoot{flex-direction:column;bottom:0;padding:62px var(--pad) max(var(--pad),env(safe-area-inset-bottom));gap:17px;background:linear-gradient(transparent,#07132877 34%,#050e20dd)}
+.walkCaption{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+#spotPlace{font-size:.9rem;letter-spacing:.01em;text-shadow:0 1px 6px #000a;font-weight:520}
+#spotTitle{margin-top:3px;font-size:clamp(1.4rem,2.1vw,2.35rem);font-weight:610;line-height:1.12;letter-spacing:-.04em;text-shadow:0 2px 12px #0006}
+#where{font-size:.82rem;font-weight:580;white-space:nowrap;font-variant-numeric:tabular-nums}
+#angles{display:flex;gap:8px;overflow:auto;scrollbar-width:none}
+#angles button{white-space:nowrap;border-radius:12px;background:#142136c9;box-shadow:inset 0 0 0 1px #d8deee52;padding:11px 15px;font-size:.88rem;font-weight:530}
+#tourGuide{position:absolute;top:calc(var(--pad) + 65px);left:50%;transform:translateX(-50%);width:max-content;max-width:84vw;border-radius:13px;background:#0e1d30cd;text-align:center;line-height:1.45;padding:11px 19px;backdrop-filter:blur(12px);font-size:.82rem;pointer-events:none}
+#tourGuide strong{display:block;font-size:.94rem;font-weight:620}
+#tourGuide span{color:#d4e4fc}
+#study{background:#0c1725;clip-path:inset(0 calc(100% - var(--split)) 0 0);pointer-events:none}
+#study img{width:100%;height:100%;object-fit:cover}
+#scrubLine{position:absolute;top:0;bottom:0;height:100%;width:2px;left:var(--split);background:white;box-shadow:0 0 6px #0006;pointer-events:none}
+#scrubLine svg{position:absolute;top:45%;right:-17px;width:36px;height:36px;padding:7px;border-radius:50%;background:#09152a;border:1px solid white}
+#divider{margin:0;position:absolute;width:100%;inset:0;height:100%;cursor:ew-resize;opacity:0;touch-action:none}
+#split:focus-within #scrubLine{background:#a8d6ff}
+#matched{position:absolute;top:calc(58px + var(--pad));left:var(--pad);right:var(--pad);pointer-events:none}
+#matched span{font-size:.83rem;font-weight:580;background:#071326b8;padding:8px 12px;border-radius:9px}
+#matched span:last-child{float:right;margin-top:-6px}
+#refCredit{align-self:flex-start;font-size:.82rem;color:white;text-decoration:underline}
+#tour:has(#study:not([hidden])) .walkRail,#tour:has(#study:not([hidden])) #tourGuide,.touchHelp{display:none}
+@media(pointer:coarse){.desktopHelp{display:none}.touchHelp{display:inline}}
+@media(max-width:1150px){#shotTools #light span{display:none}}
+@media(max-width:970px){#shotTools #visit{padding:0 10px}#shotTools #frame{padding:0 9px}.examining #layers span{display:none}}
+@media(max-width:850px){#shotTools #visit{height:39px;font-size:.83rem}}
+@media(max-width:740px){
+ #walkLight span{display:none}
+ .walkActions button{font-size:.85rem;gap:6px;padding:0 10px}
+ .walkTop button,.walkStep button,.walkRail button{height:39px;min-width:39px}
+ .walkStep button{padding:0 8px}
+ .walkFoot{gap:12px}
+ #spotPlace{font-size:.81rem}
+ #spotTitle{font-size:1.42rem}
+ #angles{margin-right:calc(-1 * var(--pad));padding-right:var(--pad)}
+ #angles button{padding:10px 12px;font-size:.84rem}
+ #fromPhoto{font-size:.8rem;margin-right:6px;padding:0 10px}
+ .examining #info{display:none}
+}
+@media(max-width:490px){#shotTools #frame svg{display:none}#shotTools #frame{font-size:.805rem}#shotTools #light{padding:0 10px}#shotTools #visit{gap:3px}#shotTools #visit svg{width:18px}.examining #layers{height:39px;min-width:39px;padding:0 9px}.examining #layers svg:last-child{display:none}}
+@media(max-height:515px){#tour{--pad:10px}#tourGuide{top:54px}.walkFoot{padding-top:21px;gap:6px}.walkRail{top:42%}.walkRail button{height:35px}.walkTop button,.walkStep button{height:35px}#angles button{padding:8px 12px}#spotTitle{font-size:1.2rem}}
+
+
+/* Gallery. The active plate retains its original pixel dimensions. */
+#lightbox{width:min(97vw,2600px);height:96dvh;max-width:100vw;max-height:100dvh;padding:18px 22px 17px;background:#0c111b;overflow:hidden}
+#lightbox[open]{gap:13px}
+#lightbox .stage{flex:1 1 0;isolation:isolate;overflow:hidden;min-height:0;align-items:stretch}
+#photoSurface{position:relative;overflow:hidden;flex:1;background:#060910;border-radius:10px;touch-action:none;user-select:none;cursor:zoom-in}
+#photoSurface img{position:absolute;left:0;top:0;object-fit:contain;max-width:none;max-height:none;pointer-events:none}
+#photoSurface.enlarged{cursor:grab}
+#photoSurface.dragging{cursor:grabbing}
+#lightbox .stage button{position:absolute;top:50%;transform:translateY(-50%);z-index:1;background:#0d1522ec;box-shadow:0 2px 12px #0003;backdrop-filter:none;border:1px solid #ffffff36}
+#lightbox .stage button:hover,#lightbox .magnify button:hover,#photoOriginal:hover{background:#294365;color:white}
+#lightbox #prev{left:14px}
+#lightbox #next{right:14px}
+#lightbox .viewerTop{gap:10px;min-height:36px}
+#lightbox .close{margin-left:0}
+#lightbox .albumName{display:flex;align-items:center;min-width:0;gap:14px;margin-right:auto}
+#viewerPlace{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#photoCount,#resolution{white-space:nowrap;color:#aebcd3;font-size:.81rem;font-variant-numeric:tabular-nums;font-weight:480}
+#photoCount{border-left:1px solid #41516b;padding-left:13px}
+#lightbox .photoCaption{flex-wrap:nowrap;gap:12px}
+.photoMeta{min-width:0}
+.photoMeta strong{display:block;margin:0 0 5px;letter-spacing:-.014em;font-size:1rem;overflow-wrap:anywhere}
+.photoSource,.photoActions,.magnify,#photoOriginal{display:flex;align-items:center}
+.photoSource{gap:12px}
+#credit{color:#a7c9ff;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.photoActions{gap:9px;flex:none}
+.magnify,#photoOriginal{background:#192230;border-radius:10px;box-shadow:inset 0 0 0 1px #ffffff19;color:white}
+#lightbox .magnify button,#photoOriginal{height:38px;min-width:38px;justify-content:center;border-radius:10px}
+#lightbox .magnify button:disabled{opacity:.4;pointer-events:none}
+.magnify button svg{width:17px}
+#lightbox #photoFit{font-size:.8rem;min-width:55px;padding:0 4px;font-variant-numeric:tabular-nums}
+#lightbox #strip{scrollbar-width:thin;gap:9px;padding:1px 0 3px;overscroll-behavior:contain}
+#lightbox #strip button{border:2px solid transparent;outline:none;height:54px;box-sizing:border-box}
+#lightbox #strip img{object-fit:cover;display:block;width:80px;height:50px}
+#lightbox #strip button.active{border-color:#7eb1ff;opacity:1}
+#lightbox #strip button:focus-visible{border-color:white;opacity:1}
+@media(max-width:740px){
+ #lightbox{width:100vw;height:100dvh;margin:0;border:0;border-radius:0;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 8px)}
+ #lightbox[open]{gap:10px}
+ #lightbox .viewerTop{gap:5px}
+ #lightbox .albumName{flex-direction:column;align-items:flex-start;gap:1px}
+ #viewerPlace{font-size:.91rem;max-width:100%}
+ #photoCount{padding-left:0;border-left:none;font-size:.75rem}
+ #lightbox .stage button{width:38px;height:38px}
+ #lightbox #prev{left:4px}
+ #lightbox #next{right:4px}
+ #lightbox .photoCaption{display:grid;grid-template-columns:1fr;gap:7px}
+ #lightbox .photoActions{justify-content:space-between}
+ .photoMeta strong{font-size:.89rem;line-height:1.25}
+ .photoSource #credit,#resolution{font-size:.74rem}
+ #lightbox #strip {scrollbar-width:none}
+ #lightbox #strip img{height:40px;width:64px}
+ #lightbox #strip button{height:44px}
+}
+@media(max-height:515px){
+ #lightbox{padding:6px 12px}
+ #lightbox[open]{gap:5px}
+ #strip{display:none}
+ #lightbox .photoCaption{display:flex;flex-direction:row;align-items:center}
+ #lightbox .photoMeta strong{font-size:.84rem;margin:0 0 3px}
+ #photoCount{font-size:.73rem}
+ #lightbox .photoSource a,#lightbox .photoSource span{font-size:.7rem}
+}
+
+/* The photo and lens share their horizontal framing. On narrow screens,
+   mask the extra sky and ground on BOTH sides of the divider. */
+#study,#split{top:50%;bottom:auto;transform:translateY(-50%);height:min(100%,calc(100vw / var(--ref-aspect,1.55)))}
+#split{box-shadow:0 0 0 200vmax #0b121e}
+#study img{display:block}
+.studyLinks{display:flex;gap:12px;align-items:center;max-width:100%}
+.studyLinks:has(#refCredit[hidden]){display:none}
+#viewPhoto{font-weight:550;font-size:.82rem;gap:6px;padding:6px 11px;background:#182945d9;border:1px solid #ffffff36;border-radius:10px;flex:none}
+#viewPhoto svg{width:16px;height:16px}
+.studyLinks #refCredit{align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:395px){
+ #tour{--pad:10px}
+ .walkActions button{min-width:34px;padding:0 8px}
+ #walkExit{padding-inline:7px 10px}
+ #spotTitle{font-size:1.21rem}
+ #where{font-size:.74rem}
+}
+@media(max-height:515px){#matched{top:calc(48px + var(--pad))}#spotPlace{font-size:.74rem}}
