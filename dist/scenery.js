@@ -88,6 +88,8 @@ uniform float launch;
 uniform bool touring;
 uniform float skyPower;
 uniform float dusk;
+uniform bool starry;
+uniform bool winter;
 uniform bool amber;
 uniform bool hasSky;
 vec3 heavens(vec3 dir){
@@ -112,6 +114,8 @@ vec3 heavens(vec3 dir){
  sky+=vec3(.25,.135,.071)*pow(glare,7.);
  if(skyPower<.5&&amber)sky=mix(sky,blue*vec3(.58,.95,1.12),.52*smoothstep(.03,.55,dir.z));
  vec3 twilight=mix(vec3(.09,.137,.31),vec3(1.12,.51,.28),exp(-8.7*max(0.,dir.z)));
+ if(starry)return mix(vec3(.003,.007,.024),vec3(.087,.115,.195),exp(-11.*max(dir.z,0.)));
+ if(winter)sky=mix(sky,blue*vec3(.91,1.02,1.16),.68);
  return mix(sky,sky*vec3(.18,.24,.44)+twilight*.39,dusk);
 }
 `;
@@ -155,14 +159,77 @@ export function surroundings(u){
        color=mix(color,face,dr*.84);
       }
       float treeLine=.002+.008*noise(r.xy*51.)+.005*noise(r.xy*470.);
-      float city=0.;
-      if(downtown>0.){
-       float dist=dot(normalize(r.xy),vec2(.04,-.999));
-       float w=smoothstep(.86,1.,dist);
-       float block=floor(atan(r.x,r.y)*96.);
-       city=(.012+pow(hash(vec2(block,23.)),2.)*.114)*w*downtown;
-       city=max(city,max(.0,.159-abs(r.x-.035)*6.7)*w);
-       if(elev<city)color=mix(vec3(.22,.28,.36),vec3(.51,.58,.62),hash(vec2(block,82.)));
+      // The Philadelphia study looks towards Center City at dusk. Use the
+      // illustrated skyline as distant scenery, never as parcel buildings.
+      if(downtown>.5&&r.y<-.72&&eye.z<211.){
+       float f=1396./(-r.y);
+       float x=527.+f*r.x+eye.x*.23;
+       float y=751.-f*r.z-.23*(eye.z-32.65);
+       if(y>566.&&y<768.){
+        float idx=floor(x/17.7);
+        float u=mod(x,17.7)/17.7;
+        float top=700.+45.*hash(vec2(idx,1.));
+        float fac=hash(vec2(idx,4.));
+        float width=17.7;
+        float metal=.0,crownLight=.0,blue=.0;
+        // Left bank apartment towers and the right-hand office cluster.
+        for(int i=0;i<10;i++){
+         vec4 block=i==0?vec4(40.,27.,696.,.28):i==1?vec4(232.,26.,699.,.55):
+          i==2?vec4(190.,25.,711.,.87):i==3?vec4(806.,28.,723.,.42):
+          i==4?vec4(835.,27.,700.,.76):i==5?vec4(871.,23.,653.,.31):
+          i==6?vec4(888.,24.,653.,.74):i==7?vec4(907.,28.,715.,.33):
+          i==8?vec4(946.,29.,696.,.55):vec4(994.,27.,696.,.89);
+         float a=abs(x-block.x)/(block.y*.5);
+         if(a>1.||y<block.z)continue;
+         if(i>4&&i<7&&a>.85&&y<670.)continue;
+         if(i>7&&y<714.&&a>.76)continue;
+         width=block.y;fac=block.w;top=block.z;
+         u=.5+(x-block.x)/width;
+         if(i==4)crownLight=max(crownLight,step(y,704.));
+         if(i==5||i==6){
+          metal=max(metal,1.-smoothstep(.34,.95,abs(x-882.+(y-653.)*.066)));
+          crownLight=max(crownLight,step(mod(y-652.,16.),1.3)*.67);
+         }
+        }
+        if(x>871.&&x<892.&&y>=624.&&y<659.){
+         float a=(x-871.)/21.;
+         top=624.;u=a;fac=.68;
+         crownLight=step(y,637.-a*3.);
+         metal=step(.91,fract(a*7.));
+        }
+        if(abs(x-882.)<2.83&&y>=595.&&y<628.){
+         top=595.;u=(x-879.)/6.;fac=.38;
+         crownLight=step(y,598.);
+        }
+        // Stepped roof and paired diagonal light bands on the two crowns.
+        for(int i=0;i<3;i++){
+         float X=i==0?835.:i==1?947.:993.;
+         float Y=i==0?701.:i==1?699.:698.;
+         float h=Y-y;
+         float wide=i==0?13.:11.;
+         float rise=i==0?11.:i==1?31.:21.;
+         float d=abs(x-X)/wide;
+         if(h>0.&&h<rise*(1.-d)){
+          top=Y-rise;u=.5+(x-X)/(2.*wide);fac=.42;
+          float band=h+rise*d*.43;
+          blue=step(.82,fract(band/7.));
+          metal=.6;
+         }
+         if(h>=rise-.6&&h<rise+16.&&abs(x-X)<.73){
+          top=Y-rise-16.;u=.16;fac=.22;crownLight=.48+.52*step(rise+13.,h);
+         }
+        }
+        if(y>=top){
+         vec2 pane=vec2(u*width/3.8,(y-top)/4.97);
+         float row=step(.28,fract(pane.x))*step(.47,fract(pane.y));
+         float light=row*step(.75,hash(floor(pane)+fac*18.));
+         vec3 tint=mix(vec3(.017,.028,.064),vec3(.082,.107,.15),fac);
+         tint*=mix(.67,1.31,step(.47,u))*(.76+.38*row);
+         tint+=metal*vec3(.095,.093,.13)+blue*vec3(.29,.51,1.01);
+         tint+=max(crownLight,light*warmth*.82)*vec3(1.05,.59,.21);
+         color=mix(color,tint,(1.-smoothstep(63.,209.,eye.z))*(.69+.29*warmth));
+        }
+       }
       }
       color=mix(color,mix(vec3(.15,.2,.136),vec3(.22,.19,.146),climate)+noise(r.xy*122.)*.035,.82*(1.-smoothstep(treeLine-.002,treeLine+.002,elev)));
     }
@@ -177,13 +244,38 @@ export function surroundings(u){
       color=mix(color,vec3(1.12,1.005,.923)*(.55+.67*n),.83*f*smoothstep(0.,.13,h)*(1.-smoothstep(.968,1.,h)));
       color+=vec3(1.35,.69,.17)*exp(-length(vec2(r.y-center,(h-.99)*.044))*770.);
     }
+    if(starry){
+      float horizon=smoothstep(.012,.068,elev);
+      color=mix(color*vec3(.076,.11,.23),color,horizon);
+      vec2 sphere=r.xy/(1.1+max(.0,r.z));
+      float cloud=exp(-12.*abs(dot(r,normalize(vec3(.34,-.84,.43)))));
+      color+=vec3(.043,.049,.099)*ridge(sphere*11.)*cloud*horizon;
+      for(int j=0;j<2;j++){
+       vec2 t=sphere*(j==0?175.:76.);
+       vec2 id=floor(t);
+       float m=hash(id+14.);
+       vec2 c=vec2(hash(id+2.),hash(id+5.))*.76+.12;
+       float radius=length(fract(t)-c);
+       float flux=exp(-radius*radius*(j==0?180.:410.))*smoothstep(.926,1.,m);
+       color+=mix(vec3(.48,.65,1.),vec3(1.,.92,.78),hash(id+7.))*flux*horizon;
+      }
+    }
     gl_FragColor=vec4(color,1.);
     #include <colorspace_fragment>
   }`
  }));
  sky.frustumCulled=false;sky.renderOrder=99;return sky
 }
-export function localPerspective({eye,yaw,pitch,fov,shift=0,compareAspect,room,plan},w,h){
+// Reserve the top row and bottom caption in CSS pixels. Use the same
+// projection in the pointer handler to keep the point under the cursor.
+export function planFrame(plan,w,h){
+ const top=Math.min(h*.21,78),bottom=Math.min(h*.255,108);
+ const belowTools=(h-bottom+top)/2+plan.height*w/(2*plan.width)<h-263;
+ const side=belowTools?14:Math.min(w*.17,w<580?56:76);
+ const span=Math.max(plan.width*w/(w-2*side),plan.height*w/(h-top-bottom));
+ return {span,shift:(top-bottom)/h}
+}
+export function localPerspective({eye,yaw,pitch,fov,shift=0,shiftX=0,compareAspect,room,plan,planZoom=1},w,h){
  const c=Math.cos(yaw),s=Math.sin(yaw),p=Math.sin(pitch),q=Math.cos(pitch);
  const view=new T.Matrix4().set(c,s,0,0,-s*p,c*p,q,0,-s*q,c*q,-p,0,0,0,0,1);
  view.multiply(new T.Matrix4().makeTranslation(-eye.x,-eye.y,-eye.z));
@@ -196,14 +288,23 @@ export function localPerspective({eye,yaw,pitch,fov,shift=0,compareAspect,room,p
   fov+=(room.portraitFov-room.fov)*t*weight
  }
  // On tall phones, fit all four parking arcs without losing the terminal.
- if(plan&&!compareAspect){
+ if(plan===true&&!compareAspect){
   const span=Math.max(480,760*asp/.765),adj=Math.max(.82,Math.min(1.29,Math.pow(asp/1.6,.49)));
   fov=fov/50.773*2*Math.atan(span/(2*eye.z*adj))*180/Math.PI
  }
+ if(plan?.width&&!compareAspect){
+  const frame=planFrame(plan,w,h);
+  const span=frame.span*planZoom;
+  const adj=Math.max(.82,Math.min(1.29,Math.pow(asp/1.6,.49)));
+  const zoom=Math.tan(fov*Math.PI/360)/Math.tan(Math.PI/6);
+  fov=2*Math.atan(span*zoom/(2*(plan.heightAtOpen||2010)*adj))*180/Math.PI
+ }
  const hw=near*Math.tan(fov*Math.PI/360)*(compareAspect?1:Math.max(.82,Math.min(1.29,Math.pow(asp/1.6,.49))));
- const hh=hw/asp;
- shift*=compareAspect?asp/compareAspect:Math.min(1.14,Math.sqrt(asp/1.55));
- return new T.Matrix4().makePerspective(-hw,hw,hh*(1+shift),hh*(-1+shift),near,far).multiply(view)
+ // Some architectural plates have independent X and Y scales or
+ // shifted lenses. The ordinary tour always uses square pixels.
+ const hh=hw/asp*(compareAspect?(plan?.aspectScale??1):1);
+ shift=plan?.width&&!compareAspect?planFrame(plan,w,h).shift:shift*(compareAspect?asp/compareAspect:Math.min(1.14,Math.sqrt(asp/1.55)));
+ return new T.Matrix4().makePerspective(-hw*(1+shiftX),hw*(1-shiftX),hh*(1+shift),hh*(-1+shift),near,far).multiply(view)
 }
 
 // USGS 3DEP is sampled in a north-aligned Mercator rectangle 60 km across.
@@ -241,6 +342,17 @@ export function relief(heights,angle,extent,pad=0){
   const ground=z*t*t*(3-2*t)-drop*drop/12742000;
   p.setXYZ(j,ca*x+sa*y,-sa*x+ca*y,ground)
  }
+ // Recover the same two triangles as PlaneGeometry, including the
+ // rotation, tapered campus pad and repaired heights above.
+ g.userData.heightAt=(x,y)=>{
+  const gx=(ca*x-sa*y)/dist+(N-1)/2,gy=(sa*x+ca*y)/dist+(N-1)/2;
+  if(gx<0||gy<0||gx>N-1||gy>N-1)return 0;
+  const i=Math.min(N-2,Math.floor(gx)),j=Math.min(N-2,Math.floor(gy));
+  const a=j*N+i,u=gx-i,v=gy-j;
+  const b=p.getZ(a+1),c=p.getZ(a+N);
+  return u+v<=1?(1-u-v)*p.getZ(a)+u*b+v*c:
+   (u+v-1)*p.getZ(a+N+1)+(1-v)*b+(1-u)*c
+ };
  return g
 }
 

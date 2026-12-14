@@ -405,23 +405,100 @@ function workshop(api){
       }
     }
   }
-  pavilion(6.3,-104,12.3,12,8.126,.085);
-  for(let i=0;i<8;i++){
-    const x=2+i*1.852,z=7.61+(i%3)*.39;
-    cyl(x,-102,.129,6.24,z-6.24,0x73533d,9,6);
-    ball(x,-102,z,1.19,1.08,1.18,0x6e803f,2,8)
+  // The distant commons has a broad planted crown above the two
+  // domed pavilions. Its flared edge shelters the upper gallery.
+  pavilion(6.3,-104,12.3,12,10.14,.085);
+  const crown=(rx,ry,z)=>ellipse(6.3,-104,rx,ry,z,48,.085);
+  band(crown(10.81,10.54,6.87),crown(15.66,13.76,8.24),offwhite);
+  band(crown(15.66,13.76,8.24),crown(15.13,13.3,8.57),pearl);
+  K.face(crown(15.13,13.3,8.57),cream);
+  K.face(crown(13.38,12.11,8.59),0x95985d,2);
+  for(let i=0;i<10;i++){
+    const x=-1.2+i*1.634,y=-101.8+3.37*sin(i*4.3),z=9.67+(i%3)*.48;
+    cyl(x,y,.119,8.57,z-8.57,0x73533d,9,6);
+    for(let j=0;j<3;j++){
+      const t=j*tau/3+i;
+      ball(x+.714*cos(t),y+.64*sin(t),z+.247*j,1.098,.963,.837,[0x536227,0x737941,0x91954e][(j+i)%3],2,7)
+    }
+  }
+  // Low arched glass roofs on the paired pavilions across the courtyard.
+  for(const k of [-1,1]){
+    const ring=(r,z)=>ellipse(k*12.76,-70.34,8.47*r,8.11*r,z,42,k*.049);
+    for(let j=0;j<7;j++){
+      const p=i=>ring(cos(.217*i),4.12+sin(.217*i)*1.51);
+      band(p(j),p(j+1),j===0||j>=5?pearl:0x7d8798,j===0||j>=5?9:13)
+    }
+    K.face(ring(cos(.217*7),5.633),pearl)
+  }
+  // A pedestrian crossing spans the lower desert walk. The two flanking
+  // galleries bend toward it from the laboratory's glazed wings.
+  function crossing(path,width,opening){
+    const pair=path.map(([x,y,z],i)=>{
+      const p=path[Math.max(0,i-1)],q=path[Math.min(path.length-1,i+1)];
+      const t=atan2(q[1]-p[1],q[0]-p[0])+PI*.5;
+      return s=>[x+s*cos(t)*width*.5,y+s*sin(t)*width*.5,z]
+    });
+    for(let i=1;i<pair.length;i++){
+      const a=pair[i-1],b=pair[i],up=([x,y,z],h)=>[x,y,z+h];
+      Q(a(-1),a(1),b(1),b(-1),cream);
+      Q(up(a(-1),-.44),up(a(1),-.44),up(b(1),-.44),up(b(-1),-.44),quartz);
+      for(let s of [-1,1]){
+        const p=a(s),q=b(s);
+        Q(p,q,up(q,-.44),up(p,-.44),pearl);
+        if(opening?.(i,s))continue;
+        Q(p,q,up(q,.842),up(p,.842),0xd4e7ee,17);
+        beam(up(p,.867),up(q,.867),.038,pearl,7,5);
+        beam(p,up(p,.867),.029,chrome,7,5)
+      }
+    }
+  }
+  crossing(range(37,i=>[(i-18)*.83,-43.84+.011*(i-18)**2,.724]),4.2,
+    (i,s)=>s===-1?i>=17&&i<=20:i<5||i>32);
+  const ramp=i=>[.78*sin(i*.125),-45.91-i*1.927,.724+i*.129];
+  crossing(range(26,ramp),2.57);
+  for(const i of [5,12,19]){
+    const [x,y,z]=ramp(i);
+    const pier=(rx,ry,h)=>ellipse(x,y,rx,ry,h,14);
+    band(pier(.365,.66,-1.97),pier(.365,.66,z-1.14),quartz);
+    band(pier(.365,.66,z-1.14),pier(1.158,1.934,z-.296),offwhite)
+  }
+  for(const k of [-1,1]){
+    crossing(range(21,i=>[k*(7.34+.724*i-.0189*i*i),-11.2-i*1.49,i*.0362]),3.99);
+    for(let i=0;i<13;i++){
+      const a=i/13,b=(i+1)/13;
+      const pane=(t,z)=>[k*(6.59+7.09*t+1.96*sin(t*PI)),-10.51-21.4*t,z];
+      const top=t=>4.39-.948*sin(t*PI)+Math.exp(-8*t)*(Z(k*6.59)-4.39);
+      Q(pane(a,.06),pane(b,.06),pane(b,top(b)),pane(a,top(a)),0x8fa8c2,13);
+      beam(pane(a,.06),pane(a,top(a)),.039,slate,7,5);
+      for(const z of [0,1]){
+        const edge=(t,u,h)=>{let p=pane(t,h);p[0]-=k*u*Math.min(1,t*7);return p};
+        const base=t=>z?top(t):.052+.58*t;
+        Q(edge(a,0,base(a)),edge(b,0,base(b)),edge(b,1.17,base(b)),edge(a,1.17,base(a)),quartz);
+        Q(edge(a,1.17,base(a)),edge(b,1.17,base(b)),edge(b,1.17,base(b)+.38),edge(a,1.17,base(a)+.38),pearl)
+      }
+    }
+    for(let [x,y,z] of [[5.48,-43.44,.305],[12.2,-41,.305],[12.3,-26.1,-.056]]){
+      const loop=(w,h)=>ellipse(k*x,y,w*1.23,w,h,16);
+      band(loop(.63,-1.971),loop(.708,z-.833),cream);
+      band(loop(.708,z-.833),loop(1.927,z),offwhite)
+    }
+    // The yellow-red sandstone banks rise above the planting beds.
+    for(let j=0;j<7;j++){
+      const x=k*(5.37+1.35*sin(j*2.21)+j*.35),y=-24.14-j*2.37;
+      const r=(k<0?1.72:1.113)*(1.09+.421*sin(j*.92));
+      const at=(h,w,offset)=>ellipse(x+offset,y,r*w,r*w*.73,-1.964+h*r,8,j*1.137)
+       .map(([u,v,z],n)=>[u+w*r*.178*sin(n*3.73+j),v+.17*w*cos(n+j),z+.153*h*sin(n*1.644+j)]);
+      const profile=[[0,1.14,0],[.672,.946,.169],[1.19,.633,-.184],[1.457,.278,-.16]];
+      for(let i=1;i<profile.length;i++)band(at(...profile[i-1]),at(...profile[i]),[0,0xaa6246,0xc8815b,0xd99a79][i],6);
+      K.face(at(...profile.at(-1)),0xe1aa86,6)
+    }
   }
   box(0,-10.43,13.28,.147,-1.995,1.992,cream);
   for(let i=0;i<14;i++){
     const a=Math.PI/2+(i-6.5)*.174, x=102*cos(a),y=-114*sin(a);
     ball(x,y,-2.633,21.7,11.72,4.786+rand()*2,0xbfc2d6,9,9)
   }
-  // Broad eaves over each flank of the central courtyard.
-  for(let k of [-1,1]){
-    const p=(u,y,z)=>[k*u,y,z];
-    Q(p(6.49,-10.54,5.52),p(6.63,-11.77,4.74),p(9.665,-18.4,3.064),p(12.98,-20.19,4.361),pearl);
-    Q(p(6.65,-10.45,4.26),p(6.65,-10.49,1.526),p(9.337,-18.709,2.318),p(9.5,-18.342,3.01),0xa7adbf,13)
-  }
+  // The two courtyard wings tie into the soffit at the corner mullions.
   for(let i=0;i<13;i++){
     const a=-6.6+i*1.016,b=a+1.016;
     const lower=x=>5.803+.204*x-.276*(x/6.61)**12;

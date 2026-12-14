@@ -1,5 +1,6 @@
 // Run with node tests/terrain.mjs [dist-directory].
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -7,6 +8,8 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 const dist = process.argv[2] ? resolve(process.argv[2]) : fileURLToPath(new URL('../dist/', import.meta.url));
 const {relief} = await import(pathToFileURL(join(dist, 'scenery.js')));
 const sites = JSON.parse(readFileSync(join(dist, 'data.json')));
+assert.equal(sites.length, 40, 'terrain site count');
+assert.ok(sites.some(site => site.id === 'tempe'), 'missing Horizon Bay terrain');
 const width = 257, spacing = 60000 / width;
 const index = (x, y) => y * width + x;
 
@@ -51,10 +54,18 @@ function verify({id, angle, extent}, heights, expected, pad = 0) {
 }
 
 let changes = 0;
+const grids = new Map();
 for (const site of sites) {
   const bytes = readFileSync(join(dist, 'region', site.id + '.bin'));
   assert.equal(bytes.length, width * width * 2, site.id + ' grid size');
+  // Sharing a gallery or a room must not reuse another pin's elevation
+  // grid. Check the source before relief flattens the campus footprint.
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  assert.ok(!grids.has(digest), `${site.id} duplicates terrain from ${grids.get(digest)}`);
+  grids.set(digest, site.id);
   const data = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
+  assert.equal(data[index(128, 128)], 0, site.id + ' terrain datum');
+  assert.ok(data.some(height => height !== 0), site.id + ' empty elevation grid');
   const expected = new Map();
   const location = coast[site.id];
   for (const row of location?.east ?? []) expected.set(index(256, row), location.level);

@@ -2,7 +2,9 @@
 
 [**Explore the live map**](https://anaypandit.github.io/space-academy-atlas/) · [Walk through Mesa](https://anaypandit.github.io/space-academy-atlas/#mesa/view/1) · [Visit the lunar robotics lab](https://anaypandit.github.io/space-academy-atlas/#mesa/view/6) · [See Houston’s airfield](https://anaypandit.github.io/space-academy-atlas/#ellington/view/1)
 
-Explore **39 locations in 17 states** identified in state-backed U.S. Space Academy proposals. Tour **117 exterior views** across the atlas and **38 interiors at seven sites**. Compare the models with aerial photography and the published artwork.
+Explore **40 locations in 17 states** from state-backed U.S. Space Academy proposals. Choose from **304 exterior views** and **38 interiors**, then compare the models with aerial photography and the published artwork.
+
+All 40 models include new details you can inspect from above or at ground level. Follow the creek trail in Colorado Springs, walk through Tempe’s courtyard or explore the hangars and flight apron at Ellington Airport.
 
 [![The model of Mesa’s entrance, with copper roofs, two flags and an observation tower](docs/mesa.jpg)](https://anaypandit.github.io/space-academy-atlas/#mesa/view/1)
 
@@ -10,11 +12,12 @@ Explore **39 locations in 17 states** identified in state-backed U.S. Space Acad
 
 ## Explore a campus
 
-1. Choose a pin or search by city, state, site or room name. On a phone, swipe up on the panel handle to see the site list and filters. The **Renderings** tab shows sites with published architectural imagery. **Interiors** shows the seven sites with rooms to explore. Bookmark a site to keep it under **Saved** in this browser.
-2. Switch between **Before** and **Proposal** or **Illustration** at the same map angle. Use **Close-up** to inspect buildings or **Orbit site** to circle them. Hover over a tool or focus it with the keyboard to see its name.
-3. Choose **3D tour** or **3D illustration** to start outside, or pick a room under **Interiors** in the site panel. Select the view name at the bottom of the tour to switch stops.
-4. Where a drawing matches the view, choose **Compare** and drag the divider. Choose **Compare** again to resume exploring from your previous position.
-5. In **Gallery**, zoom into a drawing, open it at full size or follow its credit to the original publication. **View in 3D** opens the matching stop when one is available. Sites with only an aerial image show **Site photo**.
+1. Choose a pin or search by city, state, site or room name. On a phone, swipe up on the panel handle to see the site list and filters. The **Renderings** tab shows sites with published architectural imagery. **Interiors** shows the sites with rooms to explore. Bookmark a site to keep it under **Saved** in this browser.
+2. Choose **Full site** in the site panel or press **P** on the map. Every location has an overhead view that fits the entire model. Drag to pan, then scroll or pinch to zoom. Press **R** to fit the whole site again or **Esc** to return to the map.
+3. Back on the map, switch between **Before** and **Proposal** or **Illustration** at the same angle. Use **Close-up** to inspect buildings or **Orbit site** to circle them. Hover over a tool or focus it with the keyboard to see its name.
+4. Choose **3D tour** or **3D model** to start outside, or pick a room under **Interiors** in the site panel. Select the view name at the bottom of the tour to switch stops.
+5. Where a drawing matches the view, choose **Compare** and drag the divider. Choose **Compare** again to resume exploring from your previous position.
+6. In **Gallery**, zoom into a drawing, open it at full size or follow its credit to the original publication. **View in 3D** opens the matching stop when one is available. Sites with only an aerial image show **Site photo**.
 
 Use **Copy site link** to share a location. To share a specific stop, copy the browser URL while touring. For example, [the Florida stadium field](https://anaypandit.github.io/space-academy-atlas/#fl/view/3) opens at the third Florida viewpoint.
 
@@ -24,7 +27,9 @@ Use **Copy site link** to share a location. To share a specific stop, copy the b
 
 ## Houston’s two locations
 
-Use **Main campus** and **Airfield** in the Houston panel to switch between [Johnson Space Center](https://anaypandit.github.io/space-academy-atlas/#tx/view/1) and [Ellington Airport](https://anaypandit.github.io/space-academy-atlas/#ellington/view/1). The site IDs are `tx` and `ellington`. Both galleries link the Texas Space Commission’s airfield drawings to the same two cameras.
+Use **Main campus** and **Airfield** in the Houston panel to switch between [Johnson Space Center](https://anaypandit.github.io/space-academy-atlas/#tx/view/1) and [Ellington Airport](https://anaypandit.github.io/space-academy-atlas/#ellington/view/1). On the main campus, start with [Clear Lake panorama](https://anaypandit.github.io/space-academy-atlas/#tx/view/10) to see the shoreline, then open [Circular laboratories](https://anaypandit.github.io/space-academy-atlas/#tx/view/12) for a closer look at the research buildings.
+
+The site IDs are `tx` and `ellington`. Both galleries link the Texas Space Commission’s airfield drawings to the same two cameras.
 
 | Texas drawing | Matching 3D view |
 | --- | --- |
@@ -38,6 +43,8 @@ The model uses runway and taxiway landmarks to estimate the terminal’s placeme
 ## Interior tours
 
 Search for `shared dorm` and select Pittsburgh. **Shared dorm room** appears first in the site panel. To browse all the spaces at a campus, choose **Interiors**, select the campus, then expand the room list.
+
+To visit the Horizon Bay lounge, select **Interiors** at the [Tempe interim campus](https://anaypandit.github.io/space-academy-atlas/#tempe) or open the same room from Mesa’s tour. The 38-room total counts the lounge once.
 
 On a phone, tap **Interiors** beside **3D tour** to enter the first room, or swipe up on the panel handle to browse all the rooms at that site.
 
@@ -69,7 +76,9 @@ Pittsburgh’s 18 interiors include six more views from the [Penn State brochure
 | Map | Reset north and tilt | Select the compass or press **Ctrl + Shift + R**. Use **Ctrl + Shift + N** for north or **Ctrl + Shift + U** for tilt. |
 | Map | Change layers | Use **Map layers** for satellite, streets and place names. **Ctrl + Shift + 1** switches basemaps. |
 | Map | Find and browse sites | Press **/** to search. Press the comma key to toggle the desktop panel. |
+| Map | Open the selected location from above | Select **Full site** or press **P** |
 | Map | Close-up, tour, shortcuts | **C**, **V**, **?** |
+| Full site | Zoom or reset the overhead view | Scroll or pinch to zoom. Press **R** to fit the model. |
 | Tour | Look and zoom | Drag or use the arrows to look. Scroll, pinch or select **+ / −** to zoom. |
 | Tour | Walk | Drag the movement pad or use **W A S D**. Hold **Shift** to move faster. |
 | Tour | Change height | Slide two fingers up or down together on the scene. Press **Q** to lower the camera or **E** to raise it. |
@@ -82,13 +91,13 @@ Pittsburgh’s 18 interiors include six more views from the [Penn State brochure
 
 ## What the models represent
 
-The atlas covers 16 main locations, 11 alternatives, four Indiana candidates and eight supporting facilities. It excludes independent private bids. The [Colorado Springs site](https://anaypandit.github.io/space-academy-atlas/#springs) includes drawings of the Powers Boulevard and Schriever parcels in its gallery. Neither parcel has a separate campus pin. Sources were reviewed December 14, 2026.
+The atlas covers 16 main locations, 11 alternatives, four Indiana candidates and nine supporting facilities. It excludes independent private bids. The [Colorado Springs site](https://anaypandit.github.io/space-academy-atlas/#springs) includes drawings of the Powers Boulevard and Schriever parcels in its gallery. Neither parcel has a separate campus pin. Sources were reviewed December 14, 2026.
 
-- **11 architectural studies** use published renderings. Footprints, dimensions, heights and camera positions are estimates. Each interior recreates the visible features of a published image and estimates the room depth and details outside that frame.
-- **28 illustrative models** show possible layouts or reuse of existing facilities where architectural evidence is limited. Some pins represent a wider area. Each site panel explains the location choice and links to its sources.
-- **135 gallery entries** cover 132 distinct proposal images. Each location also has a USGS aerial. The viewer loads a preview followed by the largest available copy and shows its pixel dimensions.
+- **13 architectural studies** use published renderings. Footprints, dimensions, heights and camera positions are estimates. Each interior recreates the visible features of a published image and estimates the room depth and details outside that frame.
+- **27 illustrative models** show possible layouts or reuse of existing facilities where architectural evidence is limited. Some pins represent a wider area. Each site panel explains the location choice and links to its sources.
+- **142 gallery entries** cover 132 distinct proposal images. Each location also has a USGS aerial. Of these entries, 131 link to a corresponding 3D stop. The remaining 11 are reference graphics, regional maps or off-site material. The viewer loads a preview followed by the largest available copy and shows its pixel dimensions.
 
-The 3D models show the campuses without people. The gallery and the original side of each comparison keep the published artwork intact.
+The models omit pedestrians and crowds. Fixed sculptural memorials remain. The gallery and the original side of each comparison keep the published artwork intact.
 
 This independent visualization does not establish final designs, parcel boundaries, site selection or agency endorsement. Aerial imagery can predate a proposal. Landscaping, vehicles, lighting and reflections are illustrative.
 
@@ -102,17 +111,19 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 Open [localhost:8000](http://127.0.0.1:8000/) in a browser with WebGL 2 enabled for the full 3D tour. Without WebGL, the atlas keeps the national map, searchable list, bookmarks, room images, gallery and source links available. Internet access is needed for the national basemaps. The site-level aerials, elevation grids, source images and renderer are bundled.
 
-### Room catalog and tests
+### Room catalog, overhead views and tests
 
-Use Node.js 22.12 or newer from the repository root. After adding a room or changing its camera, title or image reference in `dist/interiors/`, run `node scripts/build-rooms.mjs` to regenerate `dist/rooms.js`. The optional `--check` flag verifies that the catalog is current without writing to disk.
+Use Node.js 22.12 or newer from the repository root. After adding a room or changing its camera, title or image reference in `dist/interiors/`, run `node scripts/build-rooms.mjs` to regenerate `dist/rooms.js`. After changing exterior geometry, run `node scripts/build-overviews.mjs` to update the overhead framing in `dist/overviews.js`. Both scripts accept `--check` to verify the generated files without writing to disk.
 
 ```sh
 node scripts/build-rooms.mjs --check
+node scripts/build-overviews.mjs --check
 node tests/atlas.mjs
 node tests/routing.mjs
 node tests/gestures.mjs
 node tests/scenes.mjs
 node tests/interiors.mjs
+node tests/navigation.mjs
 node tests/terrain.mjs
 ```
 
@@ -127,7 +138,9 @@ These checks cover proposal records, image credits, Houston drawing links, camer
 | `flat.js`, `flat.css` | National overview and image viewer for browsers without WebGL |
 | `models.js`, `materials.js`, `scenery.js` | Site-specific geometry in local meters, Three.js shaders, shadows, terrain and reflected views |
 | `airfield.js`, `airfield-*.js` | Ellington terminal, apron, aircraft, gardens, parking and surrounding facilities |
-| `viewpoints.js`, `visit.js`, `movement.js` | Camera stops, drawing matches, comparison, movement and collision checks |
+| `houston-*.js`, `tempe.js` | Johnson Space Center campus and Tempe’s Horizon Bay complex |
+| `viewpoints.js`, `coverage.js`, `overviews.js` | Tour stops, drawing matches and overhead framing for every site |
+| `visit.js`, `movement.js` | Tour controls, comparison, movement and collision checks |
 | `rooms.js`, `interiors/`, `room-renderer.js` | Room catalog, geometry loaded on demand, lighting and display textures |
 | `gallery.js`, `media/`, `plates/` | Responsive viewer, small previews and full-size images |
 | `terrain/`, `region/`, `materials/` | Local aerials, regional imagery, elevation and surface textures |

@@ -82,7 +82,8 @@ ${rooms.map(room => ' ' + JSON.stringify(room) + ',').join('\n')}
 const cache=new Map();
 export function ensureRoom(view){
  if(!view.interior||view.build)return Promise.resolve(view);
- if(!cache.has(view.file))cache.set(view.file,import('./interiors/'+view.file+'?v=6').catch(e=>{cache.delete(view.file);throw e}));
+ if(view.sourceRoom)return ensureRoom(view.sourceRoom).then(room=>{view.build=room.build;return view});
+ if(!cache.has(view.file))cache.set(view.file,import('./interiors/'+view.file+'?v=7').catch(e=>{cache.delete(view.file);throw e}));
  return cache.get(view.file).then(module=>{
    const room=module.rooms.find(r=>r.photo===view.photo&&r.site===view.site);
    if(!room)throw new Error('Room definition missing');

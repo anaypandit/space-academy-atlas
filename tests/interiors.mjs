@@ -475,19 +475,33 @@ for (const room of rooms) {
   catch (error) {failures.push(id + ' (' + room.file + ', ' + room.title + '): ' + error.message)}
 }
 
+// Tempe's lounge is a second tour address for the Mesa room. Keep aliases
+// separate from the catalog of unique builders checked below.
+const expectedStops = new Map(registered);
+const lounge = registered.get('mesa/12');
+assert.ok(lounge, 'missing Mesa lounge');
+assert.ok(!registered.has('tempe/2'), 'Tempe lounge duplicated in the room catalog');
+expectedStops.set('tempe/2', {...lounge, site: 'tempe', photo: 2, sourceRoom: lounge});
 const routed = new Set();
 for (const [site, stops] of Object.entries(views)) {
   for (const stop of stops) {
     if (!stop.interior) continue;
     const id = key(stop);
     if (routed.has(id)) failures.push('Duplicate tour stop for ' + id);
-    if (stop.site !== site || !isDeepStrictEqual(stop, registered.get(id))) {
+    if (stop.site !== site || !isDeepStrictEqual(stop, expectedStops.get(id))) {
       failures.push('Unregistered interior stop ' + id + ' in ' + site);
+    }
+    if (id === 'tempe/2') {
+      assert.equal(stop.sourceRoom, views.mesa.find(v => v.interior && v.photo === 12), 'detached lounge alias');
+      assert.deepEqual(validateMetadata(stop, byId.tempe), byId.mesa.gallery[12], 'wrong Tempe lounge artwork');
+      // Resolve copies to avoid adding a lazy builder to the shared tour record.
+      const alias = await ensureRoom({...stop, sourceRoom: {...stop.sourceRoom}});
+      assert.equal(alias.build, (await ensureRoom({...lounge})).build, 'Tempe uses a different room builder');
     }
     routed.add(id);
   }
 }
-for (const id of registered.keys()) if (!routed.has(id)) failures.push('No tour stop for ' + id);
+for (const id of expectedStops.keys()) if (!routed.has(id)) failures.push('No tour stop for ' + id);
 for (const id of Object.keys(aisles)) if (!routed.has(id)) failures.push('Missing walkable room ' + id);
 for (const id of Object.keys(emptySeats)) if (!routed.has(id)) failures.push('Missing room for empty chair check ' + id);
 

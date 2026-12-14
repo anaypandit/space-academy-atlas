@@ -299,8 +299,10 @@ export function gardens(api) {
     const base=.329, chalk=0xf5f5e3;
     const w=13.6, d=7.625;
     withFinish(9,()=>{
-      m.box(0,0,w*2,d*2,.24,.062,0x427a6b);
-      m.box(0,0,25.9,13.36,.302,.027,paint);
+      withFinish(4,()=>{
+        m.box(0,0,w*2,d*2,.24,.062,0x40915c);
+        m.box(0,0,25.9,13.36,.302,.027,paint);
+      });
       for (const k of [-1,1]) {
         m.pad(k*11.88,0,.097,11.02,base+.016,chalk);
         m.pad(k*6.4,0,.078,8.27,base+.016,chalk);
@@ -355,8 +357,8 @@ export function gardens(api) {
   sport.crossing(0,.88);
   sport.crossing(1,Math.PI-.06);
   sport.crossing(2,1.37);
-  const courts=[[[1376,844],.195,0x2f6db5,1],[[1341,883],1.218,0x2661a7,-1],
-                [[1393,894],-.832,0x2f62ad,-1]];
+  const courts=[[[1376,844],.195,0x3987c7,1],[[1341,883],1.218,0x2475bb,-1],
+                [[1393,894],-.832,0x347cbe,-1]];
   for (const [c,a,paint,gate] of courts) {
     sport.reserve(...c,14.02,8.13,a);
     court(c,a,paint,gate);

@@ -12,22 +12,34 @@ const read = file => readFileSync(join(dist, file));
 const load = file => import(pathToFileURL(join(dist, file)));
 const {make} = await load('models.js');
 const {localPerspective, relief} = await load('scenery.js');
-const {views, matchPhoto} = await load('viewpoints.js');
+const {views, matchPhoto, tourOrder} = await load('viewpoints.js');
+const {additional} = await load('coverage.js');
+const {bounds} = await load('overviews.js');
 const {rooms} = await load('rooms.js');
 const {Vector3} = await load('three.js');
 const sites = JSON.parse(read('data.json'));
 const byId = Object.fromEntries(sites.map(site => [site.id, site]));
 
-const expected = {sites: 39, exterior: 117, photos: 135};
+const expected = {sites: 40, originalExterior: 123, photos: 142, rooms: 38, shared: 1};
+// These six existing plan stops double as their site's overview. Others
+// receive a separate overview at the end, after all stable share links.
+const planTitles = {
+  tx: 'Campus plan', fl: 'Regional plan', springs: 'Phase III plan',
+  thirdcreek: 'District plan', oh: 'Campus plan', philadelphia: 'Five district parcels'
+};
 // Most locations have three exterior stops. Protect the start of each
 // site's interior tour, even if edits elsewhere leave the total unchanged.
 const exteriorCounts = {
   ca: 2, ut: 2, monroe: 2, langley: 2, sugargrove: 2, wallops: 2, moffett: 2,
   kaysville: 2, falcon: 2, auburn: 2, innovation: 2, mesa: 4, pittsburgh: 4,
-  flagstaff: 4, tx: 5, fl: 5, ellington: 7
+  flagstaff: 4, tx: 5, fl: 5, ellington: 7, tempe: 6
+};
+const aerialSizes = {
+  tx: 4096, fl: 4096, mesa: 2048, pittsburgh: 2048, philadelphia: 2048,
+  bridgeport: 2048, heritage: 2048, sterling: 2048
 };
 const gridSize = 257;
-const counts = {meshes: 0, instances: 0, exterior: 0, interior: 0, photos: 0, reflectors: 0};
+const counts = {meshes: 0, instances: 0, exterior: 0, interior: 0, photos: 0, reflectors: 0, overviews: 0, shared: 0};
 
 // Read the actual encoded size, independent of the file name and metadata.
 // This checks container headers, not the visual contents of the image.
@@ -204,7 +216,9 @@ function checkScene(site) {
   const origin = new Vector3().fromBufferAttribute(terrain.attributes.position, Math.floor(heights.length / 2));
   assert.ok(origin.length() < 0.001, `${site.id} terrain centre offset from campus`);
   assert.deepEqual(imageSize(`region/${site.id}.webp`), [2048, 2048], `${site.id} region`);
-  assert.deepEqual(imageSize(`terrain/${site.id}.jpg`), [1280, 1280], `${site.id} aerial`);
+  const size = aerialSizes[site.id] ?? 1280;
+  assert.deepEqual(imageSize(`terrain/${site.id}.jpg`), [size, size], `${site.id} aerial resolution`);
+  checkOverview(site, group.children[0].geometry.attributes.position.array);
 }
 
 function checkPose(site, stop, label, photo) {
@@ -220,11 +234,11 @@ function checkPose(site, stop, label, photo) {
   const [x, y, z] = cfg.eye;
   const [dx, dy, dz] = cfg.target.map((v, j) => v - cfg.eye[j]);
   assert.ok(z > 0 && Math.hypot(dx, dy, dz) > 0, `${label} invalid sightline`);
-  const {fov, shift = 0, sun = 0, fill = 0} = cfg;
-  finite([fov, shift, sun, fill], label);
+  const {fov, shift = 0, shiftX = 0, sun = 0, fill = 0, dusk = 0} = cfg;
+  finite([fov, shift, shiftX, sun, fill, dusk], label);
   assert.ok(fov > 0 && fov < 180, `${label} field of view`);
   const yaw = Math.atan2(dx, -dy), pitch = Math.atan2(dz, Math.hypot(dx, dy));
-  const pose = {eye: {x, y, z}, yaw, pitch, fov, shift, plan: cfg.plan, room: cfg.interior};
+  const pose = {eye: {x, y, z}, yaw, pitch, fov, shift, shiftX, plan: cfg.plan, room: cfg.interior ? cfg : null};
   if (photo) pose.compareAspect = photo.width / photo.height;
   for (const [w, h] of [[1600, 1000], [390, 844]]) {
     const matrix = localPerspective(pose, w, h);
@@ -246,17 +260,70 @@ function checkAirfieldPlan(pose, {width, height}) {
   }
 }
 
+function checkOverview(site, positions) {
+  const {id} = site;
+  const plans = views[id].filter(stop => stop.overview);
+  assert.equal(plans.length, 1, `${id} needs exactly one overview`);
+  const [stop] = plans;
+  assert.ok(!stop.interior, `${id} interior overview`);
+  assert.equal(stop.title, planTitles[id] ?? 'Full site', `${id} overview title`);
+  const [x, y, z, width, height] = bounds[id];
+  finite([x, y, z, width, height], `${id} overview bounds`);
+  assert.ok(z > 0 && width > 0 && height > 0, `${id} invalid overview dimensions`);
+  assert.deepEqual(stop.eye, [x, y, z], `${id} overview position`);
+  assert.deepEqual(stop.plan, {width, height, heightAtOpen: z}, `${id} overview span`);
+  // Test real projected mesh coverage independently of the bounds generator.
+  // Compare homogeneous coordinates to avoid allocating a vector per vertex.
+  const pose = checkPose(site, stop, `${id} overview`);
+  for (const [w, h] of [[1600, 1000], [390, 844]]) {
+    const m = localPerspective(pose, w, h).elements;
+    for (let i = 0; i < positions.length; i += 3) {
+      const a = positions[i], b = positions[i + 1], c = positions[i + 2];
+      const d = m[3] * a + m[7] * b + m[11] * c + m[15];
+      const u = m[0] * a + m[4] * b + m[8] * c + m[12];
+      const v = m[1] * a + m[5] * b + m[9] * c + m[13];
+      const depth = m[2] * a + m[6] * b + m[10] * c + m[14];
+      if (d <= 0 || Math.max(Math.abs(u), Math.abs(v), Math.abs(depth)) > d) {
+        assert.fail(`${id} overview clips vertex ${i / 3} at ${w}×${h}`);
+      }
+    }
+  }
+  counts.overviews++;
+}
+
 function checkCameras(site) {
-  const stops = views[site.id];
-  assert.ok(Array.isArray(stops) && stops.length && !stops[0].interior, `${site.id} missing exterior`);
-  // The original exterior indices are used by share links. New rooms belong
-  // at the end, in the exact order listed in the room catalogue.
-  const exterior = stops.filter(stop => !stop.interior).length;
-  assert.equal(exterior, exteriorCounts[site.id] ?? 3, `${site.id} exterior stop count`);
-  const interiors = rooms.filter(room => room.site === site.id);
-  assert.deepEqual(stops.slice(exterior), interiors, `${site.id} appended interior stops`);
-  counts.exterior += exterior;
+  const {id} = site;
+  const stops = views[id];
+  assert.ok(Array.isArray(stops) && stops.length && !stops[0].interior, `${id} missing exterior`);
+  // Shares use the original exteriors followed by the site's room block.
+  // Subsequent camera additions must leave all those indices unchanged.
+  const original = exteriorCounts[id] ?? 3;
+  assert.ok(stops.slice(0, original).every(stop => !stop.interior), `${id} original exteriors`);
+  const interiors = rooms.filter(room => room.site === id);
+  if (id === 'tempe') {
+    const source = views.mesa.find(room => room.interior && room.photo === 12);
+    const lounge = stops[original];
+    assert.ok(source && lounge?.interior, 'missing shared Tempe lounge');
+    assert.equal(lounge.sourceRoom, source, 'Tempe lounge must reuse the Mesa room');
+    assert.deepEqual(lounge, {...source, site: id, photo: 2, sourceRoom: source}, 'Tempe lounge pose');
+    assert.equal(site.gallery[2].full, byId.mesa.gallery[source.photo].full, 'Tempe lounge artwork');
+    interiors.push(lounge);
+  }
+  const start = original + interiors.length;
+  assert.deepEqual(stops.slice(original, start), interiors, `${id} original room order`);
+  assert.ok(stops.slice(start).every(stop => !stop.interior), `${id} unexpected additional room`);
+  const more = additional[id] ?? [];
+  const end = start + more.length;
+  assert.equal(stops.length, end + (planTitles[id] ? 0 : 1), `${id} added camera count`);
+  assert.deepEqual(stops.slice(start, end).map(stop => stop.title), more.map(stop => stop.title),
+    `${id} appended exterior order`);
+  if (!planTitles[id]) assert.ok(stops[end].overview, `${id} missing final overview`);
+  const indices = stops.map((_, i) => i);
+  assert.deepEqual(tourOrder(stops), [...indices.filter(i => !stops[i].interior),
+    ...indices.filter(i => stops[i].interior)], `${id} tour menu order`);
+  counts.exterior += stops.length - interiors.length;
   counts.interior += interiors.length;
+  counts.shared += stops.filter(stop => stop.sourceRoom).length;
   for (const [i, stop] of stops.entries()) {
     const label = `${site.id}/view/${i + 1}`;
     assert.ok(stop.title?.trim(), `${label} missing title`);
@@ -289,15 +356,26 @@ for (const entry of readdirSync(dist, {recursive: true, withFileTypes: true})) {
   }
 }
 assert.equal(sites.length, expected.sites);
+assert.equal(Object.keys(byId).length, expected.sites, 'unique site IDs');
+assert.equal(rooms.length, expected.rooms, 'unique room count');
+assert.equal(new Set(rooms.map(room => `${room.site}/${room.photo}`)).size, expected.rooms,
+  'unique room references');
+assert.deepEqual(Object.keys(bounds).sort(), Object.keys(byId).sort(), 'overview/site IDs');
+for (const id of Object.keys(additional)) assert.ok(byId[id], `unknown site in coverage: ${id}`);
 assert.deepEqual(Object.keys(views).sort(), sites.map(site => site.id).sort(), 'camera/site IDs');
 for (const site of sites) {
   checkScene(site);
   checkGallery(site);
   checkCameras(site);
 }
-assert.equal(counts.exterior, expected.exterior, 'exterior camera stop count');
-assert.equal(counts.interior, rooms.length, 'interior camera stop count');
+const addedCount = Object.values(additional).reduce((sum, cameras) => sum + cameras.length, 0);
+assert.equal(counts.exterior, expected.originalExterior + addedCount + expected.sites - Object.keys(planTitles).length,
+  'exterior camera stop count');
+assert.equal(counts.overviews, expected.sites, 'overview count');
+assert.equal(counts.shared, expected.shared, 'shared room count');
+assert.equal(counts.interior, expected.rooms + expected.shared, 'interior camera stop count');
 assert.equal(counts.photos, expected.photos, 'gallery entry count');
 console.log(`Verified ${sites.length} scenes and terrain grids, ${counts.meshes} meshes, ` +
   `${counts.instances} instances, ${counts.reflectors} reflection planes, ` +
-  `${counts.exterior} exterior stops, ${counts.interior} interiors and ${counts.photos} gallery entries.`);
+  `${counts.exterior} exterior stops including ${counts.overviews} overviews, ` +
+  `${rooms.length} rooms plus ${counts.shared} shared lounge and ${counts.photos} gallery entries.`);

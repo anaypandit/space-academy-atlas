@@ -359,15 +359,41 @@ function ohio(api){
   const g=frame(left,north(left),0,along);
   for(let i=0;i<23;i++){
    const t=i/23;
-   g.box(length*.5,-22,length+147,.2,i*1.5,1.506,mix(0xffd77d,0x89abcf,Math.sqrt(t)),18)
+   g.box(length*.5,-22,length+147,.2,i*1.5,1.506,mix(0xffbf60,0xa09bb6,Math.sqrt(t)),18)
   }
   for(let j=0;j<68;j++){
    const t=length*rand();
-   g.box(t,-17+rand()*5,1.24+rand()*1.14,1.54,0,1.61+rand()*4.32,0x847461);
-   if(j%3===1){let [x,y]=g.p(t,-6,0);api.tree(x,y,.62+rand()*.49)}
+   g.box(t,-17+rand()*5,1.24+rand()*1.14,1.54,0,1.29+rand()*1.34,0x8c7361);
+   if(j%3===1){
+     // Keep the low sun visible between the two groups of street trees.
+     const [x,y]=g.p(t,-6,0),scale=.285+rand()*.226;
+     api.tree(x,y,t>38&&t<48?scale*.35:scale)
+   }
   }
-  const sunPoint=[42,-11,5.279];
-  for(let i=0;i<5;i++)g.ball(sunPoint[0],sunPoint[1]+.1*i,sunPoint[2],2.4-.36*i,.36,2.4-.36*i,mix(0xffbd55,0xffffce,i/4),i===4?11:18,20);
+  // The gabled campus tower and brick wing break the skyline to the
+  // left of the sun. Build the belfry as an open frame under a hipped roof.
+  const brick=0x955f43,u=30.9,v=-14.04;
+  g.box(25,v,8.66,2.62,0,3.39,brick,8);
+  g.box(25,v,8.81,2.75,3.39,.21,0xcd9670);
+  for(let j=0;j<8;j++)for(let z of [1.42,2.58]){
+    const x=21.23+j*1.07;
+    g.box(x,v+1.323,.54,.05,z,.62,0x583f3d,13);
+    g.box(x,v+1.341,.67,.071,z-.03,.084,0xc39d7e)
+  }
+  g.box(u,v,1.17,1.17,0,4.06,brick,8);
+  g.box(u,v,1.29,1.29,4.06,.13,0xb6865e);
+  for(const a of [-1,1])for(const b of [-1,1])
+   g.box(u+.495*a,v+.495*b,.165,.165,4.19,.74,brick,8);
+  for(let j=0;j<4;j++){
+   const a=(j+.5)*pi/2,b=a+pi/2;
+   tri(g.p(u+.97*cos(a),v+.97*sin(a),4.93),g.p(u+.97*cos(b),v+.97*sin(b),4.93),g.p(u,v,5.78),0x7d493a)
+  }
+  for(let j=0;j<8;j++){
+   const t=[19,24,31,35.3,37.8,49.5,52,54][j],[x,y]=g.p(t,-4.8,0);
+   api.tree(x,y,.31+.12*cos(t))
+  }
+  const sunPoint=[38.6,-11,4.93];
+  for(let i=0;i<5;i++)g.ball(sunPoint[0],sunPoint[1]+.1*i,sunPoint[2],2.04-.33*i,.36,2.04-.33*i,mix(0xffb54c,0xfffbcf,i/4),18,20);
   for(let j=0;j<=13;j++){
    const t=length*j/13;
    g.box(t,0,.146,.21,0,24.1,0xa99e90,7);
@@ -526,8 +552,12 @@ function ohio(api){
   box(12.03,-25.16,15.64,92.4,-.17,.171,0xb3aaa1);
   box(8.63,-25.06,22.4,92.22,23.85,.377,0xefe5d9,9,0,true);
   box(-1.46,-25.05,2.52,92.23,13.76,10.29,0xd5cabe,9,0,true);
+  // Both observation decks land on real gallery floors. Each guard has
+  // a corresponding opening, with the side rails meeting its end posts.
+  const decks=[null,[-5.82,-39.5,2.92],[.12,-22.7,2.20]];
+  const level=4.643;
   for(let tier=0;tier<3;tier++){
-    const z=tier*4.643,edge=4.29+(.25*tier),section=8.58;
+    const z=tier*level,edge=4.29+(.25*tier),section=8.58;
     box((19.63+edge)/2,-25.03,19.63-edge,92.05,z+4.14,.5,chalk,9,0,true);
     box(edge+.17,-25.03,.344,92.05,z+4.092,.58,paper,9,0,true);
     box(edge+.37,-25.03,.065,92.05,z+4.039,.084,amber,11,0,true);
@@ -547,10 +577,15 @@ function ohio(api){
       box(glassX-.045,(y+nextY)/2,.08,nextY-y,z+3.058,.075,0x766e62,7);
       if(tier){
        w.advanceLayout(j%3===0?6:2);
-       box(edge+.25,(y+nextY)/2,.05,nextY-y,z,.106,dark,7);
-       box(edge+.25,(y+nextY)/2,.06,nextY-y,z+1.077,.052,dark,7);
-       for(let k=0;k<5;k++)box(edge+.25,lerp(y,nextY,k/5),.038,.044,z,1.115,dark,7);
-       face([edge+.25,y,z+.08],[edge+.25,nextY,z+.08],[edge+.25,nextY,z+1.05],[edge+.25,y,z+1.05],0xb8c5cb,17);
+       const [,center,width]=decks[tier],x=edge+.12;
+       for(const [a,b] of [[y,Math.min(nextY,center-width/2+.09)],[Math.max(y,center+width/2-.09),nextY]]){
+        if(b<=a)continue;
+        box(x,(a+b)*.5,.05,b-a,z,.106,dark,7);
+        box(x,(a+b)*.5,.06,b-a,z+1.077,.052,dark,7);
+        const spans=Math.ceil((b-a)/1.72);
+        for(let k=0;k<=spans;k++)box(x,lerp(a,b,k/spans),.038,.044,z,1.115,dark,7);
+        face([x,a,z+.08],[x,b,z+.08],[x,b,z+1.05],[x,a,z+1.05],0xb8c5cb,17)
+       }
       }
       if(j%2===0)box(14.05,y,11.45,.16,z,4.1,0xd9c9b9);
       if(tier<2){
@@ -591,10 +626,15 @@ function ohio(api){
    }
    box(x0+.026,y,.053,l,z+1.015,.048,dark,7);
   }
-  bridge(-8.32,6.36,-58.4,6.63,3.28);
-  bridge(.493,5.45,-28.7,12.03,2.01);
-  box(-2.53,-58.4,.86,1.21,-.07,6.17,0x978f86,7);
-  beam([-2.53,-58.35,3.54],[-6.932,-58.35,6.063],.21,0x98897c);
+  for(let tier=1;tier<=2;tier++){
+   const [x0,y,width]=decks[tier],z=tier*level;
+   bridge(x0,4.41+tier*.25,y,z,width);
+   face([x0,y-width/2+.09,z],[x0,y+width/2-.09,z],
+        [x0,y+width/2-.09,z+1.01],[x0,y-width/2+.09,z+1.01],steel,17)
+  }
+  const pierY=decks[1][1];
+  box(-2.53,pierY,.86,1.21,-.17,level-.39,0x978f86,7);
+  beam([-2.53,pierY,2.26],[-5.48,pierY,level-.57],.21,0x98897c);
   w.advanceLayout(93); // Resume the lighting and display layout past the bridges.
   for(let y=-68.44;y<1;y+=3.8)glow(-1.62+rand()*.26,y,1.44,5.86,0,.45);
   // Finish the return view and give each room a recognisable display.
@@ -717,8 +757,13 @@ function colorado(api){
    // Broad branches alternate in projection, with small blocks at the base.
    for(let j=0;j<46;j++){
     const x=rand()*25-1,y=north-3.3-rand()*7;
-    box(x,y,1.14+rand(),1.43,0,.66+rand()*.81,pick([cement,0xe1ccb3,0xb8957c]));
-    if(j%2===1)api.tree(x,y,.224+rand()*.412)
+    // A low campus skyline and its deciduous planting sit below the
+    // modeled mountain ridges. Only the two spruces cross the skyline.
+    const width=1.14+rand(),height=.79+rand()*1.37;
+    box(x,y,width,1.43,0,height,pick([cement,0xe1ccb3,0xb8957c]));
+    box(x,y,width+.065,1.5,height,.083,0xc6c3b6);
+    for(let k=-1;k<=1;k++)box(x+k*.296*width,y+.716,.21*width,.018,height-.34,.216,0x485b70,13);
+    if(j%2===1)api.tree(x+.58,y+.76,.109+rand()*.083)
    }
    function spruce(x,y,h){
     drum(x,y,0,.064,.064,h*.8,0x6a4932,9,7);

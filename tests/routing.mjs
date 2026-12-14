@@ -7,24 +7,41 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 const publicDist = fileURLToPath(new URL('../dist/', import.meta.url));
 const dist = process.argv[2] ? resolve(process.argv[2]) : publicDist;
 const load = file => import(pathToFileURL(join(dist, file)));
-const {matchPhoto, views} = await load('viewpoints.js');
+const {matchPhoto, views, tourOrder} = await load('viewpoints.js');
 const {walkthrough, readLocation} = await load('visit.js');
 const {imageViewer} = await load('gallery.js');
 const sites = JSON.parse(readFileSync(join(dist, 'data.json')));
 const byId = Object.fromEntries(sites.map(s => [s.id, s]));
 const base = 'https://anaypandit.github.io/space-academy-atlas/';
 
-// The gallery positions are zero-based. Values are the published one-based
-// view IDs. Zero and omitted trailing entries have no 3D destination.
+// Expect every gallery position, including context images without a 3D
+// destination (zero). Nonzero values are permanent one-based URL numbers.
 const links = {
-  tx: [5,0,0,0,1,2,1,6,7,8,2,3,9,0,0,4],
-  fl: [5,6,2,7,0,0,0,8,9,0,4,0,3,6,6],
-  mesa: [4,0,1,2,3,5,6,7,8,9,0,0,10],
-  pittsburgh: [0,0,0,0,0,0,0,3,4,1,5,0,6,6,6,7,8,9,10,11,12,13,14,15,16,0,0,0,0,0,0,17,18,19,20,21,22],
-  springs: [0,0,1,0,0,2,3,4,5],
-  reno: [0,0,0,1,2,3], oh: [1,3,2,4], ellington: [1,2],
-  flagstaff: [1,5,6,7], philadelphia: [1], thirdcreek: [2]
+  tx: [5,10,11,16,1,2,1,6,7,8,2,3,9,17,18,4],
+  fl: [5,6,2,7,13,10,22,8,9,12,4,11,3,6,6],
+  mesa: [4,11,1,2,3,5,6,7,8,9,1,2,10,3],
+  tempe: [1,2,7,3],
+  pittsburgh: [23,24,25,26,27,28,29,3,4,1,5,30,6,6,6,7,8,9,10,11,12,13,14,15,16,31,32,33,0,3,4,17,18,19,20,21,22],
+  springs: [6,7,1,14,13,2,3,4,5,10,9,11,12,8,15,16,17,18,19,0,0,0,0,0],
+  reno: [4,5,6,1,2,3], oh: [1,3,2,4], ellington: [1,2],
+  flagstaff: [1,5,6,7,0], philadelphia: [1,4], thirdcreek: [2,4,5,10],
+  ca: [0], bridgeport: [5], sterling: [4,0], heritage: [4,0],
+  moffett: [0], innovation: [3,4]
 };
+// Only these gallery items leave the current site. The destination index
+// identifies the matching source image on its own site's gallery.
+const transfers = {
+  tx: {5: ['ellington', 1], 6: ['ellington', 0]},
+  mesa: {10: ['tempe', 0], 11: ['tempe', 1], 13: ['tempe', 3]},
+  pittsburgh: {29: ['innovation', 0], 30: ['innovation', 1]}
+};
+const tempeLounge = views.tempe[6];
+assert.equal(tempeLounge.sourceRoom, views.mesa[9], 'Tempe reuses the original lounge');
+assert.equal(tempeLounge.site, 'tempe');
+assert.equal(tempeLounge.photo, 2);
+assert.equal(byId.tempe.gallery[2].src, byId.mesa.gallery[12].src);
+assert.equal(views.tempe[7].overview, true, 'Tempe plan follows the lounge');
+assert.deepEqual(tourOrder(views.tempe), [0,1,2,3,4,5,7,6], 'Tempe plan precedes the lounge in the picker');
 
 // Exercise the actual gallery and tour controls with no renderer, image
 // downloads or browser. Image completion is triggered explicitly below.
@@ -72,8 +89,9 @@ const album = imageViewer({site, images, match: (s, i) => matchPhoto(s, i, byId)
 function checkPhoto(s, i) {
   const item = images(s)[i], label = s.id + ' gallery ' + i;
   const number = links[s.id]?.[i] || 0;
-  const transfer = s.id === 'tx' && (i === 5 || i === 6);
-  const id = transfer ? 'ellington' : s.id;
+  const transfer = transfers[s.id]?.[i];
+  const id = transfer?.[0] ?? s.id;
+  assert.equal(item.model, transfer?.[0], label + ' model destination');
   album.open(i);
   const button = get('fromPhoto');
   assert.equal(button.hidden, !number, label);
@@ -94,9 +112,10 @@ function checkPhoto(s, i) {
   if (!number) return assert.equal(match, null, label);
   const stop = views[id][number - 1];
   assert.equal(match.target, byId[id], label);
+  assert.equal(match.index, number - 1, label);
   assert.equal(match.view, stop, label);
   const crop = (i === 13 || i === 14) ? {fl: 1, pittsburgh: 12}[id] : undefined;
-  const photo = transfer ? 6 - i : (crop ?? i);
+  const photo = transfer?.[1] ?? crop ?? i;
   assert.equal(stop.photo, photo, label);
   if (crop) assert.ok(stop.interior, label);
   if (transfer) {
@@ -105,6 +124,7 @@ function checkPhoto(s, i) {
   }
 }
 
+const pickerButtons = () => get('angles').children.flatMap(group => group.children.slice(1));
 async function checkStop(s, index) {
   const stop = views[s.id][index], hash = '#' + s.id + '/view/' + (index + 1);
   location.hash = hash;
@@ -115,9 +135,12 @@ async function checkStop(s, index) {
   assert.equal(location.hash, hash, 'copyable URL for ' + hash);
   assert.equal(get('spotTitle').textContent, stop.title, hash);
   assert.equal(get('tour').dataset.roomReady, stop.interior ? s.id + '/' + stop.photo : undefined, hash);
-  const buttons = get('angles').children.flatMap(group => group.children.slice(1));
-  assert.equal(buttons.length, views[s.id].length, hash);
-  assert.deepEqual(buttons.map(b => b['aria-pressed'] === 'true'), buttons.map((_, i) => i === index), hash);
+  const buttons = pickerButtons();
+  const list = views[s.id], order = tourOrder(list);
+  assert.equal(get('where').textContent, (order.indexOf(index) + 1) + ' / ' + list.length, hash + ' position');
+  assert.equal(buttons.length, list.length, hash);
+  assert.deepEqual(buttons.map(b => b.children.at(-1)), order.map(i => list[i].title), hash + ' picker titles');
+  assert.deepEqual(buttons.map(b => b['aria-pressed'] === 'true'), order.map(i => i === index), hash + ' active stop');
   const ref = s.gallery[stop.photo];
   assert.equal(get('compareStudy').hidden, !ref, hash);
   if (!ref) return;
@@ -131,9 +154,14 @@ async function checkStop(s, index) {
 }
 
 const hashes = new Set();
-let rooms = 0, matched = 0;
+let rooms = 0, matched = 0, photos = 0;
 for (const s of sites) {
   active = s;
+  assert.equal(s.gallery.length, links[s.id]?.length ?? 0, s.id + ' gallery size');
+  const list = views[s.id], indices = list.map((_, i) => i);
+  const expectedOrder = [...indices.filter(i => !list[i].interior), ...indices.filter(i => list[i].interior)];
+  assert.deepEqual(tourOrder(list), expectedOrder, s.id + ' picker order');
+  assert.equal(list.filter(v => v.overview).length, 1, s.id + ' site plan');
   location.hash = '#' + s.id;
   assert.deepEqual(readLocation(), {id: s.id, index: -1});
   for (const suffix of ['/view', '/view/0', '/view/invalid']) {
@@ -150,6 +178,19 @@ for (const s of sites) {
       assert.equal(links[s.id]?.[stop.photo], i + 1, location.hash);
     }
   }
+  // Start with the rooms loaded, then open each item by its visible picker
+  // position. The URL must keep the original numeric view ID.
+  for (const [position, index] of expectedOrder.entries()) {
+    await pickerButtons()[position].onclick();
+    const hash = '#' + s.id + '/view/' + (index + 1);
+    assert.equal(location.hash, hash, s.id + ' picker position ' + position);
+    assert.equal(get('spotTitle').textContent, list[index].title, hash + ' picker destination');
+    const next = expectedOrder[(position + 1) % list.length];
+    await get('stepNext').onclick();
+    assert.equal(location.hash, '#' + s.id + '/view/' + (next + 1), hash + ' next');
+    await get('stepBack').onclick();
+    assert.equal(location.hash, hash, hash + ' previous');
+  }
   for (const [i, image] of s.gallery.entries()) {
     assert.ok(statSync(join(dist, image.src)).isFile(), image.src);
     const path = image.src.replace(/^media\//, 'plates/').replace(/\.webp$/, '');
@@ -158,13 +199,14 @@ for (const s of sites) {
     // Private builds serve previews locally and point at public masters.
     const master = image.full.startsWith(base) ? join(publicDist, image.full.slice(base.length)) : join(dist, image.full);
     assert.ok(statSync(master).isFile(), image.full);
+    photos++;
     checkPhoto(s, i);
     if (links[s.id]?.[i]) matched++;
   }
   checkPhoto(s, s.gallery.length); // the extra aerial in every gallery
   for (const i of [-1, s.gallery.length + 1]) assert.equal(matchPhoto(s, i, byId), null, s.id);
 }
-assert.deepEqual([sites.length, hashes.size, rooms, matched], [39, 155, 38, 74]);
+assert.deepEqual([sites.length, hashes.size, rooms, photos, matched], [40, 343, 39, 142, 131]);
 
 const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 const documented = new Set();
@@ -185,9 +227,9 @@ for (const [, label, url] of readme.matchAll(markdownLinks)) {
   documented.add(hash);
 }
 const expected = {
-  tx: [1,6], ellington: [1,2], mesa: [1,3,6], fl: [2,3,6], flagstaff: [5],
+  tx: [1,6,10,12], ellington: [1,2], mesa: [1,3,6], fl: [2,3,6], flagstaff: [5],
   springs: [4], oh: [4], pittsburgh: [5,7,17,18,19,20,21,22]
 };
 const examples = Object.entries(expected).flatMap(([id, ids]) => ids.map(n => '#' + id + '/view/' + n));
 assert.deepEqual(documented, new Set(examples), 'README tour destinations');
-console.log(`Verified ${hashes.size} tour links, ${rooms} interiors, ${matched} linked gallery images and ${documented.size} README destinations.`);
+console.log(`Verified ${hashes.size} tour links, ${rooms} interior stops, ${matched} of ${photos} gallery images linked and ${documented.size} README destinations.`);

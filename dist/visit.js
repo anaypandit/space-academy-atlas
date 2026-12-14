@@ -1,7 +1,8 @@
 import {Vector3} from './three.js';
-import {navigation,constrainRoom} from './movement.js?v=6';
-import {views} from './viewpoints.js?v=6';
-import {ensureRoom} from './rooms.js?v=6';
+import {navigation,constrainRoom,outdoorLimits} from './movement.js?v=7';
+import {planFrame} from './scenery.js?v=7';
+import {views,tourOrder} from './viewpoints.js?v=7';
+import {ensureRoom} from './rooms.js?v=7';
 const $=id=>document.getElementById(id);
 const clamp=(a,min,max)=>Math.max(min,Math.min(max,a));
 const d=Math.PI/180;
@@ -18,6 +19,10 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
  let frame=0,last=0,step,priorPose=null,master=null,padActive=null,right=0,forward=0;
  let opener=null;
  const stops=()=>views[site()?.id]||[];
+ function adjacent(delta){
+  const order=tourOrder(stops());
+  return to(order[(order.indexOf(index)+delta+order.length)%order.length])
+ }
  function guide(on=false){
   $('tourGuide').hidden=!on;
   $('walkHelp').setAttribute('aria-expanded',on);
@@ -40,6 +45,8 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
  });
  function refresh(){
   const list=stops(),s=site(),row=list[index],ref=s.gallery[row.photo];
+  const order=tourOrder(list);
+  host.classList.toggle('overhead',!!row.overview);
   $('spotTitle').textContent=row.title;
   $('spotPlace').textContent=s.city+', '+s.code+'  ·  '+(row.interior?'Interior':!s.rendered?'Illustration':s.id==='ellington'?'Airfield':'Campus');
   track.replaceChildren();
@@ -55,7 +62,7 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
     if(art){
      const img=document.createElement('img');img.alt='';img.loading='lazy';img.src=art.src;button.append(img)
     }else{
-     const num=document.createElement('span');num.className='viewNum';num.textContent=String(i+1).padStart(2,'0');button.append(num)
+     const num=document.createElement('span');num.className='viewNum';num.textContent=String(order.indexOf(i)+1).padStart(2,'0');button.append(num)
     }
     button.append(spot.title);button.setAttribute('aria-pressed',i===index);
     if(i===index)button.insertAdjacentHTML('beforeend',icon('check'));
@@ -71,7 +78,7 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
     refImage.alt=ref.title;
     $('refCredit').textContent=ref.credit;$('refCredit').href=ref.url;
   }
-  $('where').textContent=(index+1)+' / '+list.length;
+  $('where').textContent=(order.indexOf(index)+1)+' / '+list.length;
   showLight()
  }
  function compare(on=false){
@@ -86,12 +93,12 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
   if(master){master.onload=master.onerror=null;master.removeAttribute('src');master=null}
   if(!comparing){
    refImage.removeAttribute('src');
-   if(priorPose&&mode){walk=priorPose;campus.visit(walk)}
+   if(priorPose&&mode){walk=priorPose;origin=priorPose.origin;step=navigation(campus.model);campus.visit(walk)}
    priorPose=null;
    if(mode&&returnFocus)$('compareStudy').focus({preventScroll:true});
    return
   }
-  clear();menu();guide();priorPose=walk;
+  clear();menu();guide();priorPose={...walk,origin};
   host.style.setProperty('--ref-aspect',ref.width/ref.height);
   $('viewPhoto').dataset.photo=stops()[index].photo;
   refImage.src=ref.src;
@@ -116,8 +123,8 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
   const eye=new Vector3(...cfg.eye),ray=new Vector3(...cfg.target).sub(eye).normalize();
   const yaw=Math.atan2(ray.x,-ray.y),pitch=Math.asin(clamp(ray.z,-1,1));
   origin=eye.clone();
-  walk={eye,yaw,startYaw:yaw,pitch,shift:cfg.shift||0,fov:cfg.fov,sun:cfg.sun,fill:cfg.fill||0,dusk:cfg.dusk||0,
-    room:view.interior?view:null,plan:!!cfg.plan};
+  walk={eye,yaw,startYaw:yaw,pitch,shift:cfg.shift||0,shiftX:cfg.shiftX||0,fov:cfg.fov,sun:cfg.sun,fill:cfg.fill||0,dusk:cfg.dusk||0,
+    room:view.interior?view:null,plan:cfg.plan??false,planZoom:1,winter:!!cfg.winter,night:!!cfg.night};
   if(comparing){
    const ref=site().gallery[view.photo];
    walk.compareAspect=ref.width/ref.height
@@ -200,27 +207,37 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
   neutral();pointers.clear();keys.clear();cancelAnimationFrame(frame);frame=0;last=0
  }
  function redraw(){if(!$('tourGuide').hidden)guide();map.triggerRepaint()}
- function zoom(factor){
+ function panPlan(dx,dy){
+  const {clientWidth:w,clientHeight:h}=pan;
+  const scale=planFrame(walk.plan,w,h).span*walk.planZoom*walk.eye.z/(walk.plan.heightAtOpen*w);
+  move(dx*scale,-dy*scale)
+ }
+ function zoom(factor,cursor){
   if(comparing||!mode||busy||!walk)return;
-  walk.fov=clamp(walk.fov*factor,19,110);redraw()
+  if(walk.plan?.width){
+   const prior=walk.planZoom,next=clamp(prior*factor,.026,1.65);
+   if(cursor){
+    const {clientWidth:w,clientHeight:h}=pan;
+    const {shift}=planFrame(walk.plan,w,h);
+    panPlan((cursor.clientX-w/2)*(1-next/prior),(cursor.clientY-h*(1+shift)/2)*(1-next/prior))
+   }
+   walk.planZoom=next
+  }else walk.fov=clamp(walk.fov*factor,19,110);
+  redraw()
  }
  function move(side,fwd,up=0){
   const p=walk.eye,y=walk.yaw;
   let a=p.x+(side*Math.cos(y)+fwd*Math.sin(y)),b=p.y+(side*Math.sin(y)-fwd*Math.cos(y)),c=p.z+up;
   if(walk.room)[a,b,c]=constrainRoom(walk.room,[a,b,c]);
-  else{
-   const radius=Math.max(45,origin.z*1.33),limit=radius/Math.max(radius,Math.hypot(a-origin.x,b-origin.y));
-   a=origin.x+(a-origin.x)*limit;b=origin.y+(b-origin.y)*limit;
-   c=clamp(c,Math.min(1.72,origin.z),Math.max(48,origin.z+70))
-  }
+  else [a,b,c]=outdoorLimits(site(),origin,[a,b,c]);
   step(p,a-p.x,b-p.y,c-p.z);redraw()
  }
  function advance(t){
   frame=0;
   if(!mode||comparing||busy||!walk||(!right&&!forward&&(keys.size===0||keys.size===1&&keys.has('shift')))){last=0;return}
   const dt=last?Math.min(.074,(t-last)/1000):.018;last=t;
-  const k=key=>Number(keys.has(key)),base=walk.room?2.5:Math.max(4.4,Math.min(85,origin.z*.42));
-  const scale=dt*base*(k('shift')?2.7:1);
+  const k=key=>Number(keys.has(key)),base=walk.room?2.5:Math.max(4.4,Math.min(288,walk.eye.z*.56));
+  const scale=dt*base*(k('shift')?2.7:1)*(walk.planZoom||1);
   move((right+k('d')-k('a'))*scale,(forward+k('w')-k('s'))*scale,(k('e')-k('q'))*scale);
   walk.yaw+=(k('arrowright')-k('arrowleft'))*dt*.86;
   walk.pitch=clamp(walk.pitch+(k('arrowup')-k('arrowdown'))*dt*.72,-Math.PI/2,1.51);
@@ -243,7 +260,8 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
    rows[k==='home'?0:k==='end'?rows.length-1:(at+rows.length+(k==='arrowup'?-1:1))%rows.length]?.focus();return
   }
   if(e.target===$('divider')&&k.startsWith('arrow'))return;
-  if(k==='['||k===']'){to(index+(k==='['?-1:1));return}
+  if(k==='p'&&!e.repeat){to(stops().findIndex(v=>v.overview));return}
+  if(k==='['||k===']'){adjacent(k==='['?-1:1);return}
   if(k==='g'){toggleLight();return}
   if(k==='?'){guide($('tourGuide').hidden);return}
   if(busy||!walk)return;
@@ -284,7 +302,7 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
    dragged:pointers.size>0,modifier:e.button===0&&(e.metaKey||e.ctrlKey)});
   if(pointers.size===2){
    const [a,b]=pointers.values();
-   gesture={y:(a.y+b.y)/2,gap:pinch(),type:null,fov:walk.fov}
+   gesture={y:(a.y+b.y)/2,gap:pinch(),type:null,fov:walk.fov,planZoom:walk.planZoom}
   }
  };
  pan.onpointermove=e=>{
@@ -302,9 +320,10 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
     const range=walk.room?4.8:Math.max(15,walk.eye.z*.62);
     move(0,0,delta*range/Math.max(300,Math.min(pan.clientWidth,pan.clientHeight)));
     gesture.y=y
-   }else if(gesture.type==='zoom')zoom((gesture.fov/walk.fov)*gesture.gap/gap);
+   }else if(gesture.type==='zoom')zoom((walk.plan?.width?gesture.planZoom/walk.planZoom:gesture.fov/walk.fov)*gesture.gap/gap);
    return
   }
+  if(walk.plan?.width){panPlan(-dx,-dy);return}
   const speed=walk.fov*d/Math.max(400,pan.clientWidth)*1.12;
   walk.yaw-=dx*speed;walk.pitch=clamp(walk.pitch+dy*speed,-Math.PI/2,1.51);
   redraw()
@@ -315,14 +334,14 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
   pointers.delete(e.pointerId)
  };
  pan.onlostpointercapture=pan.onpointercancel=e=>pointers.delete(e.pointerId);
- pan.onwheel=e=>{e.preventDefault();if(!comparing)zoom(Math.exp(clamp(e.deltaY,-110,110)*(e.ctrlKey?.009:.0016)))};
- pan.ondblclick=e=>{if(!e.ctrlKey&&!e.metaKey)zoom(.76)};pan.oncontextmenu=e=>e.preventDefault();
+ pan.onwheel=e=>{e.preventDefault();if(!comparing)zoom(Math.exp(clamp(e.deltaY,-110,110)*(e.ctrlKey?.009:.0016)),e)};
+ pan.ondblclick=e=>{if(!e.ctrlKey&&!e.metaKey)zoom(walk?.plan?.width?.52:.76,e)};pan.oncontextmenu=e=>e.preventDefault();
  window.addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(!keys.size)last=0});
  window.addEventListener('blur',clear);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
  $('walkExit').onclick=()=>close();
  $('walkReset').onclick=()=>{resetPose();if(comparing)setSplit(50)};
- $('stepBack').onclick=()=>to(index-1);$('stepNext').onclick=()=>to(index+1);
+ $('stepBack').onclick=()=>adjacent(-1);$('stepNext').onclick=()=>adjacent(1);
  $('walkLight').onclick=toggleLight;
  $('walkPlus').onclick=()=>zoom(.81);$('walkMinus').onclick=()=>zoom(1.21);
  $('visit').onclick=()=>to(0,'push');

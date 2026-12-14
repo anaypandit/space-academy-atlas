@@ -1,9 +1,9 @@
-import {imageViewer} from './gallery.js?v=6';
-import {walkthrough,readLocation} from './visit.js?v=6';
+import {imageViewer} from './gallery.js?v=7';
+import {walkthrough,readLocation} from './visit.js?v=7';
 import {attachGestures,compassControls} from './gestures.js?v=7';
-import {modelLayer} from './models.js?v=6';
-import {descriptions} from './description.js?v=6';
-import {matchPhoto,views as stopsBySite} from './viewpoints.js?v=6';
+import {modelLayer} from './models.js?v=7';
+import {descriptions} from './description.js?v=7';
+import {matchPhoto,views as stopsBySite} from './viewpoints.js?v=7';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
  door:'<path d="M4 21V5l10-3v20L4 19V5h15v16h-5M10.5 13v-1"/>',
@@ -46,7 +46,7 @@ const icons={
 };
 const icon=name=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
 all('[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i));
-const sites=await (await fetch('data.json?v=6')).json(),byId=Object.fromEntries(sites.map(s=>[s.id,s]));
+const sites=await (await fetch('data.json?v=7')).json(),byId=Object.fromEntries(sites.map(s=>[s.id,s]));
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const mobile=()=>matchMedia('(max-width:740px) and (orientation:portrait),(max-width:560px)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -62,7 +62,7 @@ try{
 const kind=s=>({main:'State proposal',option:'Alternative site',support:'Supporting site',candidate:'State candidate'})[s.kind];
 const classFor=s=>primary(s)?'':'alt';
 const header=s=>s.city+', '+s.code;
-const thumb=s=>'thumb/'+s.id+'.webp';
+const thumb=s=>'thumb/'+s.id+'.webp?v=7';
 const houston=s=>s.id==='tx'||s.id==='ellington';
 const isFolded=()=>body.classList.contains('fold');
 const expanded=()=>body.classList.contains('full');
@@ -103,16 +103,16 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointerup',hideTooltip);
 document.addEventListener('scroll',hideTooltip,true);
 window.addEventListener('blur',hideTooltip);
-const views=s=>[...s.gallery,{src:'terrain/'+s.id+'.jpg',credit:'USGS National Map',title:'Aerial view of the site',url:'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer'}];
+const views=s=>[...s.gallery,{src:'terrain/'+s.id+'.jpg?v=7',credit:'USGS National Map',title:'Aerial view of the site',url:'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer'}];
 const satellite='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const world=[[-180,-85], [180,-85],[180,85],[-180,85],[-180,-85]];
 const zoomVal=(...items)=>['interpolate',['linear'],['zoom'],...items];
-const localSrc=file=>({type:'geojson',data:new URL(file,location.href).href});
+const localSrc=file=>({type:'geojson',maxzoom:22,data:new URL(file,location.href).href});
 const style={version:8,glyphs:new URL('0-255.pbf',location.href).href.replace('0-255.pbf','{range}.pbf')+'?font={fontstack}',sources:{
  satellite:{type:'raster',tiles:[satellite],tileSize:256,maxzoom:19},
  streets:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19},
  states:localSrc('states.json'),outlines:localSrc('borders.json'),us:localSrc('us.json'),
- wash:{type:'geojson',data:{type:'Polygon',coordinates:[world]}}
+ wash:{type:'geojson',maxzoom:22,data:{type:'Polygon',coordinates:[world]}}
 },layers:[
  {id:'base',type:'background',paint:{'background-color':'#14263b'}},
  {id:'fallback',type:'fill',source:'us',paint:{'fill-color':'#34485a'}},
@@ -161,7 +161,7 @@ try{
  const host=$('map');
  host.replaceChildren();host.className='';
  body.classList.add('flat');
- const {flatMap}=await import('./flat.js?v=6');
+ const {flatMap}=await import('./flat.js?v=7');
  flat=await flatMap({host,sites,views})
 }
 map?.addControl(new maplibregl.ScaleControl({unit:'imperial',maxWidth:90}),'bottom-left');
@@ -179,7 +179,7 @@ function showLight(){
 }
 function light(){
  if(!active)return;
- campus.lighting(golden,preset(active,true)[1]);showLight();
+ campus.lighting(golden,active.id==='tempe'?207:preset(active,true)[1]);showLight();
  body.classList.toggle('golden',golden);position()
 }
 $('light').onclick=()=>{
@@ -384,30 +384,41 @@ for(const b of all('[data-sort]'))b.onclick=()=>{
 // Each shot gives horizontal span in metres, compass bearing, pitch, and
 // east and south offsets in metres from the proposal reference point.
 const shots={
- tx:[[1450,24.6,56,16,-69],[440,24.6,68,-96,210]],
+ tx:[[2360,25.4,48,42,-40],[525,25.4,67,-82,189]],
  fl:[[1630,90,60,0,-315],[346,90,69,-96,0]],
  mesa:[[1190,39,56,0,0],[408,21,67,-163,-8]],
  pittsburgh:[[1050,4,50,-33,-28],[555,-14,60,-20,14]],
  springs:[[1130,-64,55,0,-95],[490,-64,64,18,-8]],
  reno:[[3120,29,52,0,-55],[490,-14,62,-250,18]],
- oh:[[730,-25,54,-113,80],[168,-23,50,-142.7,60.56]],
+ oh:[[1200,-25,47,-210,15],[168,-23,50,-142.7,60.56]],
  flagstaff:[[660,-7,58,0,0],[305,2,68,0,47]],
- philadelphia:[[445,6,58,0,0],[226,0,70,0,20]],
+ philadelphia:[[578,6,57,0,0],[226,0,70,0,20]],
  thirdcreek:[[1370,-7,54,325,-45],[564,-5,61,325,-19]],
  ellington:[[1050,114,61,18,-28],[420,112,67,-44,-15]],
- ca:[[525,4,49,15,-15],[202,-51,65,-93,-31]],
- ut:[[490,7,53,49,2],[198,38,63,62,29]],
+ ca:[[664,16,49,24,34],[202,-51,65,-93,-31]],
+ ut:[[841,12,54,58,41],[198,38,63,62,29]],
  wa:[[674,-17,51,0,5],[336,-28,64,-17,11]],
- monroe:[[370,-7,49,59,0],[164,22,65,36,24]],
- sugargrove:[[475,17,55,33,0],[187,9,63,12,15]],
- la:[[540,-33,50,0,0],[224,-3,63,0,4]],
- langley:[[495,5,56,0,0],[230,34,62,17,1]],
+ monroe:[[715,-7,49,59,0],[164,22,65,36,24]],
+ sugargrove:[[1045,20,47,142,-34],[214,9,63,25,12]],
+ la:[[610,-33,50,0,0],[224,-3,63,0,4]],
+ langley:[[495,5,56,0,0],[224,-9,62,1,-7]],
  kaysville:[[455,-31,47,-8,10],[209,-7,63,-22,-42]],
  innovation:[[381,-49,49,35,-15],[192,-6,61,20,-3]],
- auburn:[[514,-31,52,0,0],[218,14,60,-4,34]],
- falcon:[[503,-29,50,0,0],[225,12,61,0,19]],
- moffett:[[521,9,52,0,0],[214,48,63,33,-26]],
- wallops:[[453,-40,52,0,0],[210,-13,64,76,40]]
+ auburn:[[556,-27,53,-22,29],[265,62,61,-29,16]],
+ falcon:[[627,-26,50,46,86],[225,127,61,47,46]],
+ moffett:[[665,9,52,-48,5],[228,-17,63,-44,-29]],
+ wallops:[[613,15,51,59,42],[210,5,64,25,-4]],
+ bridgeport:[[1440,-42,49,41,55],[404,-38,62,-18,-35]],
+ sterling:[[2050,-7,47,206,31],[463,-11,62,0,-8]],
+ heritage:[[1880,-5,46,-258,-34],[375,-26,62,0,0]],
+ eagle:[[829,-33,49,-69,-25],[319,-29,60,0,0]],
+ grissom:[[548,-43,52,-7,14],[259,-37,66,-27.699,-52.094]],
+ purdue:[[507,-6,52,0,8],[259,3,66,12.267,-57.711]],
+ leap:[[510,-17,52,0,-58],[259,-9,66,0,-59]],
+ indy:[[502,-47,52,19,-11],[259,-39,66,-29.5,-51.095]],
+ al:[[644,-42,52,-23,-58],[259,-37,66,-27.699,-52.094]],
+ tn:[[607,-1,52,0,-11],[259,7,66,16.263,-56.714]],
+ tempe:[[279,30,52,46,10],[143,39,63,-6,5]]
 };
 function preset(s,close){
  if(shots[s.id])return shots[s.id][close?1:0];
@@ -477,9 +488,12 @@ function makePanel(s){
  const first=!!matches||tab==='interiors'&&rooms.length>0;
  const main=s.rendered?'Proposal':'Illustration';
  $('visit').hidden=!map||!stops.length;
+ const overview=stops.findIndex(v=>v.overview);
+ $('sitePlan').hidden=!map||overview<0;
+ $('sitePlan').onclick=()=>{if(overview>=0)openStop(overview)};
  $('interiorTour').hidden=!map||!rooms.length;
  $('interiorTour').onclick=()=>{if(rooms.length)openStop(rooms[0].i)};
- $('visit').innerHTML=icon('walk')+(s.rendered?'3D tour':'3D illustration');
+ $('visit').innerHTML=icon('walk')+(s.rendered?'3D tour':'3D model');
  $('after').querySelector('span').textContent=main;
  $('placeTitle').textContent=header(s);$('placeSub').textContent=s.place;
  $('houston').hidden=!houston(s);
@@ -559,7 +573,7 @@ function setAerial(s){
  if(!s)return;
  const c=maplibregl.MercatorCoordinate.fromLngLat(s.coord),d=c.meterInMercatorCoordinateUnits()*s.extent/2;
  const coords=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>new maplibregl.MercatorCoordinate(c.x+x*d,c.y+y*d).toLngLat().toArray());
- map.addSource('air',{type:'image',url:'terrain/'+s.id+'.jpg',coordinates:coords});
+ map.addSource('air',{type:'image',url:'terrain/'+s.id+'.jpg?v=7',coordinates:coords});
  map.addLayer({id:'air',type:'raster',source:'air',minzoom:10},'sat')
 }
 function home(clear=false,update=true){
@@ -719,6 +733,7 @@ window.addEventListener('keydown',e=>{
   if(key!=='tab'&&key!==' '&&key!=='enter')return
  }
  if(!typing){
+  if(map&&key==='p'&&active&&!e.repeat)return handle(()=>$('sitePlan').click());
   if(map&&key==='v'&&active&&!e.repeat)return handle(()=>tour.to(0,'push'));
   if(e.key==='?')return handle(()=>$('shortcuts').click());
   if(e.key===','&&!mobile())return handle(()=>$(document.body.classList.contains('fold')?'expand':'collapse').click());

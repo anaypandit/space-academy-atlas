@@ -8,9 +8,9 @@
 <title>Space Academy Atlas</title>
 <link rel="icon" href="orbit.svg">
 <link rel="preload" as="font" type="font/woff2" href="inter.woff2" crossorigin>
-<link rel="preload" as="fetch" href="data.json?v=6" crossorigin>
+<link rel="preload" as="fetch" href="data.json?v=7" crossorigin>
 <link rel="stylesheet" href="maplibre.css">
-<link rel="stylesheet" href="atlas.css?v=6">
+<link rel="stylesheet" href="atlas.css?v=7">
 <script src="maplibre.js" defer></script>
 </head>
 <body>
@@ -103,6 +103,7 @@
    </div>
    <div class="siteActions">
     <button id="visit" class="primary" aria-keyshortcuts="V"><i data-i="walk"></i>3D tour</button>
+    <button id="sitePlan" aria-keyshortcuts="P" hidden><i data-i="satellite"></i>Full site</button>
     <button id="interiorTour" hidden><i data-i="door"></i>Interiors</button>
     <button id="viewGallery" data-photo="0"><i data-i="photo"></i><span>Gallery</span></button>
    </div>
@@ -129,7 +130,7 @@
  </div>
  <div id="tourGuide" class="glass" hidden>
   <strong>Exploring in 3D</strong>
-  <p>Drag to look around. Scroll or pinch to zoom.</p>
+  <p>Drag to look around. In <b>Full site</b>, drag to pan. Scroll or pinch to zoom.</p>
   <p class="desktopHelp">Use <b>W A S D</b> to move and <b>Q / E</b> for height. Hold <b>Shift</b> to move faster.</p>
   <p class="touchHelp">Drag the pad to walk. Slide two fingers up or down together to change height.</p>
   <p>Choose the view name below to see all stops. Use <b>Compare</b> where a matching drawing is available.</p>
@@ -164,7 +165,7 @@
  <div class="helpBody">
   <div class="how"><i data-i="pin"></i><div><strong>Find a site</strong><p>Choose a pin or search by city, state, campus or room. Zoom in to separate nearby pins. Use the bookmark to save a site on this device.</p></div></div>
   <div class="how"><i data-i="earth"></i><div><strong>Compare the land</strong><p>Choose <b>Before</b> for the aerial image. Switch to <b>Proposal</b> or <b>Illustration</b> to see the model from the same angle.</p></div></div>
-  <div class="how"><i data-i="walk"></i><div><strong>Explore in 3D</strong><p>Choose <b>Interiors</b> to find sites with rooms. Start a tour or open a room from the site panel. Drag to look around. Select the current view name for more stops. <b>Compare</b> lets you slide between a drawing and the model.</p></div></div>
+  <div class="how"><i data-i="walk"></i><div><strong>Explore in 3D</strong><p>Open <b>Full site</b> for an overhead view of the whole model. Choose <b>Interiors</b> to find sites with rooms. Start a tour or open a room from the site panel. Drag to look around. Select the current view name for more stops. <b>Compare</b> lets you slide between a drawing and the model.</p></div></div>
   <div class="how"><i data-i="photo"></i><div><strong>Inspect a drawing</strong><p>Open the gallery and click, double-tap or pinch to zoom. Drag to pan. Choose <b>View in 3D</b> on matching images.</p></div></div>
   <div class="how"><i data-i="rotate"></i><div><strong>Move the map</strong><p>Drag to pan. Scroll or pinch to zoom. Right-drag or hold <b>⌘</b> or <b>Ctrl</b> while dragging to tilt and rotate. On touchscreens, use two fingers. Tap the compass to reset north and tilt.</p></div></div>
   <button id="shortcuts" class="helpLink"><i data-i="keys"></i>Keyboard shortcuts<i data-i="right"></i></button>
@@ -185,6 +186,7 @@
    <dt>Reset both</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd></dd>
    <dt>Switch map layers</dt><dd><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>1</kbd></dd><dt>Hide or show panel</dt><dd><kbd>,</kbd></dd>
    <dt>Close-up</dt><dd><kbd>C</kbd></dd><dt>Open tour</dt><dd><kbd>V</kbd></dd>
+   <dt>Full site</dt><dd><kbd>P</kbd></dd>
   </dl>
   <h3>3D tour</h3><dl>
    <dt>Move and look around</dt><dd><kbd>W A S D</kbd> <kbd>← ↑ ↓ →</kbd></dd><dt>Lower or raise camera</dt><dd><kbd>Q / E</kbd></dd>
@@ -228,6 +230,6 @@
 <div id="tooltip" role="tooltip" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <noscript>This atlas requires JavaScript to load the map.</noscript>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

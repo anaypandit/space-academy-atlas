@@ -21,7 +21,7 @@ const states = new Map(JSON.parse(read('states.json')).features.map(({properties
 const submissions = {
   TX: {main: 'tx', support: 'ellington'},
   FL: {main: 'fl'},
-  AZ: {main: 'mesa', option: 'flagstaff'},
+  AZ: {main: 'mesa', option: 'flagstaff', support: 'tempe'},
   PA: {main: 'pittsburgh', option: 'philadelphia', support: 'innovation'},
   CO: {main: 'springs', option: 'thirdcreek sterling heritage'},
   NV: {main: 'reno', option: 'northlv mesquite laughlin nellis'},
@@ -39,14 +39,14 @@ const submissions = {
 };
 const rendered = new Set([
   'tx', 'fl', 'mesa', 'pittsburgh', 'springs', 'reno', 'oh',
-  'ellington', 'flagstaff', 'philadelphia', 'thirdcreek'
+  'ellington', 'flagstaff', 'philadelphia', 'thirdcreek', 'tempe', 'innovation'
 ]);
 
 // Primary publication, then any additional reference or image publishers.
 const publishers = {
   TX: ['space.texas.gov', 'www.fly2houston.com'],
   FL: ['www.spaceflorida.gov', 'cdn.prod.website-files.com'],
-  AZ: ['www.arizonaspaceacademy.com', 'azgovernor.gov', 'www.novusasu.com'],
+  AZ: ['www.arizonaspaceacademy.com', 'azgovernor.gov'],
   PA: ['www.pa.gov', 'ussa.psu.edu'],
   CO: ['drive.google.com'],
   NV: ['goed.nv.gov', 'drive.google.com'],
@@ -60,7 +60,7 @@ const publishers = {
   IN: ['iedc.in.gov'],
   LA: ['www.opportunitylouisiana.gov'],
   AL: ['governor.alabama.gov'],
-  TN: ['www.tn.gov', 'www.wsmv.com']
+  TN: ['www.tn.gov', 'www.teknovation.biz']
 };
 
 // Gallery order is also the public photo index used by share links and tours.
@@ -71,12 +71,14 @@ const artwork = {
   fl: 'flpdf-img125 fl1 fl4 fl5 fl3 flpdf-img135 flpdf-img98 flpdf-img106 flpdf-img109 ' +
       'flpdf-img112 flpdf-img115 flpdf-img116 flpdf-img131 flpdf-img93 flpdf-img94',
   mesa: 'az7 az5 az6 az8 az9 az10 az11 az12 az13 az14 az1 az2 az3 az4',
+  tempe: 'az1 az2 az3 az4',
   flagstaff: 'az15 az16 az17 az18 az19',
   pittsburgh: 'origpa4 origpa5 origpa7 origpa8 pa9 origpa10 origpa11 origpa12 origpa13 origpa14 ' +
       'origpa15 origpa16 origpa17 origpa18 origpa19 origpa20 origpa21 origpa22 origpa23 origpa24 ' +
       'origpa26 origpa27 origpa28 origpa29 origpa30 origpa31 origpa32 origpa33 origpa34 pa35 pa36 ' +
       'pa-brochure-31 pa-brochure-32 pa-brochure-33 pa-brochure-34 pa-brochure-35 pa-brochure-36',
   philadelphia: 'papdf-img9 papdf-img16',
+  innovation: 'pa35 pa36',
   springs: 'aerial plan-full quad aerial-portrait phases entry courtyard operations lab observatory ' +
       'trail winter commencement plan-initial program growth-2 growth-3 growth-future access parcel ' +
       'context framework powers schriever',
@@ -86,7 +88,16 @@ const artwork = {
   reno: 'aquila-aerial aquila-legend aquila-night aquila-ceremonial aquila-classrooms aquila-research',
   oh: 'gate aerial hall lab',
   ca: 'bay',
+  moffett: 'bay',
   bridgeport: 'charles-pointe'
+};
+
+// Only the parent copy of an exterior image can point to a second site.
+// Both lounge images and the shared regional maps stay in their own galleries.
+const destinations = {
+  tx: {tx6: 'ellington', tx7: 'ellington'},
+  mesa: {az1: 'tempe', az2: 'tempe', az4: 'tempe'},
+  pittsburgh: {pa35: 'innovation', pa36: 'innovation'}
 };
 
 function checkSource(value, hosts, label) {
@@ -121,6 +132,7 @@ function checkGallery({id, code, gallery}) {
     assert.ok(photo.title?.trim() && photo.credit?.trim(), `${photo.src} missing title or credit`);
     const url = checkSource(photo.url, publishers[code], photo.src);
     if (code === 'TX') assert.equal(photo.url, byId.tx.url + '#page=' + name.slice(2), photo.src);
+    if (code === 'AZ') assert.equal(photo.url, 'https://www.arizonaspaceacademy.com/#campus', photo.src);
     if (id === 'pittsburgh' && name.startsWith('pa-brochure-')) {
       assert.equal(photo.full, `plates/pa/pa-brochure-${index}.png`);
       assert.equal(url.host, 'ussa.psu.edu');
@@ -135,8 +147,7 @@ function checkGallery({id, code, gallery}) {
       assert.equal(url.host, 'drive.google.com');
       assert.equal(url.pathname, `/file/d/${aquilaFiles[index]}/view`, photo.src);
     }
-    const airfield = id === 'tx' && (name === 'tx6' || name === 'tx7');
-    assert.equal(model, airfield ? 'ellington' : undefined, `${id} model link for ${photo.src}`);
+    assert.equal(model, destinations[id]?.[name], `${id} model link for ${photo.src}`);
     if (images.has(photo.src)) assert.deepEqual(photo, images.get(photo.src), `${photo.src} conflicting credits`);
     images.set(photo.src, photo);
   }
@@ -168,6 +179,7 @@ function checkSite(id, code, kind) {
     assert.equal(reference.pathname, proposal.pathname, id);
   }
   if (id === 'reno') assert.equal(reference.pathname, aquilaFolder);
+  if (id === 'tn') assert.equal(reference.pathname, '/tennessee-throws-its-hat-in-the-ring-for-the-u-s-space-academy/');
   checkGallery(site);
 }
 
@@ -179,28 +191,68 @@ function checkFiles(dir, expected) {
   for (const file of files) assert.ok(statSync(join(dist, file)).size > 1200, `${file} truncated`);
 }
 
-function checkHouston() {
-  const {tx, ellington} = byId;
-  // Allow the estimated sites to move within their respective campuses,
-  // while catching accidental swaps of the Houston map pins.
-  for (const [site, lon, lat] of [[tx, -95.098, 29.563], [ellington, -95.160, 29.596]]) {
-    assert.equal(site.city, 'Houston');
-    const km = Math.hypot((site.coord[0] - lon) * 97, (site.coord[1] - lat) * 111);
-    assert.ok(km < 1.5, `${site.id} pin outside its Houston campus`);
+function checkPins() {
+  // Small shifts within each campus are fine. A shared photo must never
+  // put a supporting campus at its parent's coordinates.
+  for (const [id, city, lon, lat, radius] of [
+    ['tx', 'Houston', -95.098, 29.563, 1.5],
+    ['ellington', 'Houston', -95.160, 29.596, 1.5],
+    ['mesa', 'Mesa', -111.6779, 33.2939, 1.5],
+    ['tempe', 'Tempe', -111.91431, 33.42836, .25],
+    ['pittsburgh', 'Pittsburgh', -80.235, 40.4778, 1.5],
+    ['innovation', 'Oakdale', -80.18922, 40.42477, .6],
+    ['ca', 'San Francisco', -122.45853, 37.80033, 1.5],
+    ['moffett', 'Mountain View', -122.059, 37.415, 1.5]
+  ]) {
+    const site = byId[id];
+    assert.equal(site.city, city, `${id} city`);
+    const longitudeScale = Math.round(111.32 * Math.cos(lat * Math.PI / 180));
+    const km = Math.hypot((site.coord[0] - lon) * longitudeScale, (site.coord[1] - lat) * 111);
+    assert.ok(km < radius, `${id} pin outside its ${city} campus`);
   }
+}
+
+function checkSharedGalleries() {
+  const {tx, ellington, mesa, tempe, pittsburgh, innovation, ca, moffett} = byId;
   assert.equal(ellington.url, tx.url + '#page=6');
-  // Both galleries should lead to the same apron and plan cameras, even
-  // though the airfield gallery reverses their order within the Texas PDF.
-  for (const [page, index] of [[7, 0], [6, 1]]) {
-    assert.equal(ellington.gallery[index].url, tx.url + '#page=' + page);
-    for (const [site, photo] of [[tx, page - 1], [ellington, index]]) {
+  assert.equal(ellington.gallery[0].url, tx.url + '#page=7');
+  assert.equal(ellington.gallery[1].url, tx.url + '#page=6');
+  // Image order differs between the galleries and need not match the
+  // view order. Check the photo and public stop numbers independently.
+  for (const [parent, source, local, image, stop] of [
+    [tx, 6, ellington, 0, 0], [tx, 5, ellington, 1, 1],
+    [mesa, 10, tempe, 0, 0], [mesa, 11, tempe, 1, 1], [mesa, 13, tempe, 3, 2],
+    [pittsburgh, 29, innovation, 0, 2], [pittsburgh, 30, innovation, 1, 3]
+  ]) {
+    const label = parent.gallery[source].src;
+    assert.equal(local.gallery[image].src, label, `${local.id} gallery order`);
+    for (const [site, photo] of [[parent, source], [local, image]]) {
       const match = matchPhoto(site, photo, byId);
-      assert.equal(match?.target.id, 'ellington', `${site.id} page ${page} destination`);
-      assert.equal(match.index, index, `${site.id} page ${page} stop`);
-      assert.equal(match.view, views.ellington[index], `${site.id} page ${page} camera`);
-      assert.equal(match.view.photo, index, `${site.id} page ${page} comparison`);
+      assert.equal(match?.target, local, `${site.id} ${label} destination`);
+      assert.equal(match.index, stop, `${site.id} ${label} stop`);
+      assert.equal(match.view, views[local.id][stop], `${site.id} ${label} camera`);
+      assert.equal(match.view.photo, image, `${site.id} ${label} comparison`);
+      assert.ok(!match.view.interior, `${label} must open an exterior`);
     }
-    assert.ok(views.tx.every(view => view.photo !== page - 1), `Texas page ${page} belongs at Ellington`);
+    assert.ok(views[parent.id].every(view => view.photo !== source), `${label} belongs at ${local.id}`);
+  }
+
+  // Mesa's existing lounge link and Tempe's local alias both open the
+  // same room. Returning from either one must keep the active campus.
+  assert.deepEqual(tempe.gallery[2], mesa.gallery[12], 'shared Horizon Bay lounge');
+  for (const [site, photo, stop] of [[mesa, 12, 9], [tempe, 2, 6]]) {
+    const match = matchPhoto(site, photo, byId);
+    assert.equal(match?.target, site, `${site.id} lounge destination`);
+    assert.equal(match.index, stop, `${site.id} lounge stop`);
+    assert.equal(match.view, views[site.id][stop], `${site.id} lounge camera`);
+    assert.ok(match.view.interior, `${site.id} lounge must open an interior`);
+    assert.equal(match.view.site, site.id);
+    assert.equal(match.view.photo, photo);
+  }
+  assert.equal(views.tempe[6].sourceRoom, views.mesa[9], 'Tempe lounge must reuse the Mesa room');
+  assert.deepEqual(ca.gallery[0], moffett.gallery[0], 'shared California regional map');
+  for (const site of [ca, moffett]) {
+    assert.equal(matchPhoto(site, 0, byId), null, `${site.id} regional map is reference-only`);
   }
 }
 
@@ -222,7 +274,7 @@ function checkPresets() {
   }
 }
 
-assert.equal(sites.length, 39);
+assert.equal(sites.length, 40);
 assert.equal(new Set(sites.map(s => s.code)).size, 17);
 assert.equal(new Set(sites.map(s => s.coord.join(','))).size, sites.length, 'duplicate map coordinates');
 const ids = [];
@@ -236,16 +288,17 @@ for (const [code, submission] of Object.entries(submissions)) {
 }
 assert.deepEqual(sites.map(s => s.id).sort(), ids.sort(), 'official location IDs');
 assert.deepEqual(Object.keys(descriptions).sort(), ids, 'location descriptions');
-assert.equal(sites.filter(site => site.rendered).length, 11);
+assert.equal(sites.filter(site => site.rendered).length, 13);
 const entries = sites.flatMap(site => site.gallery);
-assert.equal(entries.length, 135);
+assert.equal(entries.length, 142);
 assert.equal(images.size, 132);
 checkFiles('media', [...images.keys()]);
 checkFiles('plates', [...images.values()].map(photo => photo.full));
 checkFiles('thumb', ids.map(id => `thumb/${id}.webp`));
 checkFiles('terrain', ids.map(id => `terrain/${id}.jpg`));
 checkFiles('region', ids.flatMap(id => [`region/${id}.webp`, `region/${id}.bin`]));
-checkHouston();
+checkPins();
+checkSharedGalleries();
 checkPresets();
 console.log(`Verified ${sites.length} locations across ${Object.keys(submissions).length} state submissions, ` +
   `${rendered.size} rendered and ${sites.length - rendered.size} illustrative sites, ${sites.length * 2} presets, ` +

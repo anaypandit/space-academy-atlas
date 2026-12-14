@@ -154,11 +154,13 @@ body.fold #sidebar{transition:transform .3s var(--ease),opacity .24s,visibility 
 #placeTitle{font-size:clamp(1.5rem,1.98vw,1.86rem);line-height:1.16;text-wrap:balance}
 #placeSub{color:#bdc9d9;font-size:.98rem;line-height:1.36;margin-top:4px}
 #houston{display:flex;margin-top:16px}
-.siteActions{gap:9px;margin-top:16px}
+.siteActions{gap:7px;margin-top:16px}
+.siteActions:has(#sitePlan:not([hidden])) button{font-size:.86rem;gap:5px}
+.siteActions:has(#sitePlan:not([hidden])) svg{width:17px;height:17px}
 .siteActions button{height:45px;border-radius:13px;flex:1;white-space:nowrap;min-width:0;gap:7px}
 .siteActions svg{width:19px;height:19px}
 #interiorTour{display:none}
-#viewGallery,#interiorTour{background:#d3e6ff10;border:1px solid #e8f3ff1c}
+#viewGallery,#sitePlan,#interiorTour{background:#d3e6ff10;border:1px solid #e8f3ff1c}
 #viewGallery:hover{background:#c2dbfc20}
 .scroll{padding:1px var(--gap) 24px}
 #detailsBody{scroll-behavior:smooth}
@@ -408,6 +410,7 @@ dialog::backdrop{background:#02071283;backdrop-filter:blur(4px)}
  body:not(.full) :is(.filters,.listHead,#list,#detailsBody){visibility:hidden;pointer-events:none}
  body:not(.full) .filters{display:none}
  #interiorTour:not([hidden]){display:flex}
+ .siteActions:has(#interiorTour:not([hidden])):has(#sitePlan:not([hidden])) button{flex-direction:column;gap:2px;font-size:.75rem;line-height:1.1}
  .siteActions:has(#interiorTour:not([hidden])){gap:6px}
  .siteActions:has(#interiorTour:not([hidden])) button{font-size:.86rem;gap:5px;padding-inline:4px}
  .siteActions:has(#interiorTour:not([hidden])) button svg{width:16px;height:16px}
@@ -625,3 +628,15 @@ dialog::backdrop{background:#02071283;backdrop-filter:blur(4px)}
 #compareStudy:focus-visible,#chooseView:focus-visible{outline-offset:-3px}
 #map canvas:focus:not(:focus-visible){outline:none}
 #sidebar .moreRooms summary{color:var(--accent)}
+
+#tour.overhead #look{cursor:grab}
+#tour.overhead #look:active{cursor:grabbing}
+@media (max-width:375px),(max-height:485px){
+ .siteActions:has(#sitePlan:not([hidden])) button{font-size:.78rem}
+ .siteActions:has(#sitePlan:not([hidden])) button svg{display:none}
+ .siteActions:has(#interiorTour:not([hidden])):has(#sitePlan:not([hidden])) button{font-size:.71rem}
+}
+@media (max-width:340px){
+ .siteActions:has(#sitePlan:not([hidden])){gap:4px}
+ .siteActions:has(#interiorTour:not([hidden])):has(#sitePlan:not([hidden])) button{padding-inline:1px;font-size:.67rem}
+}
