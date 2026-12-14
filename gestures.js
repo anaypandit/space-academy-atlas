@@ -1,82 +1,131 @@
-// Like holding Command over a globe, dragging always pivots around the grabbed point.
-export function attachGestures(map,interrupt){
+const radians=Math.PI/180;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// Coordinates are in the flat Mercator frame used by the satellite map.
+// d is the distance along the optical axis to the selected roof or the ground.
+// Keeping d fixed prevents the anchor from rushing toward the camera as it tilts.
+export function makeOrbit(map,x,y,width,height,pick){
+ const M=maplibregl.MercatorCoordinate;
+ const pitch=map.getPitch(),bearing=map.getBearing(),zoom=map.getZoom();
+ const f=.5*height/Math.tan(map.getVerticalFieldOfView()*radians*.5);
+ const D=f/(512*2**zoom),theta=pitch*radians;
+ const u=(x-width/2)/f,v=(y-height/2)/f;
+ const surface=pick?.(x/width,y/height);
+ const anchor=surface||M.fromLngLat(map.unproject([x,y]));
+ const altitude=anchor.z||0;
+ const depth=(D*Math.cos(theta)-altitude)/(Math.cos(theta)+v*Math.sin(theta));
+ const min=map.getMinZoom(),max=map.getMaxZoom();
+ // A point in the last few pixels of the horizon can be hundreds of km away.
+ // In that case use the ground beneath the center of the lens as a stable pivot.
+ if((depth<=0||!Number.isFinite(depth)||depth>D*3.5)&&y!==height/2)
+  return makeOrbit(map,width/2,height/2,width,height);
+ const limit=map.getMaxPitch();
+ const solve=(bearing,angle)=>{
+  const pitch=clamp(angle,0,limit),a=pitch*radians,b=bearing*radians;
+  const cosine=Math.cos(a),sine=Math.sin(a);
+  const next=Math.max(1e-12,(altitude+depth*(cosine+v*sine))/cosine);
+  const z=clamp(Math.log2(f/(512*next)),min,max);
+  const distance=f/(512*2**z);
+  const range=(distance*cosine-altitude)/Math.max(.0001,cosine+v*sine);
+  const dx=u*range,dy=distance*sine+(v*cosine-sine)*range;
+  const center=new M(anchor.x-dx*Math.cos(b)+dy*Math.sin(b),anchor.y-dx*Math.sin(b)-dy*Math.cos(b));
+  return {center:center.toLngLat(),zoom:z,bearing,pitch}
+ };
+ return {x,y,bearing,pitch,limit,solve}
+}
+
+export function attachGestures(map,interrupt,pick){
  const surface=map.getCanvasContainer();
  const pivot=document.createElement('div');
  pivot.id='pivot';pivot.hidden=true;surface.appendChild(pivot);
- let grab=null,frame=0;
- const listen=(event,fn)=>window.addEventListener(event,fn,true);
- const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
- const pitchLimit=angle=>clamp(angle,0,map.getMaxPitch());
- const velocity=(current,previous,ms)=>clamp((current-previous)/Math.max(10,ms),-1.3,1.3);
+ let grab=null,frame=0,blockClick=false;
  function release(){
-  grab=null;pivot.hidden=true;surface.classList.remove('inspecting');
+  const id=grab?.id;grab=null;
   cancelAnimationFrame(frame);frame=0;
-  window.removeEventListener('mousemove',move,true);
-  window.removeEventListener('mouseup',end,true);
-  window.removeEventListener('keydown',cancel,true);
+  pivot.hidden=true;surface.classList.remove('inspecting');
+  if(id!=null&&surface.hasPointerCapture?.(id))surface.releasePointerCapture(id);
+  window.removeEventListener('pointermove',move,true);
+  window.removeEventListener('pointerup',end,true);
+  window.removeEventListener('pointercancel',cancelPointer,true);
+  window.removeEventListener('keydown',cancelKey,true);
   window.removeEventListener('blur',release,true)
  }
- function cancel(e){
+ function cancelKey(e){
   if(e.key==='Escape'){e.stopImmediatePropagation();release()}
  }
+ function cancelPointer(e){if(e.pointerId===grab?.id)release()}
  function render(){
   frame=0;
-  if(!grab)return;
-  const {start,bearing,pitch,dx,dy,offset}=grab;
-  map.easeTo({
-    center:start,offset,bearing:bearing-dx*.32,
-    pitch:pitchLimit(pitch-dy*.265),duration:0,animate:false
-  })
+  if(!grab?.orbit)return;
+  map.jumpTo(grab.orbit.solve(grab.bearing,grab.pitch))
  }
- function move(e){
-  if(!grab)return;
-  if(e.buttons===0){release();return}
-  e.preventDefault();e.stopImmediatePropagation();
-  const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
-  if(!grab.dragged&&Math.hypot(dx,dy)<3)return;
-  let t=performance.now(),dt=t-grab.time;
-  const decay=dt>65?0:.42;
-  grab.vx=grab.vx*decay+velocity(dx,grab.dx,dt)*(1-decay);
-  grab.vy=grab.vy*decay+velocity(dy,grab.dy,dt)*(1-decay);
-  grab.dx=dx;grab.dy=dy;grab.time=t;
-  grab.dragged=true;pivot.hidden=false;
+ function update(e){
+  const g=grab,dist=Math.hypot(e.clientX-g.x,e.clientY-g.y);
+  g.furthest=Math.max(g.furthest,dist);
+  if(!g.orbit){
+   if(dist<3)return;
+   g.orbit=makeOrbit(map,g.px,g.py,g.width,g.height,pick);
+   g.bearing=g.orbit.bearing;g.pitch=g.orbit.pitch;
+   pivot.style.left=g.orbit.x+'px';pivot.style.top=g.orbit.y+'px';pivot.hidden=false;
+  }
+  // Work incrementally so reversing direction at a pitch limit has no dead travel.
+  const dx=e.clientX-g.prevX,dy=e.clientY-g.prevY;
+  g.prevX=e.clientX;g.prevY=e.clientY;
+  if(!dx&&!dy)return;
+  g.bearing-=dx*.29;
+  g.pitch=clamp(g.pitch-dy*.225,0,g.orbit.limit);
   if(!frame)frame=requestAnimationFrame(render)
  }
- function end(e){
-  if(!grab||e.button!==grab.button)return;
+ function move(e){
+  if(!grab||e.pointerId!==grab.id)return;
+  if(!e.buttons){release();return}
   e.preventDefault();e.stopImmediatePropagation();
-  const {dragged,start,offset,vx,vy,time,clickZoom,button}=grab;
+  update(e)
+ }
+ function end(e){
+  if(!grab||e.pointerId!==grab.id||e.button!==grab.button)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  update(e);
+  const g=grab;
   if(frame){cancelAnimationFrame(frame);render()}
   release();
-  if(!dragged){
-   if(clickZoom)map.easeTo({center:start,zoom:Math.min(map.getMaxZoom(),map.getZoom()+1),duration:430});
-   else if(button===1)map.easeTo({center:start,duration:300});
-   return
+  if(!g.orbit&&g.furthest<2&&performance.now()-g.began<330){
+   const point=map.unproject([g.px,g.py]);
+   if(g.zoom)map.easeTo({around:point,zoom:Math.min(map.getMaxZoom(),map.getZoom()+1),duration:325});
+   else if(g.button===1)map.easeTo({center:point,duration:300})
   }
-  // A stationary release should never move further. Carry the last short flick only.
-  const weight=clamp(1-(performance.now()-time)/73,0,1);
-  const speed=Math.hypot(vx,vy)*weight;
-  if(speed<.125||window.matchMedia?.('(prefers-reduced-motion:reduce)').matches)return;
-  const duration=clamp(112+speed*90,140,245);
-  map.easeTo({center:start,offset,bearing:map.getBearing()-vx*weight*duration*.081,
-   pitch:pitchLimit(map.getPitch()-vy*weight*duration*.058),
-   duration,easing:t=>1-(1-t)**4});
  }
- surface.addEventListener('mousedown',e=>{
-  if(!(e.button===1||e.button===0&&(e.metaKey||e.ctrlKey||e.shiftKey))||e.target.closest('button,a'))return;
+ surface.addEventListener('pointerdown',e=>{
+  blockClick=false;
+  if(e.pointerType==='touch'||e.isPrimary===false||e.target.closest('button,a'))return;
+  if(!(e.button===1||e.button===0&&(e.metaKey||e.ctrlKey||e.shiftKey)))return;
   e.preventDefault();e.stopImmediatePropagation();release();interrupt();map.stop();
+  blockClick=true;
   map.getCanvas().focus({preventScroll:true});
-  const rect=surface.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
-  grab={x:e.clientX,y:e.clientY,start:map.unproject([x,y]),offset:[x-rect.width/2,y-rect.height/2],
-    button:e.button,clickZoom:e.metaKey||e.ctrlKey,time:performance.now(),vx:0,vy:0,dx:0,dy:0,
-    bearing:map.getBearing(),pitch:map.getPitch(),dragged:false};
-  pivot.style.left=x+'px';pivot.style.top=y+'px';
+  // The MapLibre container has absolutely positioned children and can have zero height.
+  const box=map.getCanvas().getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  grab={id:e.pointerId,button:e.button,zoom:e.metaKey||e.ctrlKey,
+   x:e.clientX,y:e.clientY,prevX:e.clientX,prevY:e.clientY,furthest:0,began:performance.now(),
+   px:e.clientX-box.left,py:e.clientY-box.top,width:box.width,height:box.height};
   surface.classList.add('inspecting');
-  listen('mousemove',move);listen('mouseup',end);listen('keydown',cancel);listen('blur',release)
+  if(surface.setPointerCapture&&surface.ownerDocument?.hasFocus()){
+   try{surface.setPointerCapture(e.pointerId)}catch{/* Window listeners still cover the map. */}
+  }
+  window.addEventListener('pointermove',move,true);
+  window.addEventListener('pointerup',end,true);
+  window.addEventListener('pointercancel',cancelPointer,true);
+  window.addEventListener('keydown',cancelKey,true);
+  window.addEventListener('blur',release,true)
  },true);
- surface.addEventListener('contextmenu',e=>{
-  if(grab||e.ctrlKey||e.metaKey){e.preventDefault();e.stopImmediatePropagation()}
- },true);
+ surface.addEventListener('lostpointercapture',cancelPointer,true);
+ surface.addEventListener('wheel',()=>{if(grab)release()},{capture:true,passive:true});
+ for(let event of ['mousedown','dblclick','click','contextmenu','auxclick']){
+  surface.addEventListener(event,e=>{
+   if(grab||blockClick||event==='contextmenu'&&(e.ctrlKey||e.metaKey)){
+    e.preventDefault();e.stopImmediatePropagation()
+   }
+  },true)
+ }
  return release
 }
 
