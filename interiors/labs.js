@@ -125,12 +125,12 @@ function workshop(api,seed){
   const {box}=frame(x,y,z,a);
   box(0,0,w,.48,0,2.4,0x887d70);
   for(let i=0;i<5;i++){
-   box(0,.27,w,.07,.08+i*.46,.395,0x4f453d);
-   box(0,.31,w,.11,.05+i*.46,.04,steel,7);
+   box(0,.27,w-.019,.07,.08+i*.46,.395,0x4f453d);
+   box(0,.31,w+.004,.11,.05+i*.46,.04,steel,7);
    let t=.16;
    while(t<w-.3){
     const b=.11+rand()*.18;
-    box(t-w/2+b/2,.34,b,.143,.09+i*.46,.2+rand()*.167,pick([white,0x607484,0x9a674b,0x7d868c,0xb79762,0x463e39]),9,0,true);t+=b+.035
+    box(t-w/2+b/2,.34,b,.143,.088+i*.46,.2+rand()*.167,pick([white,0x607484,0x9a674b,0x7d868c,0xb79762,0x463e39]),9,0,true);t+=b+.035
    }
   }
  }
@@ -250,7 +250,7 @@ function workshop(api,seed){
   const {box,tube}=frame(x,y,.009,a),run=n*.279;
   for(let i=0;i<n;i++){
    box(0,-.279*i,1.72,.296,height*(i+1)/n-.08,.08,0xcfcbc2,9,0,true);
-   box(0,-.279*i+.135,1.72,.033,height*(i+1)/n-.065,.041,0x766953,7)
+   box(0,-.279*i+.135,1.705,.033,height*(i+1)/n-.065,.041,0x766953,7)
   }
   for(let i of [-1,1]){
    tube(.796*i,.073,.043,.796*i,-run,height-.09,.091,0x47494c,7,5);
@@ -375,7 +375,7 @@ function ohio(api){
   const g=frame(left,north(left),0,along);
   for(let i=0;i<23;i++){
    const t=i/23;
-   g.box(length*.5,-22,length+147,.2,i*1.5,1.506,mix(0xffbf60,0xa09bb6,Math.sqrt(t)),18)
+   g.box(length*.5,-22,length+147,.2,i*1.5,1.5,mix(0xffbf60,0xa09bb6,Math.sqrt(t)),18)
   }
   for(let j=0;j<68;j++){
    const t=length*rand();
@@ -922,7 +922,7 @@ function colorado(api){
     const {box}=frame(x,y,0,a);
     box(0,.039,L,.077,0,.139,0x646261,7);
     for(let z of [3.244,6.097,8.105]){
-     box(0,.029,L,.077,z,.118,0x5e5a51,7);
+     box(0,.029,L-.034,.077,z,.118,0x5e5a51,7);
      box(0,.169,L,.313,z+.08,.054,steel,7,0,true);
      box(0,.16,L-.212,.194,z+.032,.057,ice,10,0,true)
     }

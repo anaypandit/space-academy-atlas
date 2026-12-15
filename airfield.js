@@ -1,11 +1,11 @@
-import {terminal} from './airfield-terminal.js?v=8';
-import {apron} from './airfield-apron.js?v=8';
-import {aircraft} from './airfield-aircraft.js?v=8';
-import {gardens} from './airfield-gardens.js?v=8';
-import {parking} from './airfield-parking.js?v=8';
-import {east} from './airfield-east.js?v=8';
-import {west} from './airfield-west.js?v=8';
-import {perimeter} from './airfield-perimeter.js?v=8';
+import {terminal} from './airfield-terminal.js?v=9';
+import {apron} from './airfield-apron.js?v=9';
+import {aircraft} from './airfield-aircraft.js?v=9';
+import {gardens} from './airfield-gardens.js?v=9';
+import {parking} from './airfield-parking.js?v=9';
+import {east} from './airfield-east.js?v=9';
+import {west} from './airfield-west.js?v=9';
+import {perimeter} from './airfield-perimeter.js?v=9';
 
 // Plate 6 gives a common plan, plate 7 an independent view of the volumes.
 // Tie the drawing to the north–south strip and the southern taxiway using
@@ -46,7 +46,7 @@ function pavement({T, tri, slab, link, withFinish, disk, marks, rnd}) {
  // All taxi curves share the same outline with the adjoining turf. The
  // western strip and its connecting pavement are completed in west().
  patch([[845,554],[964,434],[1102,471],[1318,251],[1546,472],[1496,527],[1462,588],[1448,665],[1448,1250],[846,1250]],2,0x778454,.106);
- patch([[849,987],[1204,915],[1448,908],[1448,1246],[850,1246]],2,0x73804c,.12);
+ patch([[849,987],[1204,915],[1448,908],[1448,1246],[956,1246],[905,1233],[850,1233]],2,0x73804c,.12);
  patch([
   [848,974],[964,974],...bend([972,974],[1026,974],[1026,920]),[1026,603],
   ...bend([1026,603],[1026,566],[1000,536]),[932,467],[956,438],
@@ -106,7 +106,7 @@ function pavement({T, tri, slab, link, withFinish, disk, marks, rnd}) {
  patch([[845,1057],...bend([845,1057],[845,1014],[886,1014]),
    [1101,1014],[1107,1213],[845,1213]],2,0x788448,.169);
  patch([[845,1207],[1106,1207],[1116,1216],[1431,1217],
-   [1431,1247],[845,1247]],2,0x768246,.17);
+   [1431,1247],[956,1247],[905,1234],[845,1234]],2,0x768246,.17);
  // The two tall, curved returns appear white in plan. Keep a dark
  // narrow expansion joint between each stripe and the grass.
  for(const path of [
@@ -125,12 +125,10 @@ function pavement({T, tri, slab, link, withFinish, disk, marks, rnd}) {
   withFinish(9,()=>disk(x,y,.23,.23,base,.17,0x3e4850,0,0x8d8f88,8));
   withFinish(10,()=>disk(x,y,.115,.115,.31,.11,0xc8ddfe,0,0xc8ddfe,8));
  }
- strip([[846,1217],[1103,1217],[1133,1226],[1145,1252]],6,.18,0xa69d85);
- strip([[845,1260],[1395,1262],[1905,1262]],27,.109,0x535c38,2);
- strip([[845,1260],[1395,1262],[1905,1262]],18,.12,0x344f4e,5);
+
  for(let j=0;j<126;j++){
   const x=863+rnd()*200,y=1037+rnd()*160,dx=rnd()*11,dy=rnd()*1.18;
-  withFinish(2,()=>slab(...xy(x,y),dx,dy,.171,0,j%2?0x82905a:0x697842,rnd()*.1))
+  withFinish(2,()=>slab(...xy(x,y),dx,dy,j%2?.173:.177,0,j%2?0x82905a:0x697842,rnd()*.1))
  }
  // Roadside planting and the return from the passenger drop-off.
  strip([[1348,790],[1459,790]],39,.151,0xc2ac99,3);
@@ -158,7 +156,7 @@ function apronTracks({T,quad,withFinish},{offset}) {
   const bend=new T.CubicBezierCurve(...points.map(p=>new T.Vector2(...p)));
   const n=Math.max(14,Math.ceil(bend.getLength()/3.5));
   const path=bend.getSpacedPoints(n).map(p=>[p.x,p.y]);
-  for(const [d,w,intensity] of [[-3.2,.76,.79],[-2.08,1,.95],[1.47,.93,.84],[2.23,.62,.58]]) {
+  for(const [d,w,intensity] of [[-3.2,.76,.79],[-2.08,1,.95],[1.47,.93,.84],[2.32,.62,.58]]) {
    const a=offset(path,d-w*width/2),b=offset(path,d+w*width/2);
    const point=p=>[...xy(...p),depth];
    for(let i=0;i<n;i++){
@@ -182,6 +180,12 @@ function apronTracks({T,quad,withFinish},{offset}) {
 export function airfield(api, {positions, panes, trees, gardens:plants, signs}) {
  pavement(api);
  const land=east(api);
+ // The two culvert mouths share a centerline. Miter both shores at each
+ // bend, following the brief offset visible on the south side of plate 6.
+ const canal=[[845.25,1249],[907,1249],[967,1262],[1905,1262]];
+ land.ribbon(canal,-13.5,13.5,.111,0x535c38,2);
+ land.ribbon(canal,-9,9,.12,0x344f4e,5);
+ land.ribbon([[845.25,1216],[1103,1216],[1133,1226],[1143,1246]],-3,3,.18,0xa69d85);
  apronTracks(api,land);
  terminal(api);
  apron(api);

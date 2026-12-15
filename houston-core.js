@@ -97,7 +97,7 @@ function bridge(api){
     const a=well*j/12,b=well*(j+1)/12;
     const arch=x=>8.74+4.05*(1-(x/well)**2);
     const hood=x=>14.98+4.08*(1-(x/well)**2);
-    const p=(x,z,t=0)=>point(x,y+t*dir,z);
+    const p=(x,z,t=0)=>point(x,y+(t-.035)*dir,z);
     withFinish(15,()=>{
      quad(p(a,hood(a)),p(b,hood(b)),p(b,cap(b,y)-.63),p(a,cap(a,y)-.63),stone);
      quad(p(a,arch(a)),p(b,arch(b)),p(b,15.32),p(a,15.32),stone);
@@ -390,7 +390,7 @@ function entrance(api){
     withFinish(15,()=>{
      for(const t of [y,r])quad(a.outside(t),b.outside(t),b.inside(t),a.inside(t),0xd7d7d1);
      quad(a.outside(y),b.outside(y),b.outside(r),a.outside(r),0xe9e4db);
-     quad(a.inside(y),b.inside(y),b.inside(r),a.inside(r),0xbba27f)
+     quad(a.inside(y),b.inside(y),b.inside(r+.38),a.inside(r+.38),0xbba27f)
     });
     quad(a.inside(y+.016),b.inside(y+.016),b.inside(y+.016,.16),a.inside(y+.016,.16),0xb18a61);
     quad(a.inside(r+.38),b.inside(r+.38),b.inside(r),a.inside(r),0xffc060);

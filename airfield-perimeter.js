@@ -11,6 +11,7 @@ export function perimeter(api, land) {
   const path=(points,width=5,z=.145)=>strip(rounded(points,12),width,z,walk,3);
   function bays(x,y,a,n,rate,width=3.7) {
     const s=atelier(...xy(x,y),a*rad);
+    land.reserve(...xy(x,y),(width*n+1)*u,9*u,a*rad);
     ground(x,y,width*n+1,9,a,.154,0x827e7b);
     for(let i=0;i<=n;i++){
       const dx=width*(i-.5*n)*u;
@@ -20,7 +21,7 @@ export function perimeter(api, land) {
   }
   function bank(path,d,height=1) {
     const center=offset(path,d);
-    strip(center,4.2,.184,0x637139,2);
+    strip(center,4.2,.1215,0x637139,2);
     hedge(center,3.8,height);
   }
   function trees(x,y,w,d,count,size=1.1){
@@ -33,7 +34,10 @@ export function perimeter(api, land) {
   // The court beside the canal appears as lawn in the plan, but plate 7
   // shows two facing rows of offices and service parking between them.
   const courts=[[1717,491,45,72,47],[1790,558,45,69,43],[1769,410,45,80,34]];
-  for(const [x,y,a,w,d] of courts)ground(x,y,w,d,a,.128,0x827979);
+  for(const [x,y,a,w,d] of courts){
+    land.reserve(...xy(x,y),w*u,d*u,a*rad);
+    ground(x,y,w,d,a,.128,0x827979);
+  }
   for(const [x,y,count,r] of [[1708,499,16,.48],[1728,480,16,.64],
     [1779,570,15,.45],[1793,556,14,.43],[1767,425,14,.48]])bays(x,y,45,count,r);
   for(const p of [[[1687,373],[1765,450],[1838,522]],[[1656,401],[1718,491],[1790,558],[1849,624]],
@@ -43,6 +47,7 @@ export function perimeter(api, land) {
     [[1623,520],[1656,549]],[[1709,607],[1743,641]]])bank(p,0,1.12);
   // The low orange-roofed annex sits just outside the stepped main roof.
   warehouse(2026,318,61,23,45,4.6,0xcc7453,false,'gable');
+  land.reserve(...xy(1998,351),119*u,125*u,45*rad);
   ground(1998,351,119,125,45,.122,0x968c82);
   path([[1942,298],[1961,273],[2006,269],[2077,345]],7.7);
   bays(1938,382,45,10,.51);
@@ -50,6 +55,7 @@ export function perimeter(api, land) {
   // Facing lots, courtyard clusters and the short paths between them.
   for(const [x,y,w,d,heading] of [[1973,591,82,26,45],[2136,520,66,29,45],
       [2195,579,100,24,45],[2110,641,54,35,45],[2265,549,63,30,45]]){
+    land.reserve(...xy(x,y),w*u,d*u,heading*rad);
     ground(x,y,w,d,heading,.123,0xa69d8e);
   }
   path([[1924,594],[2004,678],[2030,704],[2113,703],[2165,641],[2249,552],[2260,528]],8.5);
@@ -69,7 +75,7 @@ export function perimeter(api, land) {
   // treatment ponds are clipped by the top and right edges of plate 6.
   area([[1917,146],[2116,-42],[2580,-42],[2605,141],[2214,692],[2135,757],
     [1917,724]],.104,green);
-  area([[2264,595],[2604,115],[2676,162],[2676,704],[2516,668],[2329,752],[2199,759]],.104,0x76894c);
+  area([[2264,595],[2604,115],[2676,162],[2676,704],[2516,668],[2329,752],[2199,759]],.109,0x76894c);
   const northLink=[[2152,333],[2423,59]];
   road(northLink,26,.137,(x,y)=>x<2176||x>2407);
   road([[2151,383],[2320,498]],25,.143,x=>x<2179||x>2301);
@@ -95,18 +101,38 @@ export function perimeter(api, land) {
     [[2194,107],[2202,94],[2315,29],[2360,8],[2381,11],[2392,34],[2387,48],
      [2258,182],[2246,173]]
   ];
-  for (const poly of cells)basin(poly);
+  for (const poly of cells)basin(poly,1.8,3.15);
   const island=atelier(...xy(2272,116),-.66);
   withFinish(2,()=>disk(...xy(2272,116),12.3,7.4,.12,.76,0x908275,-.73,green,24));
   withFinish(3,()=>island.pad(0,0,7,4,.897,0xc4b899));
-  for (const [x,y] of [[2266,118],[2276,113],[2274,121],[2266,123],[2281,109]])tree(...xy(x,y),.49);
+  for (const [x,y] of [[2261,118],[2275,106],[2275,123],[2265,126],[2284,111]])tree(...xy(x,y),.49);
   for(const p of [[[1981,169],[2056,114],[2171,45],[2258,-9]],[[2006,222],[2080,310]],
     [[2171,292],[2240,223]],[[2268,194],[2399,64]],[[1982,249],[2060,326]]]){
     avenue(p,10,.56,2.6);bank(p,0,.96);
   }
   path([[1988,176],[2148,75],[2348,-28]],8);
-  for(const p of [[[2000,223],[2067,305]],[[2176,289],[2244,218]],
-    [[2206,107],[2183,144],[2129,210],[2094,299]],[[2034,186],[2155,268]]])path(p,3.5);
+  // Carry the two center paths on the berm crests between the ponds.
+  // A path at lawn elevation disappears under the banks, then reappears
+  // as disconnected slivers in the water.
+  function crest(nodes) {
+    const line=rounded(nodes,6);
+    const left=offset(line,-1.75),right=offset(line,1.75);
+    land.reservePath(line,3.5);
+    const row=(i,z)=>[left[i],right[i]].map(p=>[...xy(...p),z]);
+    const rim=i=>row(i,i===0||i===line.length-1 ? .148 : .708);
+    withFinish(3,()=>{
+      for(let i=1;i<line.length;i++){
+        const a=rim(i-1),b=rim(i),c=row(i-1,.11),d=row(i,.11);
+        quad(a[0],a[1],b[1],b[0],walk);
+        for(let j=0;j<2;j++){
+          quad(c[j],a[j],b[j],d[j],0x9a8e73);
+        }
+      }
+    });
+  }
+  for(const p of [[[2000,223],[2067,305]],[[2176,289],[2244,218]]])path(p,3.5);
+  crest([[2012,161],[2042,182],[2079,209],[2117,226],[2143,244],[2169,260],[2179,271],[2187,280]]);
+  crest([[2178,60],[2186,105],[2199,145],[2161,186],[2135,218],[2117,226],[2103,269],[2094,294],[2080,304]]);
   // North district offices, plant rooms and surface parking.
   const northeast=[
     [2223,371,55,29,43,4.5,'offset'],[2266,324,68,39,43,5.1,'bars'],
@@ -117,6 +143,7 @@ export function perimeter(api, land) {
     [2535,27,80,35,-46,5.4,'long'],[2612,79,74,37,38,4.8,'gable']
   ];
   for(const [x,y,w,d,a,h,shape] of northeast){
+    land.reserve(...xy(x,y),(w+18)*u,(d+19)*u,a*rad);
     ground(x,y,w+18,d+19,a,.128,0xb1a697,3);
     warehouse(x,y,w,d,a,h,a===43?0xb69685:shape==='drum'?0xe2d4bb:0xc2bab1,false,shape);
   }
@@ -138,7 +165,7 @@ export function perimeter(api, land) {
   warehouse(1686,63,42,42,44,4.8,0xd7cbbb,false,'paired');
   warehouse(1740,9,84,64,44,5.5,0xd1cdc3,false,'paired');
   area([[1863,-29],[1910,-29],[1914,114],[1863,148]],.118,0x697841,2);
-  area([[1870,-29],[1905,-29],[1905,152],[1874,176]],.12,0x475859,5);
+  area([[1870,-29],[1905,-29],[1905,140],[1878,161]],.12,0x344f4e,5);
   bank([[1920,-25],[1920,112]],0,1.48);
   avenue([[1926,-24],[1926,121]],13,.63,2);
   for (const [x,y,n,a] of [[1483,305,17,44],[1411,271,12,-45],[1735,219,12,-45],
@@ -152,7 +179,7 @@ export function perimeter(api, land) {
   bays(1514,730,8,5,.44);
   bays(1514,814,45,5,.43);
   bays(1551,763,44,8,.48);
-  for(const [x,y,a] of [[1497,768,17],[1524,808,45],[1511,833,54],[1498,842,30],
+  for(const [x,y,a] of [[1497,754,17],[1524,808,45],[1511,833,54],[1498,842,30],
     [1532,764,89],[1592,759,58],[1636,801,47],[1653,831,-46],[1529,1091,0],
     [1596,1117,45],[1643,1120,45],[1527,1173,90],[1528,1210,90],[1502,1213,90],
     [1461,1111,180],[1461,1195,0],[1471,1228,0],[1524,943,53],
@@ -165,7 +192,7 @@ export function perimeter(api, land) {
   const loading=atelier(...xy(1578,658),44*rad);
   for(const k of [-1,1]){
     loading.box(0,k*46.7*u,114*u,.36,5.03,.39,0xb3a694);
-    for(let j=-4;j<=4;j++)loading.box(j*7.18,k*46.8*u,.23,.41,.3,5.12,0xd9cdba);
+    for(let j=-4;j<=4;j++)loading.box(j*7.18,k*46.8*u,.23,.41,.3,5.11,0xd9cdba);
   }
   // Berm vegetation and a short overflow structure on the north reservoir.
   for(const p of [[[1649,884],[1757,778],[1831,777],[1841,798],[1842,994]],
@@ -175,21 +202,24 @@ export function perimeter(api, land) {
     [[1914,609],[1914,707]],[[1860,755],[1859,1229]],[[1913,756],[1913,1228]]])bank(p,0,1.06);
   const outlet=atelier(...xy(1804,809),-Math.PI/4);
   withFinish(9,()=>{
-    outlet.box(0,0,22,3,.12,.98,0x827c70,0xb4ac9a);
-    for(const k of [-1,1])outlet.box(0,k*1.46,22,.29,1.10,.44,0xb9ac96);
+    // Continue to the retaining wall, rather than stopping in open water.
+    outlet.box(3.1,0,28.2,3,.12,.98,0x827c70,0xb4ac9a);
+    for(const k of [-1,1])outlet.box(3.1,k*1.46,28.2,.29,1.10,.44,0xb9ac96);
   });
   withFinish(13,()=>outlet.box(-11,0,.08,2.4,.13,.77,0x263f4c));
   // Fine diagonal greenway behind the triangular basin, then the wooded
   // drainage ditch parallel to the main boulevard.
-  const embankment=rounded([[1936,1236],[2168,938],[2358,696],[2647,550]],32);
-  const ditch=rounded([[1877,1261],[2442,1261],[2503,1256],[2626,1171]],42);
+  const embankment=rounded([[1936,1243],[2168,938],[2358,696],[2440,651],[2546,644],[2567,645]],32);
+  const ditch=rounded([[1905,1262],[2442,1262],[2503,1256],[2626,1171]],42);
   area([[1920,743],[2244,731],[2454,521],[2664,469],[2664,1222],[2451,1320],[1881,1337]],.098,0x73814a);
   strip(embankment,29,.119,0x817737,2);
   path(embankment,4.7);
-  strip(ditch,33,.111,0x50613b,2);
-  strip(ditch,16.8,.12,0x344f4e,5);
-  path(offset(ditch,-18),3.5);
-  path(offset(ditch,19),3.7);
+  strip(ditch,27,.111,0x535c38,2);
+  strip(ditch,18,.12,0x344f4e,5);
+  // Join the upper trail to the diagonal greenway and the lower one to
+  // the service court, without sending either path into the canal.
+  path([[1936,1243],...offset(ditch,-19).slice(1)],3.5);
+  path([[1719,1342],[1719,1281],...offset(ditch,19)],3.7);
   for(const p of [[[1963,1235],[2200,943],[2492,556]],[[1918,1234],[2416,1242],[2502,1223]],
     [[1870,1290],[2390,1286],[2499,1290]],[[1949,1233],[2241,802]],
     [[2197,1237],[2294,1138],[2630,895]],[[2221,993],[2540,672]]]){
@@ -205,7 +235,7 @@ export function perimeter(api, land) {
   // Dry grass beyond the south drain conceals the earlier construction
   // visible on the aerial beneath the track and the service yard.
   area([[1434,1273],[2506,1268],[2620,1195],[2673,1230],[2675,2199],
-    [2120,2198],[1582,2028],[1432,1628]],.098,0x83914e,6);
+    [2120,2198],[1582,2028],[1432,1628]],.101,0x83914e,6);
   area([[1787,1562],[1964,1292],[2139,1463],[2470,1843],[2095,2071],
     [1971,1932]],.102,0x85924d,6);
   area([[2093,1297],[2505,1269],[2667,1224],[2664,1783],[2531,1743],[2251,1412]],
@@ -215,7 +245,8 @@ export function perimeter(api, land) {
   const yard=[[1644,1407],[1644,1341],[1663,1327],[1755,1348],[1771,1389],
     [1757,1430],[1703,1463],[1657,1446]];
   area(yard,.131,0xbdb2a3,3);
-  path([[1640,1400],[1679,1417],[1701,1436],[1842,1322],[1949,1308]],8);
+  land.reserve(...xy(1703,1387),120*u,80*u);
+  path([[1663,1376],[1663,1412],[1714,1409],[1764,1384],[1782,1394],[1815,1374],[1842,1322],[1923,1309]],8);
   for(const [x,y,a,n,r] of [[1705,1348,13,20,.81],[1713,1363,13,20,.65],
      [1652,1377,91,9,.72],[1751,1408,-31,6,.48]])bays(x,y,a,n,r);
   warehouse(1714,1434,31,21,-38,5.1,0xd9d3bf,false,'gable');
@@ -229,7 +260,7 @@ export function perimeter(api, land) {
   }
   const access=rounded([[1466,1291],[1469,1356],[1497,1431],[1482,1558],[1435,1666]],48);
   road(access,31.4,.176,(_,y)=>y<1324||Math.abs(y-1468)<12);
-  const southRoad=rounded([[1493,1468],[1613,1564],[1818,1690],[1879,1734]],39);
+  const southRoad=rounded([[1493,1468],[1613,1564],[1818,1690],[1894,1734]],39);
   strip(southRoad,11,.182,0xaa9c81);
   avenue(offset(southRoad,9),12,.68,9);
   const hx=2005,hy=1745,center=xy(hx,hy);
@@ -242,28 +273,34 @@ export function perimeter(api, land) {
     return [1779+76*Math.cos(a),1935+65*Math.sin(a)];
   });
   basin(reservoir);
-  const spillway=[[1923,1821],[1861,1847],[1828,1877]];
+  const spillway=[[1923,1821],[1861,1847],[1821,1881]];
+  // The inlet meets the lip of the circular reservoir.
+  const inlet=atelier(...xy(1825,1879),-.75);
+  withFinish(3,()=>inlet.box(0,0,8.2,3.9,.12,.57,0x908375,0xb8ac98));
   strip(spillway,12,.118,0x5d6433,2);
-  strip(spillway,5,.12,0x45473c,5);
+  strip(spillway,5,.12,0x857a70,5);
   path(offset(spillway,-9),3.4);
   path(offset(spillway,9),3.4);
   avenue([[1729,1702],[1672,1664],[1550,1609]],10.9,.57,5);
   hedge([[1729,1702],[1672,1664],[1550,1609]],6.5,1.66);
-  path([[2110,1821],[2072,1911],[1962,2026]],5.2);
-  path([[1885,1698],[1774,1656],[1660,1576]],4.2);
+  path([[2097,1808],[2072,1911],[1962,2026]],5.2,.192);
+  path([[1904,1698],[1774,1656],[1660,1576]],4.2,.192);
   // Beyond the service yard, trace the diagonal irrigation channels and
   // the corner of the adjoining residential area visible inside the local
   // terrain extent. The regional aerial continues beyond that boundary.
-  const line=rounded([[2599,1781],[2471,1860],[2364,1931],[2174,2085],[2110,2196]],43);
-  const swale=rounded([[2047,1280],[2204,1390],[2350,1534],[2440,1644],[2535,1751],[2655,1786]],41);
+  const line=rounded([[2599,1769.7],[2471,1860],[2364,1931],[2174,2085],[2110,2196]],43);
+  const swale=rounded([[2031,1262],[2204,1390],[2350,1534],[2440,1644],[2535,1751],[2655,1786]],41);
   for(const channel of [line,swale]){
     strip(channel,22,.107,0x626d3b,2);
-    strip(channel,9,.12,0x3e5352,5);
-    strip(offset(channel,13),4,.183,0xb3a58a,3);
+    strip(channel,9,.12,0x344f4e,5);
+    const walkEdge=offset(channel,13);
+    // End both routes on the bankside path.
+    walkEdge[0]=channel===swale?[2034,1281]:[2578,1767];
+    strip(walkEdge,4,.183,0xb3a58a,3);
     avenue(offset(channel,-13),18.7,.55,7);
   }
-  for(const p of [[[1928,1331],[2208,1501],[2526,1844]],[[2032,1297],[2305,905],[2545,534]],
-    [[1893,1281],[1717,1636]],[[2175,1277],[2499,955],[2637,829]]])path(p,3.9,.184);
+  for(const p of [[[1923,1309],[2208,1501],[2526,1844]],[[2043,1281],[2305,905],[2545,534]],
+    [[1893,1281],[1717,1636]],[[2171,1281],[2499,955],[2607,801]]])path(p,3.9,.184);
   for(const [x,y,w,d,n] of [[1761,1505,130,53,27],[1917,1474,75,22,15],
     [1831,1698,88,26,23],[2198,1279,56,18,13],[2338,913,55,24,20]])trees(x,y,w,d,n,.96);
 

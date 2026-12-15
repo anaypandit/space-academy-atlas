@@ -132,7 +132,7 @@ function greenhouse(api){
    ring(around(seatX,seatY),.203,.023,.313,pewter,7,0,tau,22);
    for(let [x,Y,w,d] of [[-1.471,y,.561,.956],[-.011,y,.856,.956],[-.815,-5.017,.751,.112]]){
      box(x,Y,w,d,.779,.068,0xc9b4a2);
-     box(x,Y,w,d,.845,.018,porcelain)
+     box(x,Y,w+.013,d+.013,.845,.018,porcelain)
    }
    for(let side of [-1,1])box(-.691+side*.941,y,.078,.884,.023,.767,pewter);
    box(-.21,-5.422,.534,.356,.868,.052,graphite);
@@ -455,16 +455,18 @@ function greenhouse(api){
    // together. Warm sky colors are behind the trusses and glass.
    const cx=0,cy=-9,roof=around(cx,cy),H=2.824,R=29.5;
    const angle=j=>j<4?j*.108:.432+(pi/2-.432)*(j-4)/5;
-   const dome=(t,j)=>roof(t,R*cos(angle(j)),H+R*sin(angle(j))*.676);
+   const dome=(t,j,r=R)=>roof(t,r*cos(angle(j)),H+r*sin(angle(j))*.676);
    const sunset=[0xf6aa83,0xffc2a2,0xffd5c8,0xf4cdc3,0xeecad1,0xd2b8c8,0xc5b2cb,0xb8adce,0xb3a9cd,0xb1a5c9,0xa2a4c8,0x9ca5cd];
    const count=53;
    for(let j=0;j<9;j++){
      for(let i=0;i<count;i++){
        const a=tau*(i+j*.5)/count,b=tau*(i+1+j*.5)/count;
-       const left=dome(a,j),right=dome(b,j),peak=dome(.5*(a+b),j+1),next=dome(.5*(a+b)+tau/count,j+1);
+       const left=dome(a,j),right=dome(b,j),peak=dome(.5*(a+b),j+1);
        mat(18,()=>{
-         tri(left,right,peak,sunset[j],random(.876,1.11));
-         tri(peak,next,right,sunset[j+1],random(.904,1.1))
+         // Set the membrane behind the structural bars, including the pole.
+         const edge=(t,k)=>dome(t,k,R+.104),mid=.5*(a+b);
+         tri(edge(a,j),edge(b,j),edge(mid,j+1),sunset[j],random(.876,1.11));
+         tri(edge(mid,j+1),edge(mid+tau/count,j+1),edge(b,j),sunset[j+1],random(.904,1.1))
        });
        for(let [u,v] of [[left,right],[left,peak],[right,peak]])bar(u,v,.039,0xc0938e,7,3);
        if(j<3){
@@ -473,7 +475,7 @@ function greenhouse(api){
        }
      }
    }
-   band(roof,R,-1,H+1,0xffc083,18,0,tau,count);
+   band(roof,R+.104,-1,H+1,0xffc083,18,0,tau,count);
    for(let j=0;j<2;j++)band(roof,R-.074,H*j-.037,.131,alloy,7,0,tau,count);
    for(let j=0;j<count;j++){
      const a=tau*j/count;

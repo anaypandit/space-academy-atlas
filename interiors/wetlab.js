@@ -105,7 +105,7 @@ function structure(w){
    if(!door){
     box(0,0,span+.009,.136,0,.124,0xae9c90,alloy);
     box(0,.078,span+.011,.028,.007,.026,amber,11);
-    box(0,.071,span+.009,.035,.103,.024,steel,alloy);
+    box(0,.071,span+.018,.035,.103,.024,steel,alloy);
     lamp(...p(0,.126,0).slice(0,2),span*.53,.403,a)
    }
    box(-span/2,0,.016,.014,.065,ceiling-.12,0x332d2c,alloy);
@@ -114,13 +114,13 @@ function structure(w){
    box(0,.12,span+.016,.129,ceiling-.106,.039,amber,11);
    if(i<10){
      box(0,-.267,span+.05,.064,ceiling-.169,.058,smoke,alloy);
-     box(0,-.267,span+.05,.037,ceiling-.177,.025,amber,11)
+     box(0,-.267,span+.024,.037,ceiling-.186,.031,amber,11)
    }
    if(door){
      box(0,0,span,.102,2.42,.144,smoke,alloy);
      box(0,0,span,.131,2.56,.266,ebony,alloy);
      w.segment(facade[i],facade[i+1]).sign(0,.071,2.682,1.195,.116,'RESEARCH LAB',porcelain);
-     box(0,.014,span,.093,2.396,.026,warmWhite,10);
+     box(0,.014,span-.024,.093,2.396,.026,warmWhite,10);
      for(let j of [-1,1]){
        box(j*(span*.5-.038),0,.071,.091,.014,2.447,smoke,alloy);
        box(j*.771,.042,.025,.04,0,2.458,steel,alloy);
@@ -280,7 +280,8 @@ function benches(w){
  function island(x0,x1,y,d=.974,h=.914,a=0,n=5){
    const L=x1-x0,x=(x0+x1)/2,g=local(x,y-d/2,0,a);
    shade(x,y-d/2,L*.597,d*.786,a);
-   g.box(0,0,L,d,h-.066,.066,0xe4ddda,alloy);
+   // The metal nosing sits below the porcelain work surface.
+   g.box(0,0,L,d,h-.066,.039,0xe4ddda,alloy);
    g.box(0,0,L-.02,d-.012,h-.031,.031,0xf6ede7);
    g.box(0,0,L-.143,d-.126,.027,.068,steel,alloy);
    g.box(0,0,L-.094,d-.12,.094,h-.16,0xcdc5be);
@@ -320,10 +321,10 @@ function benches(w){
    g.box(0,-.52,L,.102,.913,h-.94,0xc2b6ad,alloy);
    g.box(0,-.454,L-.088,.027,1.011,.735,0xfbe0b6,luminous);
    g.box(0,.034,L,.993,1.759,h-1.759,0xd5cdc6,alloy);
-   g.box(0,.541,L,.071,1.784,h-1.812,0xe6ded6);
+   g.box(0,.541,L-.032,.071,1.784,h-1.812,0xe6ded6);
    g.box(0,.298,L-.097,.307,1.734,.077,0x9b9284,alloy);
    g.box(0,.337,L-.153,.32,1.714,.026,amber,11);
-   g.box(0,.54,L,.036,1.749,.044,steel,alloy);
+   g.box(0,.54,L-.014,.036,1.749,.044,steel,alloy);
    for(let i of [-1,1]){
      const u=(L/2-.051)*i;
      g.box(u,0,.076,1.034,.913,.89,0xc9bdb4,alloy);
@@ -352,7 +353,7 @@ function benches(w){
  function cabinet(x,y,a,L=2.097,windows=false,h=2.29){
     const g=local(x,y,0,a);
     g.box(0,0,L,1.065,.078,h-.087,0x9b9490,alloy);
-    g.box(0,.56,L-.02,.081,h-.353,.344,0xd4cac0,alloy);
+    g.box(0,.56,L-.02,.081,h-.353,.352,0xd4cac0,alloy);
     g.box(0,.587,L-.03,.052,h-.367,.041,smoke,alloy);
     g.box(.298*L,.609,.352,.036,h-.292,.079,ebony,alloy);
     for(let j=0;j<4;j++)g.box(.26*L+.026*j,.632,.017,.012,h-.28,.023,j===2?0x78ddc1:celeste,luminous);
@@ -437,7 +438,7 @@ function instruments(w){
    const g=local(x,y,z,a);
    const L=.035*n+.025;
    for(const h of [.007,.062])g.box(0,0,L,.111,h,.014,0x7ca6c7,alloy);
-   for(const j of [-1,1])g.box(j*L*.478,0,.016,.111,0,.075,0x9dcee6);
+   for(const j of [-1,1])g.box(j*L*.478,0,.016,.103,0,.075,0x9dcee6);
    for(let i=0;i<n;i++){
     const u=.035*(i-(n-1)/2);
     g.drum(u,0,.017,.012,.142,0xc9dfe6,glass,7);

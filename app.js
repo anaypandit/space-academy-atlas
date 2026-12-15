@@ -1,9 +1,9 @@
-import {imageViewer} from './gallery.js?v=8';
-import {walkthrough,readLocation} from './visit.js?v=8';
-import {attachGestures,compassControls} from './gestures.js?v=8';
-import {modelLayer} from './models.js?v=8';
-import {descriptions} from './description.js?v=8';
-import {matchPhoto,views as stopsBySite} from './viewpoints.js?v=8';
+import {imageViewer} from './gallery.js?v=9';
+import {walkthrough,readLocation} from './visit.js?v=9';
+import {attachGestures,compassControls} from './gestures.js?v=9';
+import {modelLayer} from './models.js?v=9';
+import {descriptions} from './description.js?v=9';
+import {matchPhoto,views as stopsBySite} from './viewpoints.js?v=9';
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
 const icons={
  door:'<path d="M4 21V5l10-3v20L4 19V5h15v16h-5M10.5 13v-1"/>',
@@ -46,7 +46,7 @@ const icons={
 };
 const icon=name=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
 all('[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i));
-const sites=await (await fetch('data.json?v=8')).json(),byId=Object.fromEntries(sites.map(s=>[s.id,s]));
+const sites=await (await fetch('data.json?v=9')).json(),byId=Object.fromEntries(sites.map(s=>[s.id,s]));
 const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const mobile=()=>matchMedia('(max-width:740px) and (orientation:portrait),(max-width:560px)').matches;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -62,7 +62,7 @@ try{
 const kind=s=>({main:'State proposal',option:'Alternative site',support:'Supporting site',candidate:'State candidate'})[s.kind];
 const classFor=s=>primary(s)?'':'alt';
 const header=s=>s.city+', '+s.code;
-const thumb=s=>'thumb/'+s.id+'.webp?v=8';
+const thumb=s=>'thumb/'+s.id+'.webp?v=9';
 const houston=s=>s.id==='tx'||s.id==='ellington';
 const isFolded=()=>body.classList.contains('fold');
 const expanded=()=>body.classList.contains('full');
@@ -103,7 +103,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointerup',hideTooltip);
 document.addEventListener('scroll',hideTooltip,true);
 window.addEventListener('blur',hideTooltip);
-const views=s=>[...s.gallery,{src:'terrain/'+s.id+'.jpg?v=8',credit:'USGS National Map',title:'Aerial view of the site',url:'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer'}];
+const views=s=>[...s.gallery,{src:'terrain/'+s.id+'.jpg?v=9',credit:'USGS National Map',title:'Aerial view of the site',url:'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer'}];
 const satellite='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const world=[[-180,-85], [180,-85],[180,85],[-180,85],[-180,-85]];
 const zoomVal=(...items)=>['interpolate',['linear'],['zoom'],...items];
@@ -161,7 +161,7 @@ try{
  const host=$('map');
  host.replaceChildren();host.className='';
  body.classList.add('flat');
- const {flatMap}=await import('./flat.js?v=8');
+ const {flatMap}=await import('./flat.js?v=9');
  flat=await flatMap({host,sites,views})
 }
 map?.addControl(new maplibregl.ScaleControl({unit:'imperial',maxWidth:90}),'bottom-left');
@@ -573,7 +573,7 @@ function setAerial(s){
  if(!s)return;
  const c=maplibregl.MercatorCoordinate.fromLngLat(s.coord),d=c.meterInMercatorCoordinateUnits()*s.extent/2;
  const coords=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>new maplibregl.MercatorCoordinate(c.x+x*d,c.y+y*d).toLngLat().toArray());
- map.addSource('air',{type:'image',url:'terrain/'+s.id+'.jpg?v=8',coordinates:coords});
+ map.addSource('air',{type:'image',url:'terrain/'+s.id+'.jpg?v=9',coordinates:coords});
  map.addLayer({id:'air',type:'raster',source:'air',minzoom:10},'sat')
 }
 function home(clear=false,update=true){

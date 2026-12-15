@@ -105,7 +105,7 @@ export function gardens(api) {
     withFinish(15,()=>connect(contour.map(p=>zAt(p,.135)),contour.map(p=>zAt(p,ground)),stone));
     if (gates.length) {
       withFinish(15,()=>sweep(contour,(x,y)=>{
-        const h=gates.some(([a,b])=>hypot(a-x,b-y)<2.7)?ground:ground+.036;
+        const h=gates.some(([a,b])=>hypot(a-x,b-y)<2.7)?ground-.009:ground+.036;
         return [[-.23,.14],[-.23,h],[.23,h],[.23,.14]];
       },[dune,stone,dune],true));
     }

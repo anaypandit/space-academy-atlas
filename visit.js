@@ -1,8 +1,8 @@
 import {Vector3} from './three.js';
-import {navigation,constrainRoom,outdoorLimits} from './movement.js?v=8';
-import {planFrame} from './scenery.js?v=8';
-import {views,tourOrder} from './viewpoints.js?v=8';
-import {ensureRoom} from './rooms.js?v=8';
+import {navigation,constrainRoom,outdoorLimits} from './movement.js?v=9';
+import {planFrame} from './scenery.js?v=9';
+import {views,tourOrder} from './viewpoints.js?v=9';
+import {ensureRoom} from './rooms.js?v=9';
 const $=id=>document.getElementById(id);
 const clamp=(a,min,max)=>Math.max(min,Math.min(max,a));
 const d=Math.PI/180;

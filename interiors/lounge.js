@@ -98,7 +98,8 @@ function build(api){
     for(let i=-9;i<=9;i++)box(1.827*i,-34.231,.021,.024,-3.361,1.096,0x978672,alloy);
     box(0,-34.23,33.16,.024,-2.271,.024,0xab947a,alloy);
     // Honed stone with brass channels set flush around the glass threshold.
-    box(0,3.84,25,19.53,-.027,.027,0x8b7762);
+    // Keep the substrate recessed under the full run of tile.
+    box(0,3.84,25,19.53,-.027,.013,0x8b7762);
     for(let i=-9;i<=9;i++)for(let j=0;j<17;j++){
       const tint=[0xb39983,0xb49b87,0xbba28c,0xb79c87,0xb39881][Math.floor(5*rnd())];
       box(i*1.36,-5.297+j*1.19,1.355,1.186,-.022,.024,tint,alloy)

@@ -29,11 +29,16 @@ export const plantVertex=`
  varying vec2 plantUv;
 `;
 export const plantTransform=`
-   vec2 forward=baking?solar:eye.xy-base.xy;
-   vec2 right=normalize(vec2(forward.y,-forward.x));
+   // Orient the card to camera right, even when its root is directly under
+   // the eye. With steep views expose the spread of the foliage, centered
+   // about the planting bed. Sun-facing silhouettes stay camera-independent.
+   vec2 right=normalize(baking?vec2(solar.y,-solar.x):vec2(projectionMatrix[0].x,projectionMatrix[1].x));
+   vec2 forward=vec2(-right.y,right.x);
    float mirror=sizing.z<.5?1.:-1.;
-   float lean=position.y*.18*sizing.x;
-   p=vec3(base.xy+right*position.x*sizing.x+normalize(forward)*lean,base.z+sizing.y*position.y);
+   vec3 delta=eye-base.xyz;
+   float rise=smoothstep(.03,.96,delta.z/max(.001,length(delta)));
+   float lean=baking?position.y*.18:(.5-position.y)*.78*rise;
+   p=vec3(base.xy+(right*position.x+forward*lean)*sizing.x,base.z+sizing.y*position.y);
    albedo=vec3(sizing.w);
    kind=9.;
    plantUv=vec2(position.x*mirror+.5,position.y);

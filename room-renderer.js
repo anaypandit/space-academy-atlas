@@ -300,6 +300,15 @@ export function setupRoom(group,room,panels,site) {
     shader.vertexShader='varying vec3 skyPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n skyPoint=position;');
     shader.fragmentShader='varying vec3 skyPoint; uniform vec3 eye; uniform vec3 sunsetAt; uniform float warmth;\n'+
       shader.fragmentShader.replace('#include <opaque_fragment>',`
+       // The horizon strip folds into a point at the zenith. Blend into a
+       // continuous overhead patch of the same cloud image before the UVs
+       // pinch. Use dome coordinates so a turn or mirror pass keeps it fixed.
+       #ifdef USE_MAP
+        vec3 dome=normalize(skyPoint);
+        vec2 zenithUV=vec2(.46,.855)+dome.xy*vec2(.21,.153);
+        vec3 zenith=mix(vec3(.044,.102,.239),texture2D(map,zenithUV).rgb,.18);
+        outgoingLight=mix(outgoingLight,zenith,smoothstep(.475,.705,dome.z));
+       #endif
        vec3 delta=(normalize(skyPoint-eye)-normalize(sunsetAt-eye))*vec3(.79,.79,1.13);
        float d=dot(delta,delta);
        vec3 glow=vec3(1.,.505,.202)*exp(-d*88.)*.71+vec3(1.,.346,.071)*exp(-d*19.)*.27;

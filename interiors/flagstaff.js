@@ -91,9 +91,12 @@ function operations(api){
  const north=frame(0,-20.5), east=frame(21.62,0,0,PI/2);
  const height=6.42;
  // A plenum above the acoustic ceiling, inset floor tiles and corridor.
- box(10,-8.53,25.02,24.04,-.09,.088,0x363a44);
+ // Cut the last tile row at the observation booth floor.
+ const boothEdge=21.74;
+ box((boothEdge-2.51)/2,-8.53,boothEdge+2.51,24.04,-.09,.088,0x363a44);
  for(let j=0;j<20;j++)for(let i=0;i<21;i++){
-  box(-1.89+i*1.2,-19.9+j*1.2,1.196,1.196,-.002,.002,[0x514f56,0x545257,0x525058,0x555359][(i*3+j*7+i*j)%4]);
+  const left=-2.488+i*1.2,w=Math.min(1.196,boothEdge-left);
+  box(left+w*.5,-19.9+j*1.2,w,1.196,-.002,.002,[0x514f56,0x545257,0x525058,0x555359][(i*3+j*7+i*j)%4]);
  }
  box(9.5,-8.5,24.6,24.24,height,.13,0x151a22);
  box(9.53,-20.638,24.4,.19,0,height,0x2b2b33);
@@ -190,7 +193,7 @@ function operations(api){
   east.b(-18.59+i*1.205,-7.297,1.097,.029,.693,2.632,0xcfdee5,18);
   east.b(-18.59+i*1.205,-7.243,1.107,.067,2.607,.047,0x798993);
  }
- for(let k of [-1,1])east.b(-16.772+k*2.473,-3.7,.19,7.4,0,4.159,0x506375);
+ for(let k of [-1,1])east.b(-16.772+k*2.473,-3.7,.207,7.4,0,4.159,0x506375);
  for(let i=0;i<=4;i++){
   east.b(-19.19+i*1.205,-.038,.071,.124,0,4.127,graphite);
   east.b(-19.19+i*1.205,-7.35,.12,.192,0,4.127,0x354451);
@@ -459,7 +462,7 @@ function cubesats(api){
   // Use only the unobscured forest, omitting the people in front.
   for(const [l,r,x1,x2,y1,y2] of [[0,.172,1017,1097,283,379],[.172,.292,1533,1495,280,358],[.292,.493,1039,1102,283,376],[.493,.687,1098,1017,283,378],[.687,.86,1023,1095,283,356],[.86,1,1495,1533,283,383]]){
    const u=start+9.73*(k%2?1-(l+r)/2:(l+r)/2), dx=9.73*(r-l);
-   east.b(u,-15.97,dx,.027,.016,2.447,0x778b64,9);
+   east.b(u,-15.97,dx,.027,.016,2.446,0x778b64,9);
    const a=[x1,y1],b=[x2,y1],c=[x2,y2],d=[x1,y2];
    east.face(u,-15.948,1.24,dx,2.448,k%2?[b,a,d,c]:[a,b,c,d]);
   }
@@ -504,7 +507,7 @@ function cubesats(api){
   return f.sub(0,0,z);
  }
  function mat(f,w,d){
-  f.b(0,0,w,d,0,.005,0x2a5b95,9,0,blue);
+  f.b(0,0,w,d,-.002,.007,0x2a5b95,9,0,blue);
   return f.sub(0,0,.005);
  }
  // Separate double rails, photovoltaic strips, circuit layers and captive
@@ -590,7 +593,7 @@ function cubesats(api){
   f.b(0,.121,bw-.005,.031,.019,h-.009,c);
   f.b(-.092,.141,.289,.017,.052,.156,graphite);
   f.face(-.092,.151,.13,.271,.141,traces[i]);
-  f.b(-.185,.143,.092,.009,.031,.008,0x50555e);
+  f.b(-.185,.143,.092,.009,.031,.005,0x50555e);
   for(let j=0;j<7;j++)f.b(-.171+.032*j,.143,.02,.012,.027,.012,key);
   for(let k=0;k<5;k++)for(let j=0;j<5;j++){
    if(k>2&&j<3)continue;
@@ -733,7 +736,7 @@ function cubesats(api){
  }
  // Resin reels and individually labeled supply cassettes.
  function storage(f,wide){
-  f.b(0,-.216,wide,.09,.032,2.418,0x49505a);
+  f.b(0,-.216,wide-.026,.09,.032,2.418,0x49505a);
   f.b(0,0,wide,.55,.015,.673,0xb7b9bc,7);
   for(let i=0;i<=4;i++){
    f.b(0,.004,wide,.557,.676+i*.432,.04,alloy,7);

@@ -1,4 +1,4 @@
-import {roofProfile} from './airfield-roofs.js?v=8';
+import {roofProfile} from './airfield-roofs.js?v=9';
 
 // Landside context traced from the plan in Texas plate 6. The buildings,
 // planted edges and water beyond the terminal are illustrative massing.
@@ -14,26 +14,33 @@ export function east(api) {
   // Some street trees precede their neighbouring buildings in the drawing.
   // Reserve each footprint as it is built and resolve clearances at the end,
   // keeping the seeded variation stable elsewhere in the model.
-  const occupied = [];
-  function reserve(x, y, w, d, angle) {
-    const c = Math.cos(angle), s = Math.sin(angle);
-    occupied.push({x, y, c, s, w: w/2, d: d/2, span: (Math.abs(w*c)+Math.abs(d*s))/2});
+  const occupied = new Map();
+  function reserve(x, y, w, d, angle=0) {
+    const c=Math.cos(angle),s=Math.sin(angle),dx=(Math.abs(w*c)+Math.abs(d*s))/2;
+    const dy=(Math.abs(d*c)+Math.abs(w*s))/2,box={x,y,c,s,w:w/2,d:d/2};
+    for(let i=Math.floor((x-dx)/32);i<=Math.floor((x+dx)/32);i++)
+      for(let j=Math.floor((y-dy)/32);j<=Math.floor((y+dy)/32);j++){
+        const key=i+j*1024;
+        if(!occupied.has(key))occupied.set(key,[]);
+        occupied.get(key).push(box);
+      }
+  }
+  function reservePath(path,width) {
+    for(let i=1;i<path.length;i++){
+      const [x,y]=path[i-1],[X,Y]=path[i];
+      reserve(...xy((x+X)/2,(y+Y)/2), Math.hypot(X-x,Y-y)*unit+.83,
+        width*unit+.65, Math.atan2(Y-y,X-x));
+    }
   }
   function trim(rows) {
-    let count = 0;
-    for(const plant of rows) {
-      const [x,y] = plant;
-      let clear = true;
-      if (x < -176 || x > 121 || y > 253) for(const q of occupied) {
-        const dx=x-q.x;
-        if(Math.abs(dx)>q.span) continue;
-        const dy=y-q.y;
-        if(Math.abs(dx*q.c+dy*q.s)<q.w && Math.abs(dy*q.c-dx*q.s)<q.d) {
-          clear=false;
-          break;
-        }
-      }
-      if(clear)rows[count++]=plant;
+    let count=0;
+    for(const plant of rows){
+      const [x,y]=plant;
+      const nearby=occupied.get(Math.floor(x/32)+1024*Math.floor(y/32));
+      if(!nearby?.some(q=>{
+        const dx=x-q.x,dy=y-q.y;
+        return Math.abs(dx*q.c+dy*q.s)<q.w && Math.abs(dy*q.c-dx*q.s)<q.d;
+      }))rows[count++]=plant;
     }
     rows.length=count;
   }
@@ -64,6 +71,13 @@ export function east(api) {
     });
   }
   function ribbon(path, start, end, z, color, finish = 4) {
+    // Sidewalks and drainage channels can run through other parcels.
+    // Apply their clearance to earlier plantings as well as later ones.
+    const width=Math.abs(end-start);
+    if((finish===3||finish===4||finish===5)&&width>=2){
+      const center=(start+end)/2;
+      reservePath(center?offset(path,center):path,width);
+    }
     const a = offset(path, start), b = offset(path, end);
     withFinish(finish, () => {
       for (let i = 1; i < path.length; ++i)
@@ -114,10 +128,13 @@ export function east(api) {
   area([[1592, 502], [1858, 252], [1858, 600], [1766, 681]], .11, 0x839350);
   area([[1491, 982], [1611, 893], [1770, 1010], [1656, 1230], [1491, 1230]], .11, 0x7f9045);
   area([[1867, 170], [1914, 145], [1917, 1252], [1858, 1252]], .114, 0x495e34);
-  area([[1878, 161], [1905, 140], [1905, 1252.5], [1866, 1252.5]], .12, 0x344f4e, 5);
+  area([[1878, 161], [1905, 140], [1905, 1253], [1866, 1253]], .12, 0x344f4e, 5);
 
-  function basin(vertices) {
-    const rim = offset(vertices, -3.8, true), outer = offset(vertices, -9.2, true);
+  function basin(vertices, edge=3.8, slope=9.2) {
+    const rim = offset(vertices, -edge, true), outer = offset(vertices, -slope, true);
+    // Keep vegetation on the slope behind each retaining wall.
+    const wall = offset(vertices,-edge/2,true);
+    reservePath([...wall,wall[0]],edge+.6);
     area(vertices, .12, 0x857a70, 5);
     // Retaining walls and sloping turf catch shadows in oblique views.
     for (let i = 0; i < vertices.length; ++i) {
@@ -148,11 +165,7 @@ export function east(api) {
   // Pauses in the markings are reserved for drives and roundabouts.
   function road(path, width, z, skip = () => false) {
     const r = width * .5;
-    for(let j=1; j<path.length; j++){
-      const [x,y]=path[j-1], [X,Y]=path[j];
-      reserve(...xy((x+X)/2,(y+Y)/2),Math.hypot(X-x,Y-y)*unit+.83,
-        width*unit+.65,Math.atan2(Y-y,X-x));
-    }
+    reservePath(path,width+4.6);
     // Different wear along the lanes and shoulders catches the low sun.
     ribbon(path, -r * .46, r * .46, z, lane);
     for (const side of [-1, 1]) {
@@ -200,13 +213,14 @@ export function east(api) {
   const sides = [-1, 1].map(side => offset(drive, side).map((p, i) =>
     lerp(drive[i], p, widths[i])));
   for (let i = 1; i < drive.length; ++i) {
+    reservePath([drive[i-1],drive[i]],widths[i-1]+widths[i]);
     const c = i < 3 ? lane : i < 6 ? 0xada28f : 0xbdb4a1;
     withFinish(4, () => quad(point(sides[0][i - 1], .14), point(sides[0][i], .14),
       point(sides[1][i], .14), point(sides[1][i - 1], .14), c));
   }
   area([[1655, 1391], [1675, 1370], [1722, 1362], [1744, 1382], [1751, 1402],
     [1702, 1429], [1660, 1420]], .129, 0xbcb1a1, 3);
-  ribbon([[1670, 1412], [1661, 1443], [1627, 1463]], -3.5, 3.5, .125, 0xc0b9a5, 3);
+  ribbon([[1670, 1412], [1661, 1443], [1627, 1463], [1635, 1477], [1647,1481]], -3.5, 3.5, .139, 0xc0b9a5, 3);
   warehouse(1692, 1391, 32, 19, -8, 4.1, 0xe2ded0, false);
   warehouse(1722, 1383, 14, 12, -8, 3.2, 0xcbc8bf, false);
   avenue([[1449, 1315], [1475, 1353], [1533, 1367]], 12, .66, 3);
@@ -256,8 +270,17 @@ export function east(api) {
   for (const y of [326, 456]) {
     slab(...xy(1889, y), 78 * unit, 9 * unit, .12, .56, 0x908375, 0, 0xc6b495);
     for (const d of [-4.4, 4.4]) slab(...xy(1889, y + d), 78 * unit, .17, .68, .56, steel);
+    // Approach ramps meet the actual deck instead of ending in the turf.
+    const abutment=[[1839,y],[1939,y]];
+    reservePath(abutment,9);
+    for(const side of [-1,1]){
+      const at=(t,k)=>[...xy(1889+side*(39+11*t),y+4.5*k),.68-.538*t];
+      withFinish(3,()=>quad(at(0,-1),at(0,1),at(1,1),at(1,-1),0xc6b495));
+      for(const k of [-1,1])withFinish(9,()=>quad(at(0,k),at(1,k),
+        [...xy(1889+50*side,y+k*4.5),.11],[...xy(1889+39*side,y+k*4.5),.11],0x908375));
+    }
   }
-  avenue([[1448.5, 1206], [1448.5, 1016]], 19, .47);
+  avenue([[1443, 1206], [1443, 1016]], 19, .47);
   avenue([[1495, 1224], [1495, 1129]], 17, .50);
   avenue([[1495, 1105], [1495, 982]], 17, .50);
   avenue([[1497, 916], [1497, 871]], 15, .44);
@@ -272,7 +295,7 @@ export function east(api) {
   avenue([[2235, 664], [2259, 607], [2271, 557]], 11, .62);
   // Downward-facing roadway fixtures appear as a fine line in profile.
   row(offset(main, 17), 52, (x, y, a) => {
-    if (y > 918 && y < 980 || y > 459 && y < 519 || x >= 1914 && x <= 1970) return;
+    if (y > 918 && y < 980 || y > 459 && y < 519 || y>748&&y<810 || x >= 1914 && x <= 1970) return;
     const [cx, cy] = xy(x, y);
     const foot = axis(cx, cy, 0, -.78, a);
     const lamp = axis(cx, cy, 0, -1.54, a);
@@ -297,7 +320,12 @@ export function east(api) {
     const finish = [0xe5dcca, 0xe7d0b3, 0xd7d0c4, 0xece6da][Math.floor(x + y) % 4];
     const shed=profile==='ridge'||profile==='gable'||profile==='annex';
     const court=profile==='court';
-    withFinish(15, () => box(0, 0, width, depth, .11, h, finish));
+    // The hip flashing already caps the court blocks. Build just their
+    // walls so there is a single visible face below the sloping roof.
+    withFinish(15, () => {
+      if(court)api.connect(rect(cx,cy,width,depth,a,.11),rect(cx,cy,width,depth,a,h+.11),finish);
+      else box(0, 0, width, depth, .11, h, finish);
+    });
     box(0, 0, width + .25, depth + .25, .125, .39, 0x8c8376);
     if(profile==='west'){
       // The long apron wall in plate 7 has individual narrow openings.
@@ -421,6 +449,7 @@ export function east(api) {
   }
   function lot(x, y, heading, n, occupancy) {
     const [cx, cy] = xy(x, y), a = heading * rad;
+    reserve(cx,cy,n*2+7.3,15.25,a);
     withFinish(3, () => flat(cx, cy, n * 2 + 7.3, 15.25, 0xbcb0a0, a, .137));
     withFinish(4, () => flat(cx, cy, n * 2 + 1, 10.85, 0x8a8480, a, .152));
     for (let j = 0; j <= n; ++j) {
@@ -436,8 +465,8 @@ export function east(api) {
   area([[1496, 700], [1524, 658], [1621, 753], [1565, 806], [1496, 748]], .126, 0xbab0a7, 4);
   area([[1497, 756], [1516, 743], [1618, 842], [1604, 858]], .13, 0xcfc3b1, 3);
   area([[1497, 786], [1520, 780], [1560, 820], [1511, 862], [1497, 853]], .125, 0xc5bbb0, 3);
-  ribbon([[1476, 760], [1493, 753], [1510, 734], [1526, 673]], -6, 6, .145, 0xafa99e, 3);
-  ribbon([[1478, 790], [1492, 790], [1492, 856], [1528, 891], [1571, 851]], -5, 5, .149, curb, 3);
+  ribbon([[1481.7, 758], [1485, 758], [1493, 753], [1510, 734], [1526, 673]], -6, 6, .145, 0xafa99e, 3);
+  ribbon([[1481.7, 790], [1492, 790], [1492, 856], [1528, 891], [1571, 851]], -5, 5, .149, curb, 3);
   ribbon([[1563, 775], [1576, 764], [1620, 805], [1684, 749]], -6, 6, .134, 0xc6bba6, 3);
   // The large service roof appears only in the plan. Preserve the plan
   // footprint here and at the solar roof, where plate 7 shows an open lot.
@@ -452,7 +481,7 @@ export function east(api) {
   ribbon([[1515, 958], [1665, 1102], [1663, 1228], [1519, 1228], [1519, 1064]], -5, 5, .144, curb, 3);
   ribbon([[1607, 1045], [1534, 1116], [1476, 1116]], -5, 5, .145, 0xcebea0, 3);
   ribbon([[1627, 848], [1777, 1008], [1846, 1008]], -3, 3, .146, 0xcbbb9d, 3);
-  ribbon([[1841, 746], [1841, 1228], [1663, 1228]], -2.6, 2.6, .128, 0xb4ac91, 3);
+  ribbon([[1841, 741], [1841, 1228], [1663, 1228]], -2.6, 2.6, .128, 0xb4ac91, 3);
   warehouse(1614, 976, 71, 39, -44, 4.55, 0xd8cbbe,true,'waterfront');
   warehouse(1587.6, 961.2, 34, 19, -44, 2.81, 0xe6ddd3,false,'annex');
   warehouse(1665, 1022, 113, 77, -45, 5.15, 0xe1d8ca,true,'solar');
@@ -481,15 +510,19 @@ export function east(api) {
   warehouse(1793, 72, 63, 70, -45, 5.0, 0xd2b590, false,'gable');
   lot(1446, 295, 44, 16, .49);
   lot(1575, 308, 44, 24, .52);
-  avenue([[1392, 243], [1614, 36]], 19, .59);
+  const median=[[1381,293],[1611,63],[1631,45]];
+  ribbon(median,-5,5,.127,0x7f8b48,2);
+  avenue([[1396, 278], [1610, 64]], 19, .59);
   avenue([[1525, 435], [1343, 268]], 12, .56);
   // Compact offices in the planted quadrangle beside the canal.
   ribbon([[1672, 602], [1836, 438]], -5, 5, .148, curb, 3);
   ribbon([[1691, 349], [1810, 469]], -4, 4, .149, curb, 3);
   ribbon([[1836, 438], [1859, 457]], -4, 4, .128, curb, 3);
   ribbon([[1836, 438], [1837, 330], [1851, 326]], -3, 3, .128, curb, 3);
-  ribbon([[1755, 524], [1817, 586], [1840, 564], [1840, 457]], -3, 3, .131, 0xcabea6, 3);
+  ribbon([[1755, 524], [1817, 586], [1840, 564], [1840, 455]], -3, 3, .131, 0xcabea6, 3);
+  ribbon([[1841, 1228], [1841, 1243], [1626, 1243]], -2.6, 2.6, .149, 0xb4ac91, 3);
   for (const [x, y, w] of [[1672, 504, 105], [1741, 436, 98], [1767, 597, 79]]) {
+    reserve(...xy(x,y),w*unit,53*unit,45*rad);
     withFinish(4, () => flat(...xy(x, y), w * unit, 53 * unit, 0x9e9788, 45 * rad, .123));
   }
   ribbon([[1589, 516], [1717, 388]], -3.8, 3.8, .144, 0xbcb09f, 3);
@@ -510,6 +543,7 @@ export function east(api) {
     [2171, 605, 48, 58,45,'elbow'], [1965, 674, 51, 36, 0,'elbow'], [2211, 523, 63, 42,45,'well'],
     [2084, 661, 45, 33, -44,'well']]) {
     const roof = [0x9a7d75, 0xb19388, 0xaf8375, 0x966b64][x % 4];
+    reserve(...xy(x,y),(w+16)*unit,(d+14)*unit,heading*rad);
     withFinish(3, () => flat(...xy(x, y), (w + 16) * unit, (d + 14) * unit, 0xc1b8a4, heading * rad, .124));
     warehouse(x, y, w, d, heading, 6.1, roof, false,profile);
   }
@@ -519,7 +553,7 @@ export function east(api) {
   ribbon([[2016, 730], [1982, 697], [2043, 644], [2197, 483], [2236, 477]], -5, 5, .15, curb, 3);
   ribbon([[2182, 698], [2121, 636], [2038, 551], [2023, 562]], -5, 5, .128, curb, 3);
   lot(2082, 597, -45, 15, .36);
-  avenue([[1923, 232], [1923, 498]], 16, .56);
+  avenue([[1912, 232], [1912, 498]], 16, .56);
   avenue([[2020, 675], [2062, 633]], 12, .63);
   avenue([[2118, 577], [2196, 499]], 12, .63);
   // A few cars on the approach make the change from apron to boulevard legible.
@@ -539,7 +573,7 @@ export function east(api) {
         height * (.87 + .61 * t), t > .94 ? 1 : 0);
     });
   }
-  hedge([[1350, 266], [1605, 24], [1735, 6], [1842, 37]], 6, 1.45);
+  hedge(median, 6, 1.45);
   hedge([[1861, 247], [1859, 314]], 5.5, 1.7);
   hedge([[1859, 337], [1858, 441]], 5.5, 1.45);
   hedge([[1858, 471], [1858, 592]], 5.5, 1.6);
@@ -550,9 +584,9 @@ export function east(api) {
   hedge([[1664, 1323], [1766, 1338], [1778, 1398]], 6, 2.3);
   avenue([[1489, 1297], [1516, 1316], [1595, 1302], [1657, 1318]], 12, .89, 6);
   avenue([[1533, 1358], [1593, 1332], [1623, 1344]], 11, .77, 6);
-  avenue([[1499, 1282], [1640, 1286], [1726, 1280], [1871, 1285]], 10, .85, 8);
+  avenue([[1499, 1286], [1640, 1288], [1726, 1286], [1871, 1287]], 10, .85, 5);
   avenue([[1734, 1348], [1764, 1392]], 10, .84, 5);
-  avenue([[1357, 252], [1605, 14], [1742, 4], [1824, 17]], 16, .72, 5);
+  avenue([[1340, 239], [1581, 1], [1612, -30]], 11, .72, 5);
   avenue([[2197, 350], [2206, 405], [2250, 442]], 13, .65, 5);
   for (const [x, y] of [[1840, 282], [1818, 300], [1822, 319], [1747, 372],
     [1847, 597], [1846, 677], [1918, 655], [1927, 682], [1829, 1215], [1684, 1216],
@@ -560,5 +594,5 @@ export function east(api) {
     tree(...xy(x, y), .79);
   // Share the same plan coordinates, street sections and building details
   // across the other ground parcels visible at the edges of plates 6 and 7.
-  return {unit,rad,xy,area,offset,ribbon,row,rounded,avenue,road,rotary,basin,warehouse,car,hedge,reserve,trim};
+  return {unit,rad,xy,area,offset,ribbon,row,rounded,avenue,road,rotary,basin,warehouse,car,hedge,reserve,reservePath,trim};
 }

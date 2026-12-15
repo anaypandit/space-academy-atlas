@@ -2,7 +2,7 @@
 // plate 1, checked against the rotated ground image. The stepped silhouettes,
 // storey counts, cladding and roof relief are estimates from plate 2.
 export function johnsonCenter(api,plan){
- const {axis,quad,tri,slab,flat,disk,oval,connect,link,withFinish,tree}=api;
+ const {axis,quad,tri,slab,flat,disk,oval,connect,withFinish,tree}=api;
  const {x:X,y:Y,mx,my}=plan;
  const {sin,cos,PI,min,max,hypot,abs}=Math;
  const deg=PI/180;
@@ -435,17 +435,33 @@ export function johnsonCenter(api,plan){
  // remain visible between buildings. Narrow crossings structure the lawn.
  const footways=[];
  const paths=[
-  [[983,637],[984,626],[985.1,611],[992.2,594],[1002.1,581],[1009.55,569],[1012.6,548],[1013.4,537]],
-  [[1011.97,629.5],[1012.31,618],[1016.6,606],[1010.44,593],[1002.1,581],[993.36,572],[988.81,551],[982.4,543]],
-  [[977.3,608.54],[986.5,607.3],[995.15,601],[1007.34,602.81],[1016.6,606],[1024.81,603.96],[1034,601.93]],
-  [[987.89,583.7],[1002.1,581],[1017,584],[1034,584]],
-  [[1027.41,528.81],[1024.4,540.52],[1023.51,551.92],[1017.16,565.74],[1009.55,569],[997.56,566.2],[980.31,567]],
+  [[983,637],[984,626],[985.1,611],[992.2,594],[1002.1,581],[1009.55,569],[1012.6,548],[1013.4,536.69]],
+  [[1011.97,629.99],[1012.31,618],[1016.6,606],[1010.44,593],[1002.1,581],[993.36,572],[988.81,551],[982.4,543],[978.9,543],[978.9,547.1]],
+  [[972.04,608.54],[977.3,608.54],[986.5,607.3],[995.15,601],[1007.34,602.81],[1016.6,606],[1024.81,603.96],[1034.85,601.93]],
+  [[987.65,583.7],[1002.1,581],[1017,584],[1034,584]],
+  [[1027.41,530.98],[1024.4,540.52],[1023.51,551.92],[1017.16,565.74],[1009.55,569],[997.56,566.2],[980.31,567]],
   [[986.5,607.3],[997.31,617.56],[1012.31,618],[1026,615.73],[1034.81,607.33]]
  ];
- for(const nodes of paths)for(let j=1;j<nodes.length;j++){
-  const [u,v]=nodes[j-1],[p,q]=nodes[j];
-  footways.push([X(u),Y(v),X(p)-X(u),Y(q)-Y(v)]);
-  withFinish(3,()=>link(X(u),Y(v),X(p),Y(q),3.26,0xc1b5a1,.163))
+ // Adjacent spans share an edge at each turn. Separate rectangular
+ // slabs leave a triangular opening on the outside of every bend.
+ for(const nodes of paths){
+  const line=nodes.map(([u,v])=>[X(u),Y(v)]);
+  const normals=line.slice(1).map(([x,y],i)=>{
+   const dx=x-line[i][0],dy=y-line[i][1],length=hypot(dx,dy);
+   footways.push([...line[i],dx,dy]);
+   return [-dy/length,dx/length]
+  });
+  const edges=line.map(([x,y],i)=>{
+   const a=normals[i-1]||normals[0],b=normals[i]||a;
+   const w=1.63/(1+a[0]*b[0]+a[1]*b[1]);
+   return sides.map(k=>[x+k*w*(a[0]+b[0]),y+k*w*(a[1]+b[1]),.163])
+  });
+  withFinish(3,()=>{
+   for(let i=1;i<edges.length;i++){
+    const a=edges[i-1],b=edges[i];
+    quad(a[0],b[0],b[1],a[1],0xc1b5a1)
+   }
+  })
  }
  // Use a spatial grid so canopy placement remains inexpensive even when
  // adding small buildings. Trees stay clear of roofs at all orientations.
@@ -467,6 +483,7 @@ export function johnsonCenter(api,plan){
    return (x-a-t*i)**2+(y-b-t*j)**2<8.51
   }))return;
   if(v>412&&v<415.8&&[983.7,1043.85,1099.16,1166.9,1242.89].some(a=>abs(u-a)<2.65))return;
+  if(v>433&&v<445&&abs(u-1270.06)<2.5)return;
   const local=mask.get(Math.floor(x/96)+1024*Math.floor(y/96));
   if(local?.some(([a,b,w,d,c,t])=>abs((x-a)*c+(y-b)*t)<w+4.55*s&&abs((y-b)*c-(x-a)*t)<d+4.55*s))return;
   tree(x,y,s)
@@ -529,9 +546,9 @@ export function johnsonCenter(api,plan){
   [982.7,732.73,1010.34,718.33,9,1.18],[1030.75,704.91,1081.87,655.32,15,1.34],
   [1087.04,662.19,1042.61,702.62,15,1.07],[1132,640.37,1199.9,579.19,22,1.13],
   [1140.25,515.75,1140.78,475.86,11,1.23],[1142.53,475,1172.12,453.24,8,1.12],
-  [1173.26,452.07,1217.24,442.29,13,1.37],[1218,441.96,1284.68,437.52,16,1.14],
-  [1119,414.45,1287.98,413.78,36,1.05],[1156.14,431.15,1205.77,431.47,11],
-  [1208.08,432.92,1253.02,431.37,9],[1126.31,311.61,1200.17,311.93,16,1.16],
+  [1187.43,451.97,1217.24,442.29,13,1.37],[1218,441.96,1284.68,437.52,16,1.14],
+  [1119,414.45,1287.98,413.78,36,1.05],[1156.14,451.55,1184.72,451.67,11],
+  [1208.08,434.07,1253.02,433.90,9],[1126.31,311.61,1200.17,311.93,16,1.16],
   [1136,286,1203.27,288.54,16],[1152,264.63,1242.39,265.63,21],
   [1147,234.35,1235.59,234.56,18],[1116,272,1137.75,304.11,10],
   [1178.14,614.72,1229.03,570.52,15],[1194.63,638.07,1230.51,603.27,12],

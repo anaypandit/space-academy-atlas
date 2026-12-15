@@ -158,7 +158,7 @@ function lab(api,source){
      pad((x1+x)/2,y,x1-x,.005,.0015,0x87868a)
    }
    box((x1+x0)/2,y1,x1-x0,.25,0,h,0xc9c5be);
-   for(let x=x0+1;x<x1;x+=1.4)box(x,y1-.128,.013,.02,.075,h-.075,nickel);
+   for(let x=x0+1;x<x1;x+=1.4)box(x,y1-.142,.013,.041,.075,h-.075,nickel);
    box((x1+x0)/2,y1-.15,x1-x0,.1,.002,.084,iron);
    return stripe
  }
@@ -343,10 +343,11 @@ function flightRange(api){
      beam([...A,1.18],B,.063,.04,iron,7)
    }
    pad(-23,-19,51,52,-.07,0x86864e);
-   forest(-25,-5,15,1.78,-.88,true);
+   // Leave room for the full crown at the bend in the glass wall.
+   forest(-27,-5,15,1.78,-.88,true);
    forest(-21,-13,14,1.67,-.88,true);
-   forest(-30,-1,20,1.85,-.82,true);
-   forest(-21.261,13.31,11,2.124,-pi/2,true);
+   forest(-30.68,-1,20,1.85,-.82,true);
+   forest(-23.361,13.31,11,2.124,-pi/2,true);
    pad(-33,1.523,31,28,-.06,0x788440);
    for(let i=0;i<8;i++)api.tree(-22.39-rnd()*2.47,6.62-2.141*i,.7+rnd()*.48);
    for(let i=0;i<25;i++){
@@ -950,7 +951,7 @@ function spacePower(api){
    pad(-31,-16,57,64,-.149,0x758751);
    pad(-18,-19.72,19,3.581,-.112,0xc9b89c,.217);
    forest(-27,-10,16,1.941,-1.214,true);
-   forest(-14.37,9.646,11,1.884,-1.422,true);
+   forest(-16.03,9.646,11,1.884,-1.422,true);
    pad(-22,7,26,28,-.126,0x8a8957);
    for(let j=0;j<8;j++)api.tree(-17.611+rnd()*3.892,6.212-j*1.803,.523+rnd()*.42);
    forest(-7,-30,18,1.689,2.221);
@@ -992,7 +993,7 @@ function spacePower(api){
    // Ceiling slats, curved built-in edge lighting and suspended annular lamps.
    for(let u=-9.88;u<8.305;u+=.316)stripe(u,.011,H-.006,0xad9990);
    ring(-1.94,-4.706,10.083,.958,H-.258,.256,0xe6d3bd,7,-1.831,.475);
-   ring(-1.94,-4.706,9.942,.099,H-.27,.093,white,11,-1.831,.475);
+   ring(-1.94,-4.706,9.942,.099,H-.27,.093,white,11,-1.829,.473);
    ring(-1.94,-4.706,9.51,.053,H-.099,.095,iron,7,-1.831,.475);
    for(let [x,y,r,z] of [[.839,-7.183,1.559,3.554],[.314,-16.82,1.069,3.784],[-2.648,2.101,1.723,3.616]]){
      ring(x,y,r,.097,z,.128,0x9a8371,7);
@@ -1097,8 +1098,8 @@ function spacePower(api){
        pad(X,Y,.132,.068,.007,j%2?yellow:ink,a)
      }
      for(let j=0;j<20;j++){
-       const [X,Y]=p(i*1.682,(j-9.5)*.132);
-       pad(X,Y,.068,.132,.007,j%2?ink:yellow,a)
+       const [X,Y]=p(i*1.682,(j-9.5)*.1281);
+       pad(X,Y,.068,.1281,.007,j%2?ink:yellow,a)
      }
      for(let j of [-1,1]){
        const [X,Y]=p(i*.756,j*.485);

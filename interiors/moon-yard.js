@@ -48,7 +48,7 @@ export const rooms=[{
       for(let i=0;i<count;i++) {
         const y=(i+.5)*depth, z=rise*(count-i);
         box(0,y,z-.076,width,depth+.025,.076,steel,7);
-        box(0,y+.5*depth,z-.053,width,.039,.058,aluminium);
+        box(0,y+.5*depth,z-.053,width-.012,.039,.058,aluminium);
       }
       for(const side of [-1,1]){
         const x=side*(width*.5-.03);
@@ -205,7 +205,7 @@ export const rooms=[{
       }
       for(let i=0;i<24;i++){
         const x=west+1+span*i/24;
-        box(x,(front+back)/2,11.92,.12,front-back,.28,0x272b36,7);
+        box(x,(front+back)/2,11.92,.12,front-back+.048,.28,0x272b36,7);
         if(i%2===0) {
           box(x,(front+back)/2,10.45,.19,front-back,.1,0x444953,7);
           rail([x+.3,back,10.62],[x+.3,front,10.62],.072,0x272a36);
@@ -338,7 +338,7 @@ export const rooms=[{
         for(const h of [1.91,3.39]) box((l+r)/2,-.008,h,r-l,.018,.017,0xa6a4a5);
       }
       box(hatch,.036,header+.035,right-left,.092,3.42-header-.035,white);
-      box(-L/2,W/2,.938,L,W,.175,0xadaba6,7);
+      box(-L/2,W/2,.938,L+.026,W+.024,.175,0xadaba6,7);
       box(-L/2,W/2,1.103,L-.08,W-.1,.034,0x77747a);
       for(const u of [-L+.094,-5.66,-3.37,-2.99,-.59,-.12]) {
         wrap(u-.046,u+.046,.009,aluminium,7);
@@ -439,9 +439,9 @@ export const rooms=[{
       // External pressure door, reveal and threshold. No panel crosses the opening.
       for(const s of [-1,1]) {
         const u=hatch+s*(half+.07);
-        box(u,-.439,1.1,.14,.99,header-1.028,0x918e8f,7);
+        box(u,-.439,1.1,.152,.99,header-1.028,0x918e8f,7);
         box(u,-.949,1.13,.147,.08,header-1.081,white,7);
-        box(u-s*.064,-.456,1.33,.028,.062,1.42,0xffd58c,18);
+        box(u-s*.072,-.456,1.33,.028,.062,1.42,0xffd58c,18);
         box(u,-.994,1.55,.073,.034,.367,s>0?0x38595d:0x4c5259);
         beam([u,-1.013,2.012],[u,-1.013,2.46],.035,gold);
       }

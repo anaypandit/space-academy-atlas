@@ -1,9 +1,9 @@
 body.flat :is(.tools,.layerContainer,#comparison,#visit,#interiorTour,#fromPhoto,#attribution),
 body.flat.examining #map .spot{display:none!important}
-body.flat #map{background:radial-gradient(ellipse at 61% 46%,#243f5c,#13253b 65%,#0c1829);overflow:hidden}
+body.flat #map{background:#14263b;overflow:hidden}
 body.flat #shade:before,body.flat #shade:after{display:none}
-body.flat #viewGallery{background:#266add;color:#fff;border-color:#6fa8ff3b}
-body.flat #viewGallery:hover{background:#2368ce}
+body.flat #viewGallery{background:var(--blue);color:#fff;border-color:transparent}
+@media(hover:hover){body.flat #viewGallery:enabled:hover{background:var(--blueHover)}}
 body.flat:not(.full) #detailsBody>.hero{display:none}
 .flatMap,.flatNotice,.flatPhoto{position:absolute}
 .flatMap{overflow:visible;pointer-events:none}
