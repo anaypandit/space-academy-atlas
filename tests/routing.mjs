@@ -228,7 +228,7 @@ for (const [, label, url] of readme.matchAll(markdownLinks)) {
 }
 const expected = {
   tx: [1,4,5,6,10,12], ellington: [1,2], mesa: [1,3,6], fl: [2,3,6], flagstaff: [5],
-  springs: [4], oh: [4], pittsburgh: [5,7,17,18,19,20,21,22]
+  springs: [4], oh: [4], pittsburgh: [1,5,7,17,18,19,20,21,22]
 };
 const examples = Object.entries(expected).flatMap(([id, ids]) => ids.map(n => '#' + id + '/view/' + n));
 assert.deepEqual(documented, new Set(examples), 'Documented tour destinations');

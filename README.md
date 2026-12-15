@@ -14,6 +14,10 @@ The map covers **40 locations across 17 states**, including proposed campuses, a
 - **Tour the campus.** Start above the site, move down to street level or step inside one of 38 modeled interiors, from classrooms to robotics labs.
 - **Compare the designs.** Drag a divider across a matching view to compare the model with the original artwork. Save favorite locations or share a link to a specific view.
 
+| Mesa, Arizona | Merritt Island, Florida | Pittsburgh, Pennsylvania |
+| :---: | :---: | :---: |
+| [![Campus entrance framed by copper roofs in Mesa](docs/mesa.jpg)](https://anaypandit.github.io/space-academy-atlas/#mesa/view/1) | [![Reflecting pool at sunset on the Kennedy Space Center campus](docs/kennedy.jpg)](https://anaypandit.github.io/space-academy-atlas/#fl/view/2) | [![Chapel walk beneath the skytram in Pittsburgh](docs/pittsburgh.jpg)](https://anaypandit.github.io/space-academy-atlas/#pittsburgh/view/1) |
+
 ## How it works
 
 [MapLibre GL JS](https://maplibre.org/) powers the national map. [Three.js](https://threejs.org/) renders the buildings, terrain and interiors in the browser. Each location combines aerial imagery and elevation data with a model built from the available plans, renderings and photographs.
