@@ -208,7 +208,7 @@ for (const s of sites) {
 }
 assert.deepEqual([sites.length, hashes.size, rooms, photos, matched], [40, 343, 39, 142, 131]);
 
-const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+const readme = ['../README.md', '../docs/guide.md'].map(path => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n');
 const documented = new Set();
 const aliases = new Map([
   ['Walk through Mesa', 'Campus entrance'], ['See Houston’s airfield', 'Flight apron'],
@@ -219,10 +219,10 @@ const markdownLinks = /\[(!\[[^\]]+\]\([^)]+\)|[^\[\]]+)\]\(([^)]+#[^)]+\/view\/
 for (const [, label, url] of readme.matchAll(markdownLinks)) {
   const {hash} = new URL(url);
   assert.equal(url, base + hash, url);
-  assert.ok(hashes.has(hash), 'README links to missing view ' + hash);
+  assert.ok(hashes.has(hash), 'Documentation links to missing view ' + hash);
   const [id, , number] = hash.slice(1).split('/');
   const title = views[id][number - 1].title;
-  const caption = label.includes('docs/mesa.jpg') ? 'Campus entrance' : (aliases.get(label) ?? label);
+  const caption = aliases.get(label) ?? label;
   assert.ok(caption.toLowerCase().includes(title.toLowerCase()), label + ' opens ' + title);
   documented.add(hash);
 }
@@ -231,5 +231,5 @@ const expected = {
   springs: [4], oh: [4], pittsburgh: [5,7,17,18,19,20,21,22]
 };
 const examples = Object.entries(expected).flatMap(([id, ids]) => ids.map(n => '#' + id + '/view/' + n));
-assert.deepEqual(documented, new Set(examples), 'README tour destinations');
-console.log(`Verified ${hashes.size} tour links, ${rooms} interior stops, ${matched} of ${photos} gallery images linked and ${documented.size} README destinations.`);
+assert.deepEqual(documented, new Set(examples), 'Documented tour destinations');
+console.log(`Verified ${hashes.size} tour links, ${rooms} interior stops, ${matched} of ${photos} gallery images linked and ${documented.size} documented destinations.`);
