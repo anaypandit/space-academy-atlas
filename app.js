@@ -240,7 +240,7 @@ for(const s of sites){
  const m=document.createElement('button');m.className='spot '+classFor(s);m.ariaLabel=header(s)+' · '+s.place;
  const label=s.id==='ellington'?'Ellington':s.city;
  m.innerHTML='<span class="point"></span><span class="text">'+safe(label)+'</span><span class="hint"><img alt="" loading="lazy" src="'+thumb(s)+'"><span>'+safe(header(s))+'<small>'+safe(s.place)+'</small></span></span>';
- m.onclick=e=>select(s,false,true,e.metaKey||e.ctrlKey);m.onmouseenter=()=>highlight(s,true);m.onmouseleave=()=>highlight(s,false);
+ m.onclick=e=>select(s,false,true,e.metaKey||e.ctrlKey||undefined);m.onmouseenter=()=>highlight(s,true);m.onmouseleave=()=>highlight(s,false);
  $('map').append(m);s.marker=m;s.label=m.querySelector('.text');s.letters=s.label.textContent.length
 }
 let preview=null;
@@ -343,7 +343,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-open]'),k=e.target.closest('[data-save]'),img=e.target.closest('[data-photo]'),room=e.target.closest('[data-room]');
  if(b&&!(active?.id===b.dataset.open&&b.closest('#houston'))){
   const fromResults=b.classList.contains('row');
-  select(byId[b.dataset.open],false,true,e.metaKey||e.ctrlKey);
+  select(byId[b.dataset.open],false,true,e.metaKey||e.ctrlKey||undefined);
   if(fromResults&&mobile()&&(tab==='interiors'||matchedRooms.has(active)))expandSheet(true)
  }
  if(k)save(byId[k.dataset.save]);
@@ -540,7 +540,7 @@ function ensureModel(){
  if(!active||!map||campus.site===active)return;
  campus.set(active);light()
 }
-function select(s,fast=false,historyUpdate=true,close=false){
+function select(s,fast=false,historyUpdate=true,close=s?.id==='tx'){
  if(!s)return;
  if(!active){
   priorScroll=$('list').scrollTop;lastResult=s.id;fromList=expanded()||document.activeElement===$('query')
@@ -658,7 +658,7 @@ $('fromPhoto').onclick=()=>{
  if(!destination||button.hidden)return;
  const target=+button.dataset.index;
  $('lightbox').close();
- if(active!==destination)select(destination,true,true);
+ if(active!==destination)select(destination,true,true,false);
  tour.to(target,'push')
 };
 $('info').onclick=()=>{stopRotation();$('about').showModal()};
@@ -764,7 +764,7 @@ function route(first=false){
   if(id)history.replaceState(null,'',location.pathname+location.search);
   if(!first||active)home(false,false);return
  }
- if(s!==active)select(s,first||index>=0,false,!!history.state?.close);
+ if(s!==active)select(s,first||index>=0,false,index>=0?!!history.state?.close:history.state?.close||undefined);
  if(index>=0)openStop(index,'replace');
  else if(tour.open)tour.close(false)
 }
