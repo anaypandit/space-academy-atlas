@@ -244,7 +244,7 @@ function workshop(api) {
       solid([x,y,4.13],[x,y,H-.027],.423,0xaca292,7,15,1.897);
       hoop(x,y,.436,.046,4.103,.039,amber,11)
     }
-    box(0,8.14,25.8,.22,0,H,0x989087);
+    box(0,8.14,25.8,.22,-.018,H+.018,0x989087);
     for(let k of [-1,1])box(12.8*k,-3, .22,22.4,0,H,shell);
     // The curtain wall wraps the floor. The mezzanine ends at its left jamb.
     ringWall(0,-13.8,12.76,15.8,0,H,pi,tau,28,17,0xb8c7dd,.078);
@@ -265,7 +265,7 @@ function workshop(api) {
     }
     // Observation deck, overhead services and the white strip below it.
     box(-10.93,-10.35,4.1,25,0,2.83,0x84796e,7);
-    box(-9.1,-10.35,4.99,25,2.72,.43,0xc4b8a8,7);
+    box(-9.1,-10.35,4.99,25.06,2.72,.43,0xc4b8a8,7);
     box(-6.58,-10.35,.034,25,2.736,.049,amber,11);
     box(-11,-10, .14,25,3.14,2.58,0x7d7775);
     for(let i=0;i<16;i++){
@@ -379,7 +379,7 @@ function workshop(api) {
     hoop(0,cy,5.294,.034,4.862,.022,0xffb96f,18);
     for(let i=0;i<18;i++){
       const t=tau*i/18;
-      const x=(R-.021)*cos(t),y=cy+(R-.021)*sin(t);
+      const x=(R-.051)*cos(t),y=cy+(R-.051)*sin(t);
       can(x,y,.008,.162,4.928,0xd8bb96,7,5);
       if(sin(t)>0){
         can(x,y,.022,.162,.084,0xd6a178,7,7);
@@ -974,8 +974,8 @@ function mission(api) {
       const {box,rod,display,P,contact}=B;
       // Cantilevered worktops with reflected light across the toe kick.
       box(0,0,w,.839,.708,.076,silver,7);
-      box(0,-.311,w,.149,.061,.664,0x6c707a,7);
-      box(0,-.269,w,.165,.064,.033,led,11);
+      box(0,-.311,w-.032,.149,.061,.664,0x6c707a,7);
+      box(0,-.269,w-.061,.165,.064,.033,led,11);
       box(0,.414,w,.022,.672,.027,led,11);
       for(let k of [-1,1]){
         box(k*(w*.5-.083),-.005,.141,.752,.057,.659,0x606571,7);
@@ -992,7 +992,7 @@ function mission(api) {
         M.rod([0,.009,.875],[.07,-.12,.792],.007,ink,9,4)
       }
       if(large){
-        box(0,.37,w,.059,.696,.013,0x635a54,7);
+        box(0,.37,w-.027,.059,.696,.013,0x635a54,7);
         for(let k of [-1,1]){
           box(.461*k,.235,.061,.128,.789,.014,0x494d57);
           box(.461*k,.226,.048,.094,.804,.005,0x18346e,18);

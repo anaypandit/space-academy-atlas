@@ -56,14 +56,23 @@ export function westHouston(api,plan){
  ])hall(...unit);
  const ground=(u,v,w,d,c,z=.23,s=3)=>withFinish(s,()=>flat(X(u),Y(v),w*mx,d*my,c,0,z));
  ground(493.1,825.1,15.1,32.6,0x898989,.176,4);
- ground(485,795,2.3,30,0x99988e,.159,4);
+ ground(485,794,2.3,33,0x99988e,.177,4);
  ground(492,809.3,15.1,2.1,0x99988e,.167,4);
+ // The school drop-off runs immediately north of the classroom wings.
+ // The two legs on the plan return to the south side of the arterial.
+ ground(532.1,791.75,37.7,2.41,0xa9a49a,.173);
+ for(const u of [514.3,549.9])ground(u,785.82,1.91,13.72,0x99988e,.171,4);
+ for(const u of [522.5,537.8])ground(u,793.54,1.13,3.29,0xbeb29d,.221);
  ground(499.9,824.8,1.4,32.4,0xbeb29d,.213);
  ground(501.6,822.8,3.7,2.2,0xc1b8aa,.219);
  slab(X(501.3),Y(822.8),10.9,11.5,3.9,.51,0xafb4b3,0,0xcacbca);
  for(const k of [-1,1])slab(X(500.1),Y(822.8)+k*4.8,.4,.4,.2,3.7,0x747677);
  ground(506.3,840.1,13.2,1.5,0xbeb29d,.211);
- ground(499.5,852,1.1,23,0xc1b8aa,.208);
+ ground(499.5,850.33,1.1,21.29,0xc1b8aa,.208);
+ for(const v of [849.5,860])ground(500.35,v,1.31,.96,0xbeb29d,.228);
+ ground(521.11,840.1,6.79,1.1,0xbeb29d,.217);
+ ground(520.82,844,1.01,8.61,0xbeb29d,.214);
+ ground(519.81,848.18,2.51,.97,0xbeb29d,.216);
  for(let j=0;j<36;j++)for(const x of [489.2,495.6]){
   ground(x,809.75+j*.86,2.8,.052,0xccccc1,.245);
   if(rnd()<.55){
@@ -100,7 +109,10 @@ export function westHouston(api,plan){
   }
   slab(X(x),Y(y),12.6,.12,.26,1.03,0x83867f);
  }
- for(let i=0;i<12;i++)tree(X(489.5+i*5.8),Y(790.5+rnd()*1.1),1.19+rnd()*.56);
+ for(let i=0;i<12;i++){
+  const u=489.5+i*5.8;
+  tree(X(u+(i===4?-1.4:i===10?-1.1:0)),Y(788.8+rnd()*.65),1.19+rnd()*.56);
+ }
  for(let i=0;i<34;i++)tree(X(482+i*2.55),Y(872.5+rnd()*2.4),1.35+rnd()*.66);
  // The smaller roofs turn with the curved residential streets. Use the
  // same simple hipped profile on the longer, taller apartment buildings.
@@ -160,15 +172,15 @@ export function westHouston(api,plan){
  ])row(...unit);
  // Sample tangents in metres so parcel depths stay consistent on curves.
  // Sides are relative to the direction of travel along each polyline.
- const street=(path,side=0,width=7.4)=>{
+ const street=(path,side=0,width=7.4,turnaround=false)=>{
   const c=new T.CatmullRomCurve3(path.map(([u,v])=>new T.Vector3(X(u),Y(v),0)));
-  const length=c.getLength(),n=Math.ceil(length/13);
+  const length=c.getLength(),n=Math.ceil(length/7);
   const station=t=>{
    const {x,y}=c.getPointAt(t),tan=c.getTangentAt(t);
    return [x,y,atan2(tan.y,tan.x)]
   };
   let prev;
-  const z=.121+.0023*roads.length;
+  const z=.162+.0013*roads.length;
   for(let j=0;j<=n;j++){
    const [x,y,a]=station(j/n);
    const strip=[axis(x,y,0,-width*.5,a,z),axis(x,y,0,width*.5,a,z)];
@@ -176,55 +188,72 @@ export function westHouston(api,plan){
    prev=strip
   }
   roads.push({station,length,side,n,width});
+  // The short branches against the canal and the two paired courts are
+  // cul-de-sacs. Round their ends and keep the turning heads clear.
+  if(turnaround){
+   const [x,y]=station(1),r=6.25;
+   const p=t=>[x+r*cos(t),y+r*sin(t),z];
+   withFinish(3,()=>{
+    for(let i=0;i<24;i++)tri([x,y,z],p(i*PI/12),p((i+1)*PI/12),0xa7a499);
+   });
+   reserve(x,y,r,r,0);
+  }
  };
  street([[279,410],[280,490],[282,543],[297,566],[285,587],[286,603],[298,626],[286,646],[283,672],[285,699],[307,733],[337,779]],0,11);
- street([[320,437],[321,482],[321,514],[315,536],[326,549],[347,571],[363,587],[378,600],[399,605],[410,604]],0,9.2);
+ street([[320,441.4],[321,482],[321,514],[315,536],[326,549],[347,571],[363,587],[378,600],[399,605],[410,604]],0,9.2);
  street([[296,566],[327,545],[352,525],[359,498],[364,459],[369,410]],0,8.9);
- street([[401,416],[410,441],[416,464],[417,493],[401,527],[400,558],[404,577],[410,606],[410,635],[406,654],[397,681],[397,699]],0,8.5);
- street([[368,421],[386,421],[410,420],[423,423]],1);
- street([[366,444],[388,444],[412,442]],2);
- street([[362,465],[389,465],[417,464]],2);
+ street([[402.3,420],[410,441],[416,464],[417,493],[401,527],[400,558],[404,577],[410,606],[410,635],[406,654],[397,681],[397,701.55]],0,8.5);
+ street([[368,421],[386,421],[410,420],[423,423]],1,7.4,true);
+ street([[366,444],[388,444],[410.3,442]],2);
+ street([[363.2,465],[389,465],[416,464]],2);
  street([[359,500],[388,500],[416,498]],2);
  street([[392,465],[392,481],[395,500]],2);
- street([[363,486],[372,480],[387,478]],2);
- street([[360,519],[391,519],[403,518]],-1);
- street([[398,535],[416,529],[422.8,531]],-1);
- street([[378,532],[387,538],[401,539]],1);
- street([[400,549],[424,549]],2);
- street([[400,566],[423,565]],2);
- street([[404,584],[423,584]],2);
- street([[409,601],[423,600]],2);
- street([[411,619],[423,618]],2);
- street([[410,635],[423,637]],2);
- street([[406,651],[423,655]],2);
- street([[398,666],[422,673]],2);
- street([[396,684],[422.8,690]],2);
- street([[300,587],[315,575],[332,564]],2);
- street([[317,595],[332,584],[343,577]],2);
- street([[360,573],[372,582],[388,586],[406,587]],2);
- street([[365,576],[373,562],[383,565],[400,569]],-1);
- street([[301,604],[325,601],[344,601],[363,597]],0);
+ street([[361,486],[372,480],[391.8,478]],2);
+ street([[355.1,519],[391,519],[404.5,518]],-1);
+ street([[399.5,535],[416,529],[422.8,531]],-1,7.4,true);
+ street([[399.4,539],[387,538],[378,532]],-1,7.4,true);
+ street([[399.4,549],[423.1,549]],2,7.4,true);
+ street([[401.4,566],[423,565]],2,7.4,true);
+ street([[405.6,584],[423,584]],2,7.4,true);
+ street([[409.45,601],[423,600]],2,7.4,true);
+ street([[410.7,619],[423,618]],2,7.4,true);
+ street([[410,635],[423,637]],2,7.4,true);
+ street([[406.7,651],[423,655]],2,7.4,true);
+ street([[401.8,666],[422,673]],2,7.4,true);
+ street([[396.8,684],[422.8,690]],2,7.4,true);
+ street([[295.1,582.4],[300,587],[315,575],[332,564],[336.5,560.2]],2);
+ street([[311.6,587.8],[317,594.1],[321.5,591.7],[332,584],[348.8,572.8]],2);
+ street([[365.1,576],[372,582],[388,586],[406,587]],2);
+ street([[365.1,576],[373,562],[383,565],[402.2,569]],-1);
+ street([[286.25,604],[301,604],[325,601],[344,601],[364,597],[363,587]],0);
  street([[314,631],[333,632],[351,632]],0);
  street([[306,604],[313,617],[315,625],[312,634],[301,654],[301,674]],2);
- street([[325,603],[331,615],[333,627],[330,642],[320,657],[317,672]],2);
- street([[345,603],[351,617],[351,633],[346,648],[335,666]],2);
- street([[364,599],[369,617],[368,640],[364,653],[355,671]],2);
- street([[385,625],[410,625]],2);
+ street([[325,601],[331,615],[333,627],[330,642],[320,657],[317,672]],2);
+ street([[345,601],[351,617],[351,633],[346,648],[335,666]],2);
+ street([[364,597],[369,617],[368,640],[364,653],[355,671]],2);
+ street([[410.75,625],[385,625]],2,7.4,true);
  street([[368,639],[386,642],[407,650]],2);
- street([[364,654],[383,660],[403,666]],2);
- street([[358,670],[381,678],[398,683]],2);
- street([[302,675],[320,672],[333,697]],2);
- street([[341,671],[350,695]],2);
+ street([[363.6,654],[383,660],[401.8,666]],2);
+ street([[355,671],[381,678],[396.9,683]],2);
+ street([[300.9,675],[320,672],[334.4,700]],2);
+ street([[335,666],[341,671],[350,695]],2);
  street([[301,674],[300,688],[310,711]],2);
  street([[298,719],[321,706],[350,695],[370,696],[399,702],[410,708],[404,721],[400,735],[405,750],[403,765],[398,779]],0,9.1);
- street([[319,730],[332,720],[344,714],[362,710]],2);
- street([[335,749],[350,741],[363,731]],2);
- street([[341,759],[353,751],[366,746],[386,742],[402,738]],2);
- street([[379,713],[393,716],[407,720]],2);
- street([[401,742],[424,742]],2);
- street([[404,765],[423,765]],2);
- street([[358,764],[381,763],[402,761]],2);
- street([[353,780],[350,766],[341,755]],1);
+ street([[319,730],[332,720],[344,714],[362,710]],2,7.4,true);
+ street([[335,749],[350,741],[363,731]],2,7.4,true);
+ street([[342.5,758.3],[353,751],[366,746],[386,742],[400.65,738]],2);
+ street([[404.7,720],[393,716],[379,713]],2,7.4,true);
+ street([[401,742],[423.2,742]],2,7.4,true);
+ street([[403,765],[423,765]],2,7.4,true);
+ street([[349.1,764],[381,763],[404,761]],2);
+ street([[353,779],[350,766],[342.5,758.3],[335,749],[319,730],[310,710.8]],1);
+ // Complete the streets wrapping the courtyard blocks and place the
+ // northwest intersections on the traced parkway and arterial endpoints.
+ street([[244,410],[279,410],[318,410],[369,410],[391,409]],0,11.1);
+ street([[245,779],[287,779],[333,779]],0,13);
+ street([[279.5,440.7],[294,441.4],[320,441.4],[342,445.3],[365.6,444]],0,6.5);
+ street([[295.1,582.4],[304.8,592.6],[311.6,587.8]],0,7.4);
+ street([[310.9,578.1],[311.6,587.8]],0,7.4);
  // Index buildings and road segments by their bounding circles. Test
  // both pairs of local axes before placing a neighbour around a bend.
  function reserve(x,y,w,d,a){
@@ -257,7 +286,7 @@ export function westHouston(api,plan){
   }
  }
  const plantings=[];
- for(const {station,length,side} of roads){
+ for(const {station,length,side,width} of roads){
   if(!side)continue;
   const count=Math.max(1,Math.round(length/19.4));
   for(const k of side===2?[-1,1]:[side]){
@@ -267,8 +296,10 @@ export function westHouston(api,plan){
     const [u,v]=axis(x,y,0,k*setback,a),r=hypot(w,d)*.5;
     if(u+r>X(424)||v+r>Y(775)||v-r<Y(416)||!vacant(u,v,w*.5+.7,d*.5+.9,a))continue;
     hip(u,v,w,d,a,(rnd()<.64?3.72:6.5)+rnd()*.64,choose(roofTiles),-k);
-    const [i,l]=axis(x,y,k*3.5,k*6.9,a);
-    withFinish(3,()=>flat(i,l,3.6,6.7,0xb3aa9b,a,.259));
+    // Match the randomized facade setback, including homes on bends.
+    const front=setback-d/2,kerb=width/2-2;
+    const [i,l]=axis(x,y,k*3.5,k*(front+kerb)/2,a);
+    withFinish(3,()=>flat(i,l,3.6,front-kerb+.48,0xb3aa9b,a,.111));
     if(rnd()<.88)plantings.push(axis(x,y,-k*6.3,k*7.65,a));
    }
   }

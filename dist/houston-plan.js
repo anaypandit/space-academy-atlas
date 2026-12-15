@@ -1,3 +1,4 @@
+import {waterGarden} from './houston-garden.js?v=9';
 // The Texas Space Commission plan and the oblique over Clear Lake use the
 // same five districts. The plan is not square-pixel in local coordinates.
 // Match roads, bridgeheads and JSC rooftops on the 1700px working copy.
@@ -14,7 +15,7 @@ const water=0x435e62, curb=0xc9bda6, tan=0xbcad9a, grass=0x627745;
 // ribbon so trees stop at its bank, even on the small footbridges.
 export function landscape(api) {
  const {T,tri,quad,link,slab,disk,flat,tree,shrub,lampPool,withFinish}=api;
- const zones=new Map(),waterline=[],bridges=[];
+ const zones=new Map(),waterline=[];
  function mark(x,y,r,wet=false){
   for(let j=Math.floor((y-r-4)/48);j<=Math.floor((y+r+4)/48);j++)
    for(let i=Math.floor((x-r-4)/48);i<=Math.floor((x+r+4)/48);i++){
@@ -37,7 +38,8 @@ export function landscape(api) {
  function trace(path,width,mode=0,color=tan,height=.262,closed=false){
   const course=new T.CatmullRomCurve3(path.map(([a,b])=>new T.Vector3(X(a),Y(b),0)),closed);
   const len=course.getLength(),isWater=mode===1,road=mode===2;
-  const n=Math.ceil(len/(isWater?11:road?14:8));
+  const lagoon=closed&&width===8.4;
+  const n=Math.ceil(len/(lagoon?2:isWater?10:road?14:8));
   let last;
   for(let i=0;i<=n;i++){
    const t=i/n, s=t*len,p=course.getPointAt(t),dir=course.getTangentAt(t);
@@ -45,8 +47,11 @@ export function landscape(api) {
    const swing=(isWater?1+.115*sin(s*.019)+.075*sin(s*.053)+.038*sin(s*.17):1);
    const r=(typeof width==="function"?width(p.y):width)*.5*swing;
    const axis=(off,z)=>[p.x+normal[0]*off,p.y+normal[1]*off,z];
-   const waterWalk=!isWater&&!road&&wet(p.x,p.y,-3);
-   const beam=waterWalk?.112:0,top=height+beam;
+   // The circular promenade also serves as an interchange. Keep its
+   // surface uninterrupted and stop guard rails at each radial approach.
+   const radius=hypot(p.x/(31.45*mx),p.y/((p.y>0?29.8:30.7)*my));
+   const waterWalk=!isWater&&!road&&!lagoon&&wet(p.x,p.y,-3);
+   const beam=waterWalk?.112:0,top=lagoon?.526:height+beam;
    const rim=road?2.15:isWater?Math.max(3.6,r*.13):.58;
    const row=isWater?[axis(-r-rim,.122),axis(-r,.187),axis(r,.187),axis(r+rim,.122)]:
      [axis(-r-rim,top-.034),axis(-r,top),axis(r,top),axis(r+rim,top-.034)];
@@ -66,7 +71,13 @@ export function landscape(api) {
      }
      if(i%2)link(p.x,p.y,last.x,last.y,.2,0xe5cb8b,top+.041)
     }
-    if(waterWalk||last.walk){
+    if(lagoon){
+     for(const j of [0,3]){
+      const a=last.row[j],b=row[j];
+      withFinish(15,()=>quad(a,b,[b[0],b[1],.078],[a[0],a[1],.078],0x927967))
+     }
+    }
+    if((waterWalk||last.walk)&&radius>1.073&&last.radius>1.073){
      for(const side of [-1,1]){
       const a=last.axis(side*(width*.5+.14),last.top),b=axis(side*(r+.14),top);
       const up=(p,z)=>[p[0],p[1],p[2]+z];
@@ -90,31 +101,44 @@ export function landscape(api) {
     const [x,y]=axis((r+.41)*(i%2?-1:1),top);
     api.marks.push([x,y,7.3,4.1,.162,atan2(dir.y,dir.x),1])
    }
-   last={row,axis,x:p.x,y:p.y,top,walk:waterWalk};
+   last={row,axis,x:p.x,y:p.y,top,walk:waterWalk,radius};
   }
  }
  // Flood plain runs right through the site. The marsh at the northern
  // boundary has two chains of wooded islands and several feeder channels.
  shape([[463,355],[478,278],[504,222],[558,170],[633,150],[818,148],[882,169],[891,372],
-  [871,405],[816,476],[801,524],[799,645],[779,659],[521,659],[505,640],[504,455],[474,411]],grass,.077,2,false);
+  [871,405],[816,476],[806,524],[806,630],[804,647],[800,662],[779,659],[521,659],[505,640],[504,455],[474,411]],grass,.077,2,false);
  shape([[475,350],[501,248],[563,178],[697,157],[830,161],[891,242],[879,349],[793,429],
   [748,409],[739,327],[689,305],[593,335],[550,386]],0x576b44,.088);
  shape([[509,423],[527,350],[581,321],[617,389],[642,473],[646,512],[621,566],[557,584],[512,541]],0x798452,.099);
  shape([[663,509],[790,528],[785,612],[743,647],[692,630],[654,636],[585,640],[515,613],[532,559],[633,532]],0x71804b,.101);
  shape([[727,462],[717,446],[754,355],[800,299],[846,287],[864,338],[849,398],[788,446]],0x75834d,.104);
- const river=(p,w)=>trace(p,w,1);
+ const river=(p,w)=>{
+  trace(p,w,1);
+  // A round terminal stays inside the stream, including at a bend, and
+  // replaces the cut-off rectangular tongue where a tributary ends.
+  for(const [u,v] of [p[0],p[p.length-1]]){
+   const r=(typeof w==='function'?w(Y(v)):w)*.52;
+   withFinish(5,()=>disk(X(u),Y(v),r,r,.187,0,water,0,water,28));
+   mark(X(u),Y(v),r,true)
+  }
+ };
  // The two northern channels narrow between the classrooms and the hall.
  river([[461,403],[490,401],[512,398],[536,362],[576,331],[615,219],[675,196],[728,207],[779,248],[839,241],[870,251],[885,294],[885,380],[827,430],[799,468],[793,552],[793,625],[777,648],[723,647],[717,627],[704,608],[690,587],[681,568]],37);
  river([[523,396],[513,449],[512,492],[515,520],[510,559],[512,608],[530,641],[565,653],[595,649],[600,622],[611,608],[621,589],[640,565]],26);
- river([[509,507],[537,522],[566,529],[586,527],[607,528],[632,533]],16);
+ river([[509,507],[537,522],[566,529],[586,527],[607,528],[633,532]],16);
  river([[528,543],[523,542],[517,545],[510,538]],44);
  river([[541,366],[532,346],[538,327],[565,315],[579,307],[588,289],[594,248],[618,225],[653,211],[698,204],[728,212],[754,241]],49);
- river([[578,318],[574.5,351],[581,367],[591,388],[599,414],[615,440],[620,471],[627,488],[635.25,500],[640,509]],y=>20-7*Math.max(0,Math.min(1,(y+240)/95)));
+ river([[578,318],[574.5,351],[581,367],[591,388],[599,414],[615,440],[620,471],[627,488],[635.25,500],[640,509],[641,511]],y=>20-7*Math.max(0,Math.min(1,(y+240)/95)));
  river([[598,243],[629,238],[668,233],[705,224],[726,231],[745,250],[760,255],[810,244],[848,243],[866,277],[885,343]],53);
- river([[723,212],[747,239],[748,294],[744,326],[729,350],[724,389],[712,425],[696.5,461],[690,480],[682.5,500],[677.7,505],[673.1,509]],y=>37-25*Math.max(0,Math.min(1,(y+345)/162)));
- river([[682,526],[697,527],[710,519.8],[728,509],[742,498],[758,494],[781,469],[807,443],[847,408],[886,388]],38);
- river([[720,509],[763,498],[794,487]],55);
- river([[685,527],[711,525],[732,522],[766,515],[792,516]],19);
+ river([[723,212],[747,239],[748,294],[744,326],[729,350],[724,389],[712,425],[696.5,461],[690,480],[682.5,500],[677.7,505],[673.1,509],[672.3,511]],y=>37-25*Math.max(0,Math.min(1,(y+345)/162)));
+ river([[683,526],[697,527],[710,519.8],[728,509],[742,498],[758,494],[781,469],[807,443],[847,408],[886,388]],38);
+ river([[715,515],[742,506],[763,498],[794,487]],55);
+ // Bring the two branches together upstream of the bridge. Round the
+ // point of the planted bar so its tip cannot form a thin grass sliver.
+ river([[685,527],[711,525],[724,521],[731,520],[738,522],[756,519],[766,516],[792,516]],19);
+ shape([[723,517],[733,513],[742,511],[740,514],[735,516],[733,518],
+   [735,520],[739,521],[742,522],[735,523],[726,522]],water,.187,5);
  // The front inlet skirts the entrance frames and returns on the two
  // sides of the memorial island. Keep land under the full width of each rib.
  river([[595,628],[600,641],[615,652],[625,654],[635,655],[650,656]],17.3);
@@ -128,8 +152,7 @@ export function landscape(api) {
  river([[682,568],[701,585],[711,602],[721,614],[725,630]],15.5);
  // Backwaters with irregular coves, widening at the bends.
  for(const [u,v,r] of [[541,335,46],[569,332,36],[598,251,38],[634,224,50],[703,207,56],
-   [748,254,62],[739,305,38],[859,247,62],[788,494,91],[780,529,34],[784,642,49],[521,533,41],
-   [651,524,74],[668,519,63],[660,535,67],[662,526,70]]){
+   [748,254,62],[739,305,38],[859,247,62],[788,494,91],[780,529,34],[784,642,49],[521,533,41]]){
   mark(X(u),Y(v),r,true);
   const shore=Array.from({length:45},(_,i)=>{
    const t=tau*i/45,rad=r*(1+.062*sin(t*5+u)+.052*cos(t*7+v)+.032*sin(t*12));
@@ -142,39 +165,57 @@ export function landscape(api) {
   withFinish(2,()=>disk(X(u),Y(v),w,d,.12,.105,0x778155,u*.5,0x717f42,24));
   for(let j=0;j<7;j++)shrub(X(u)+cos(tau*j/7)*d*.68,Y(v)+sin(tau*j/7)*d*.53,.21,5.2,3.8,j%4)
  }
- const trail=(p,w=5.2,z=.257,c=tan,close=false)=>trace(p,w,0,c,z,close);
+ waterGarden(api,{mark,wet,clear});
+ // Let each incoming path meet the same centreline. Its edge is tucked
+ // under the promenade, never projecting over the lagoon on the far side.
+ const trail=(p,w=5.2,z=.257,c=tan,close=false)=>{
+  if(!close){
+   p=p.slice();
+   for(const i of [0,p.length-1]){
+    const [u,v]=p[i],a=u-659,b=v-534;
+    const t=hypot(a/31.45,b/(b>0?29.8:30.7));
+    if(t>.765&&t<1.13)p[i]=[659+a/t,534+b/t]
+   }
+  }
+  trace(p,w,0,c,z,close)
+ };
  // Four leaf-shaped loops, the north lake circuit and the two main rings.
- trail([[631,531],[590,524],[560,519],[529,505],[517,482],[520,450],[536,418],[552,397],[569,390],[592,405],[616,454],[639,506]],6.3);
+ trail([[628,531],[590,524],[560,519],[529,505],[517,482],[520,450],[536,418],[552,397],[569,390],[592,405],[616,454],[639,506]],6.3);
  trail([[629,543],[601,540],[564,543],[538,555],[522,577],[522,609],[544,627],[583,633],[613,617],[636,586],[647,561]],6.7);
  trail([[629,540],[610,547],[602,563],[615,576],[633,576],[646,564]],4.6);
- trail([[547,550],[535,564],[532,588],[544,610],[563,629],[583,638],[598,635]],4.2,.249);
+ trail([[547,550],[535,564],[532,588],[544,610],[563,629],[583,638],[598,627.56]],4.2,.249);
  trail([[687,532],[728,526],[751,529],[772,544],[767,573],[749,603],[725,614],[708,612],[692,600],[677,563]],6.3);
- trail([[638,514],[614,453],[591,394],[570,321],[569,258],[587,216],[647,179],[713,189],[742,229],[744,295],[713,406],[677,508]],5.9);
- trail([[621,464],[597,398],[599,349],[624,311],[687,303],[716,334],[717,384],[690,475]],4.1);
- trail([[687,527],[754,493],[819,439],[866,387],[891,321],[883,253],[851,221],[808,230],[768,280],[728,351],[697,438],[676,511]],6.5);
- trail([[706,416],[743,340],[782,306],[820,291],[856,311],[874,348],[860,390],[807,450],[756,486],[697,523]],5.3);
- trail([[696,499],[712,456],[730,418],[750,410],[765,425],[772,462],[746,499]],4.8);
- trail([[732,393],[754,354],[798,332],[826,355],[836,388],[815,431]],4.7);
- trail([[609,481],[588,436],[566,392],[547,373],[526,399]],3.4);
+ trail([[638,513],[614,453],[591,394],[570,321],[569,258],[587,216],[647,179],[713,189],[742,229],[744,295],[713,406],[677,508]],5.9);
+ trail([[621,464],[597,398],[599,349],[624,311],[687,303],[716,334],[717,384],[688.81,475]],4.1);
+ trail([[689,526],[754,493],[819,439],[866,387],[891,321],[883,253],[851,221],[808,230],[768,280],[728,351],[697,438],[676,511]],6.5);
+ trail([[704.12,415.5],[743,340],[782,306],[820,291],[856,311],[874,348],[860,390],[807,450],[756,486],[697,523]],5.3);
+ trail([[696,499],[712,456],[730,418],[750,410],[765,425],[772,462],[745.48,498.26]],4.8);
+ trail([[718.4,389.31],[732,393],[754,354],[798,332],[826,355],[836,388],[812.49,430.5]],4.7);
+ trail([[609,481],[588,436],[566,392],[547,373],[526,399],[519.88,410.97]],3.4);
  // Connections at and beyond the four sides of the occupied block.
- trail([[405,409],[464,409],[510,409],[522,412],[562,451]],7.5);
+ trail([[391,409],[464,409],[510,409],[522,412],[562,451]],7.5);
  trail([[506,502],[545,502],[572,512],[597,517],[628,528]],6.5);
- trail([[506,626],[528,625],[546,614]],5.1);
- trail([[746,603],[766,617],[776,627],[800,627]],6.2);
- trail([[839,412],[856,416],[897,410]],6.2);
- trail([[507,414],[507,532],[507,625],[510,651],[525,660],[751,660],[785,658],[799,645],[801,535],[804,471],[844,423],[895,406],[897,314],[897,153]],7.8,.285,0x9a9889);
- trail([[622,658],[624,644],[631,616],[620,601]],4.4);
- trail([[699,658],[694,642],[687,606],[677,597]],4.4);
- trail([[627,658],[637,638],[643,635]],4.3);
- trail([[691,658],[682,637],[677,630]],4.3);
+ trail([[506,626],[528,625],[546.74,613.49]],5.1);
+ trail([[749,603],[766,617],[776,627],[802.53,627]],6.2);
+ trail([[842.19,414.26],[856,416],[893.81,407.32]],6.2);
+ trail([[507,408.72],[507,532],[507,625],[510,651],[525,660],[539,660],[559,660],[640,660],[736,660],[751,660],[785,658],[799,645],[801,535],[804,471],[844,423],[895,406],[897,314],[897,143.45]],7.8,.285,0x9a9889);
+ trail([[622,660],[624,644],[631,616],[620,601]],4.4);
+ trail([[699,660],[694,642],[687,606],[678.3,595.5]],4.4);
+ trail([[627,660],[637,638],[643.55,635]],4.3);
+ trail([[691,660],[682,637],[677,626]],4.3);
  // Keep the central ring continuous across the lake but open at the
  // south court. The beveled piers sit outside the line of sight.
- for(let [start,end] of [[.63,.949],[2.20,4.65],[4.78,5.84],[-.39,.59]]){
+ for(let [start,end] of [[2.20,2*PI+.949]]){
   const pts=[];
-  for(let i=0;i<=40;i++){
-   const t=start+(end-start)*i/40;
+  for(let i=0;i<=114;i++){
+   const t=start+(end-start)*i/114;
    pts.push([659+74*cos(t),534+72*sin(t)])
   }
+  // Carry the arc across the two narrow channels to the recessed
+  // entrances. Its former ends hung over open water on each bank.
+  const approach=(x,y)=>[659+x/mx,534+y/my];
+  pts.unshift(approach(-132,230),approach(-142,226));
+  pts.push(approach(141,228),approach(133,231));
   trail(pts,12.3,.304,0xc8b39b)
  }
  const ring=Array.from({length:56},(_,i)=>[659+31.45*cos(tau*i/56),534+(sin(tau*i/56)>0?29.8:30.7)*sin(tau*i/56)]);
@@ -184,16 +225,12 @@ export function landscape(api) {
  trace([[433,385],[433,472],[433,637],[433,776],[433,954]],15,2,0x686e69,.162);
  trace([[445,345],[445,458],[445,607],[445,782],[445,954]],15,2,0x686e69,.163);
  trace([[333,779],[427,779],[564,779],[652,779],[760,779],[890,779],[919,790],[970,850]],19,2,0x827e74,.166);
- trace([[646,779],[654,772],[659,749]],14,2,0x747069,.288);
- trace([[659,749],[664,772],[673,779]],14,2,0x747069,.288);
  // Junctions at the main drive.
  for(const side of [-1,1]){
-  const x=side*8.5;
-  flat(x,Y(755),7.4,168,0x77736b,0,.353);
   for(let i=0;i<28;i++){
    const v=665+i*3.8;
    if(Math.abs(v-716.7)<6||Math.abs(v-765.4)<2)continue;
-   tree(side*19.8,Y(v),.97+.17*cos(v));tree(side*26.2,Y(v)+6,1.18)
+   tree(side*19.8,Y(v),.97+.17*cos(v));if(i!==12)tree(side*26.2,Y(v)+6,1.18)
   }
  }
  return {mark,clear,wet,waterline,trail,shape};
@@ -299,12 +336,12 @@ export function neighborhoods(api,land) {
  for(let i=0;i<7;i++)disk(x,y,32-i*3.05,32-i*3.05,.19+i*.52,.53,0x948774,0,i%2?0xb6ae96:0xa99c8a,48);
  arc(x,y,26.45,.41,1.8,.16,0xe1d6be);
  for(const pts of [
-   [[548,611],[565,605],[573,597],[589,582],[603,563]],
-   [[524,591],[545,588],[550,601],[555,622]],
-   [[547,550],[564,562],[578,565],[589,570],[602,579],[607,588]],
+   [[545.87,612.41],[565,605],[573,597],[589,582],[603,563]],
+   [[519.4,590.77],[545,588],[550,601],[555,622]],
+   [[547,550],[564,562],[578,565],[589,570],[602,579],[608.51,586.62]],
    [[570,633],[572,622],[563,601],[549,586],[539,570],[536,556]],
-   [[583,555],[593,556],[606,552]],[[627,567],[616,575],[604,583],[596,597],[598,629]],
-   [[569,621],[578,613],[589,611],[602,615],[617,602]]
+   [[587.86,553.79],[593,556],[606,552]],[[637,555],[630,563],[625.5,567],[616,575],[604,583],[596,597],[598,627.56]],
+   [[571.75,620.47],[578,613],[589,611],[602,615],[615,602.8],[620,601]]
  ])trail(pts,3.25,.241,0xb2a28b);
 
  // Each floor band follows the actual outer edge, including the curved
@@ -333,7 +370,7 @@ export function neighborhoods(api,land) {
    face(t-w,t+w,lo,hi,.19,metal)
   }
   for(let j=1;j<=f;j++){
-   const z=lo+(hi-lo)*j/f,thickness=tall?.92:j===f?.62:.46,depth=tall?.8:detail?.49:.28;
+   const z=lo+(hi-lo)*j/f+.041,thickness=tall?.92:j===f?.62:.46,depth=tall?.8:detail?.49:.28;
    face(0,1,z-thickness,z,depth,metal);
    quad(p(0,z),p(1,z),p(1,z,depth),p(0,z,depth),fascia);
    if(detail)quad(p(0,z-thickness),p(1,z-thickness),p(1,z-thickness,depth),p(0,z-thickness,depth),0x918475)
@@ -357,7 +394,7 @@ export function neighborhoods(api,land) {
    if(m>1){
     for(const j of [-1,1]){
      const [u0,v0]=p(u+.2,d*j/2);
-     slab(u0,v0,.28,.6,.24,h-.24,0xb1b9bd,a)
+     withFinish(0,()=>slab(u0,v0,.28,.6,.24,h-.24,0xb1b9bd,a,crown))
     }
    }
   }
@@ -391,7 +428,7 @@ export function neighborhoods(api,land) {
     wall(a,b,.3,deck,5,-1,true);
     const r=blend(a,back[i],.71),s=blend(b,back[i+1],.71);
     wall(r,s,deck,h,2,-1,true);
-    if(i%2===0)slab(a[0],a[1],.54,.54,deck,h-deck,limestone);
+    if(i%2===0)withFinish(0,()=>slab(a[0],a[1],.54,.54,deck,h-deck,limestone,0,crown));
     const [cx,cy]=blend(a,r,.6);
     if(i===13||i===17){
      slab(cx,cy,4.14,1.06,deck,.57,0xa59b8e,-.71);
@@ -467,7 +504,7 @@ export function neighborhoods(api,land) {
   cap([A,B,V,U],height(3),0xc8bfac);
   withFinish(3,()=>quad(...[A,B,V,U].map(([x,y])=>[x,y,.33]),0xb6a99b));
   for(const [a,b] of [[U,A],[A,B],[B,V]]){
-   const face=(p,h)=>[p[0],p[1],height(3)+h];
+   const face=(p,h)=>[p[0],p[1],height(3)+h-.42];
    quad(face(a,-.42),face(b,-.42),face(b,.42),face(a,.42),metal)
   }
   for(let i=0;i<12;i++){
@@ -475,7 +512,7 @@ export function neighborhoods(api,land) {
    if(clear(u,v,1.4))shrub(u,v,.23,3.77,1.94,i%2)
   }
   for(const p of [blend(A,U,.17),blend(B,V,.17),blend(blend(A,U,.17),blend(B,V,.17),.5)])
-   slab(p[0],p[1],.76,.76,.25,height(3)-.25,metal,.59);
+   slab(p[0],p[1],.76,.76,.25,height(3)-.25,metal,.59,0xc8bfac);
   for(let j=0;j<7;j++){
    const [x,y]=blend(blend(H,J,.22),blend(H,J,.87),j/6);
    slab(x+1.5,y-1.5,2.64,1.21,height(4),.42,0x786957,.59);
@@ -501,7 +538,7 @@ export function neighborhoods(api,land) {
    withFinish(14,()=>quad(A,B,c,e,inward?0x544337:0x667482));
    quad(a,b,c,e,inward?0xb0a69c:metal);
    const dx=U-u,dy=V-v,L=hypot(dx,dy);
-   const p=(t,z)=>[x+u+dx*t+.16*dy/L,y+v+dy*t-.16*dx/L,z];
+   const p=(t,z,d=.16)=>[x+u+dx*t+d*dy/L,y+v+dy*t-d*dx/L,z];
    for(let i=1;i<f;i++){
     const z=h*i/f;
     quad(p(0,z),p(1,z),p(1,z+.36),p(0,z+.36),fascia)
@@ -509,7 +546,7 @@ export function neighborhoods(api,land) {
    const n=Math.max(1,Math.round(L/4.25));
    for(let i=0;i<n;i++){
     const t=(i+.5)/n,z=a[2]*(1-t)+b[2]*t-.55,q=.12/L;
-    quad(p(t-q,.3),p(t+q,.3),p(t+q,z),p(t-q,z),metal)
+    quad(p(t-q,.3,.19),p(t+q,.3,.19),p(t+q,z,.19),p(t-q,z,.19),metal)
    }
   }
   for(let i=1;i<spans.length;i++){
@@ -532,28 +569,28 @@ export function neighborhoods(api,land) {
  // The north spine is a tree-lined path and watercourse between the long
  // classroom buildings. It ends at a wetland crossing on the horizon.
  for(const k of [-1,1]){
-  trail([[659+4.5*k,418],[659+4.5*k,335],[659+4.5*k,251],[659+4.5*k,198]],5.6,.285);
+  trail([[659+4.5*k,416.26],[659+4.5*k,335],[659+4.5*k,251],[659+4.5*k,k<0?177.92:177.5]],5.6,.285);
   for(let i=0;i<27;i++){
    const u=659+8.5*k,v=418-i*6.3;
    if(clear(X(u),Y(v),2.5)&&!(u>664&&v>338&&v<357)&&!(u<658&&v>369&&v<385)&&v<395)tree(X(u),Y(v),1.07)
   }
  }
- trail([[637,148],[637,206],[637,273],[643,299],[655,302]],6.7,.271);
- trail([[615,275],[637,275],[659,279]],4.3);
- trail([[583,345],[613,344],[648,349],[657,351],[686,345],[712,354]],4.1,.267);
- trail([[601,378],[629,379],[652,380],[679,380],[694,389],[720,390]],5,.268);
- trail([[636,429],[634,399],[629,370],[622,340],[607,317]],4.2);
- trail([[677,428],[681,406],[682,357],[696,315],[716,307]],3.8);
+ trail([[637,144.68],[637,206],[637,273],[643,299],[655,302]],6.7,.271);
+ trail([[620.1,275],[637,275],[654.5,279]],4.3);
+ trail([[575.67,346.69],[613,344],[648,349],[657,351],[686,345],[719.63,353.85]],4.1,.267);
+ trail([[595.16,378.11],[629,379],[652,380],[679,380],[694,389],[718.17,390]],5,.268);
+ trail([[636,429],[634,399],[629,370],[622,340],[612.94,320.99]],4.2);
+ trail([[677,423],[681,406],[682,357],[696,315],[704.59,315.58]],3.8);
  // Walks between the rows of housing and the two shared courts.
  for(const path of [
-  [[642,514],[629,488],[622,466],[610,445],[602,438]],
-  [[620,524],[606,513],[578,502],[554,495],[535,485],[522,477]],
-  [[610,517],[618,506],[606,493],[584,479],[554,460],[531,435]],
+  [[640.8,510],[629,488],[622,466],[610,445],[607.27,436.22]],
+  [[620,524],[606,513],[578,502],[554,495],[535,485],[516.39,477.33]],
+  [[610,517],[618,506],[606,493],[584,479],[554,460],[527.07,433.26]],
   [[549,400],[563,415],[580,437],[596,459],[607,483],[624,507]],
   [[688,540],[710,548],[733,557],[753,560],[772,555]],
-  [[683,557],[707,568],[728,581],[752,588],[771,595]],
-  [[692,581],[703,591],[723,607],[744,619],[760,626]],
-  [[762,536],[757,561],[745,580],[730,596],[725,612],[734,628]]
+  [[682,556],[707,568],[728,581],[752,588],[771,595]],
+  [[683,554],[689,566],[692,581],[703,591],[723,607],[744,619],[759,624],[768.81,620.15]],
+  [[762.89,534.84],[757,561],[745,580],[730,596],[725,612],[734,628]]
  ])trail(path,3.75,.242);
  for(const [u,v,a] of [[549,421,.82],[761,617,.74]]){
   const x=X(u),y=Y(v);
@@ -714,10 +751,10 @@ export function sports(api,land){
   }
  }
  const {trail}=land;
- trail([[719,491],[722,474],[726,464],[743,451],[755,436],[762,425],[772,409],[802,378],[834,341],[864,313],[883,276]],5.45,.312,0xbaac9d);
- trail([[747,398],[762,409],[778,409],[794,401],[808,387],[818,363],[810,342],[789,333],[771,340]],7.6,.264);
- trail([[790,307],[807,315],[825,319],[856,326]],5.5);
- trail([[730,475],[745,485],[780,478],[805,452],[817,415],[828,394],[856,366]],4.7);
+ trail([[719,491],[722,474],[726,464],[743,451],[755,436],[762,425],[772,409],[802,378],[834,341],[864,313],[889.81,274.93]],5.45,.312,0xbaac9d);
+ trail([[747,398],[762,409],[778,409],[794,401],[808,387],[818,363],[810,342],[789,333],[771.61,340.82]],7.6,.264);
+ trail([[787.07,302.94],[807,315],[825,319],[853.64,323.76]],5.5);
+ trail([[722.21,473.23],[730,475],[745,485],[780,478],[805,452],[817,415],[828,394],[856,366],[869.75,370.54]],4.7);
 }
 
 // The wooded belt and small islands surround the northern water garden.

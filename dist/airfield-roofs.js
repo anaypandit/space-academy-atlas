@@ -207,7 +207,7 @@ export function roofProfile(api, frame, w, d, z, paint, shape) {
       }
       case 'long':
         box(4,0,w*.64,.42,.28,.25,shadow);
-        for(const x of [-w*.15,w*.18])box(x,0,.5,4.7,.28,.25,grey);
+        for(const x of [-w*.15,w*.18])box(x,0,.5,4.7,.28,.26,grey);
         break;
     }
   });

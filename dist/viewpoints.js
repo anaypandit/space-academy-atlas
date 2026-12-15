@@ -208,9 +208,9 @@ export const views={
 
 // Append the interiors after the original exterior views. Existing shared
 // links therefore still resolve to the same places.
-import {rooms} from './rooms.js?v=8';
+import {rooms} from './rooms.js?v=9';
 for (const room of rooms) views[room.site].push(room);
-import {additional,lenses} from './coverage.js?v=8';
+import {additional,lenses} from './coverage.js?v=9';
 for(const [id,table] of Object.entries(lenses)){
  for(const [i,shot] of Object.entries(table))views[id][i].comparison=shot
 }
@@ -221,7 +221,7 @@ views.tempe.push({...lounge,site:'tempe',photo:2,sourceRoom:lounge});
 
 // Keep comparison lenses aligned to the drawings. When viewing the site
 // freely, fit the entire modeled district, including its outer buildings.
-import {bounds} from './overviews.js?v=8';
+import {bounds} from './overviews.js?v=9';
 const plans={tx:'Campus plan',fl:'Regional plan',springs:'Phase III plan',
  thirdcreek:'District plan',oh:'Campus plan',philadelphia:'Five district parcels'};
 for(const [site,[x,y,z,width,height]] of Object.entries(bounds)){

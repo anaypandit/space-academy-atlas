@@ -346,7 +346,7 @@ function chapel(api) {
   // Travertine altar, reading stand and single arrangement of branches.
   const altar=frame(-.29,-8.81);
   altar.shade(0,0,1.91,.77,.47);
-  altar.box(0,0,2.81,.81,.008,.079,0xafa293);
+  altar.box(0,0,2.828,.81,.008,.079,0xafa293);
   altar.box(0,0,2.62,.7,.082,.761,0xe3ddd1);
   altar.box(0,0,2.8,.75,.84,.02,bronze,metal);
   altar.box(0,0,2.98,.96,.865,.116,0xf4eee5);
@@ -484,7 +484,7 @@ function union(api) {
     for(const h of [0,2.12,4.22,6.2]){
       box(x,y,11.44,7.21,h,.31,chalk);
       box(x,y+3.68,11.35,.081,h+.08,.12,0xd19c5b,metal);
-      for(let k=-3;k<=3;k++)box(x+k*1.64,y+2.59,.064,.135,h,1.916,steel,metal)
+      for(let k=-3;k<=3;k++)box(x+k*1.64,y+2.59,.064,.135,h+.018,1.898,steel,metal)
     }
     for(let k=-2;k<=2;k++)box(x+k*2.43,y+3.166,.286,.481,.125,6.117,0xe8e3dc)
   }
@@ -665,7 +665,7 @@ function union(api) {
       pier.box(u,1.45,.142,.129,0,.043,ink,metal)
     }
     for(const h of [.065,.55,1.055])pier.rod([a,1.45,h],[b,1.45,h],h>1?.033:.02,steel,metal,8);
-    pier.box((a+b)*.5,1.487,b-a,.055,.012,.017,0xffbd58,warm)
+    pier.box((a+b)*.5,1.499,b-a,.055,.012,.017,0xffbd58,warm)
   }
   // Raised planted benches with a pre-cast circular cap and amber edging.
   for(const [x,y,r] of [[-.906,-6.22,.594],[-1.137,-7.05,.814],[-1.184,-8.06,.808],[-1.689,-9.15,1.19]]){
@@ -708,14 +708,15 @@ function apartment(api) {
   const plaster=0xe4d0b8,trim=0x493a30,linen=0xeee3d3,h=2.74;
   const oakFloor=[0xb38361,0xb6825c,0xca9670,0xad7e5f,0xc68f6e,0xc49470,0xb98763,0xb88664];
   panelFloor(-3.44,2.205,-6.94,2.19,.153,1.45,oakFloor,oak,.0025);
-  panelFloor(-3.476,-1.34,-9.3,-5.96,.153,1.45,oakFloor,oak,.002);
-  panelFloor(2.209,5.44,-5.16,-1.27,.153,1.45,oakFloor,oak,.002);
+  // Both bedroom thresholds meet the main floor edge to edge.
+  panelFloor(-3.476,-1.34,-9.3,-6.94,.153,1.025,oakFloor,oak,.002);
+  panelFloor(2.205,5.44,-5.16,-1.27,.153,1.45,oakFloor,oak,.002);
   ceiling(-3.431,2.229,-6.937,2.258,h,0xf3e1d3);
-  ceiling(-3.477,-1.217,-9.31,-5.95,h,0xffefe3);
-  ceiling(2.216,5.577,-5.242,-1.31,h,0xffefe3);
+  ceiling(-3.477,-1.217,-9.31,-6.937,h,0xffefe3);
+  ceiling(2.229,5.577,-5.242,-1.31,h,0xffefe3);
   function wall(x,y,w,d){
     box(x,y,w,d,0,h,plaster);
-    box(x,y,w+.023,d+.023,.008,.063,trim)
+    box(x,y,w+.023,d+.016,.008,.063,trim)
   }
   wall(-3.347,-1.91,.127,8.465);
   wall(-1.324,-6.064,.216,.129);
@@ -893,7 +894,7 @@ function apartment(api) {
     galley.circle(u,.219,r*.273,1.161,.02,trim,oak,14)
   }
   const oven=frame(-3.266,-4.173,-pi/2);
-  oven.box(0,.32,.721,.703,.019,.925,0x27231f,metal);
+  oven.box(0,.32,.721,.703,.019,.933,0x27231f,metal);
   oven.box(0,.674,.675,.055,.124,.577,ink,tinted);
   oven.box(0,.736,.638,.04,.719,.051,steel,metal);
   oven.box(0,.663,.671,.09,.778,.12,0xa49c92,metal);
@@ -989,7 +990,7 @@ function apartment(api) {
   rug.box(0,0,2.522,1.713,.004,.012,0xad8e76);
   for(const k of [-1,1]){
     rug.box(0,k*.819,2.50,.032,.017,.001,0xefe3cb);
-    rug.box(k*1.224,0,.027,1.662,.017,.001,0xe3cfb2);
+    rug.box(k*1.224,0,.027,1.606,.017,.001,0xe3cfb2);
     for(let i=0;i<76;i++)rug.box(1.261*k,(i-37.5)*.0219,.041,.01,.009,.004,0xd9bda3)
   }
   for(let i=-11;i<=11;i++)for(let j=-7;j<=7;j++){
@@ -1274,7 +1275,7 @@ function academics(api) {
   for(const z of [1.847,2.505,3.183]){
     shell([[-.113,z],[-.113,z+.027]],0xc6b497,metal);
   }
-  wing.circle(0,0,width-.335,3.448,.234,0xdad6cd,matte,96,depth-.335);
+  wing.circle(0,0,width-.335,3.456,.226,0xdad6cd,matte,96,depth-.335);
   shell([[-.34,3.448],[.084,3.448],[.093,3.518]],0x757574,metal);
   shell([[.093,3.518],[.052,3.611],[-.109,3.712],[-.59,3.779],[-1.35,3.831]],0xdad6cd);
   wing.circle(0,0,width-1.35,3.674,.157,0xdad6cd,matte,96,depth-1.35);

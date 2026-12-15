@@ -55,9 +55,11 @@ node tests/scenes.mjs
 node tests/interiors.mjs
 node tests/navigation.mjs
 node tests/terrain.mjs
+node tests/depth.mjs
+node tests/clearance.mjs --shrubs --strict
 ```
 
-These checks cover proposal records, image credits, Houston drawing links, camera framing, gestures, geometry, water elevations and image dimensions. The interior suite checks room registration, display textures, camera clearance and movement. The terrain suite checks elevation grids and coastal corrections. For a visual check, open an airfield drawing, compare its 3D view, then try the same controls in Mesa’s lunar robotics lab.
+These checks cover proposal records, image credits, Houston drawing links, camera framing, gestures, geometry, water elevations and image dimensions. The interior suite checks room registration, display textures, camera clearance and movement. The terrain suite checks elevation grids and coastal corrections. The depth suite tests camera projections at three screen sizes. The clearance suite checks planting against the completed models. It flags major collisions and lists possible shoreline conflicts for review, including intentional reeds. For a visual check, open an airfield drawing, compare its 3D view, then try the same controls in Mesa’s lunar robotics lab.
 
 ### Site structure
 
@@ -66,7 +68,7 @@ These checks cover proposal records, image credits, Houston drawing links, camer
 | `data.json`, `description.js` | Proposal records, coordinates, sources, image credits and location notes |
 | `index.html`, `atlas.css`, `app.js`, `gestures.js` | MapLibre layers, responsive site panel, search, bookmarks, history and camera interaction |
 | `flat.js`, `flat.css` | National overview and image viewer for browsers without WebGL |
-| `models.js`, `materials.js`, `scenery.js` | Site-specific geometry in local meters, Three.js shaders, shadows, terrain and reflected views |
+| `models.js`, `materials.js`, `scenery.js`, `planting.js` | Site-specific geometry in local meters, Three.js shaders, shadows, terrain, planting clearance and reflected views |
 | `airfield.js`, `airfield-*.js` | Ellington terminal, apron, aircraft, gardens, parking and surrounding facilities |
 | `houston-*.js`, `tempe.js` | Johnson Space Center campus and Tempe’s Horizon Bay complex |
 | `viewpoints.js`, `coverage.js`, `overviews.js` | Tour stops, drawing matches and overhead framing for every site |

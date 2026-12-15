@@ -224,14 +224,14 @@ function workshop(api){
     box(k*4.474,6.294,4.207,.067,2.601,.071,0x89a7b8);
     for(let i=-3;i<=3;i++){
       box(k*4.473,6.294,3.121,.042,4.154+i*.064,.056,0xa8b0b9,7);
-      box(k*4.473,6.26,3.121,.048,4.151+i*.064,.014,slate,7)
+      box(k*4.473,6.26,3.098,.048,4.151+i*.064,.014,slate,7)
     }
     optics(k*3.982,3.617,.92);
     for(let j=1;j<=2;j++)optics(k*(2.522+j*.463),-1.179,.92)
   }
   function bench(x,y,w,d){
     box(x,y,w-.148,d-.148,.012,.119,black);
-    box(x,y,w-.052,d-.052,.131,.718,quartz);
+    box(x,y,w-.052,d-.052,.131,.721,quartz);
     box(x,y,w,d,.849,.056,offwhite,7);
     box(x,y,w-.11,d-.107,.905,.011,slate);
     box(x,y,w-.123,d-.12,.916,.004,0x8c95a1,7);
@@ -688,7 +688,8 @@ function atrium(api){
       beam(edge(t,-w/2,rise),edge(t,w/2,rise),.011,0xc9a58a,7,5)
     }
     for(let k of [-1,1]){
-      const v=k*(w*.5-.027);
+      // Keep the facing balustrades inside their own flights.
+      const v=k*(w*.5-.061);
       const p=(t,z,i=0)=>edge(t,v+i*k,z);
       for(let off of [0,.054])Q(p(0,-.193,off),p(1,-.193,off),p(1,1.027,off),p(0,1.027,off),off?0xb38767:0x956749,19);
       Q(p(0,1.027),p(1,1.027),p(1,1.027,.054),p(0,1.027,.054),0xe8c8a4,19);
@@ -838,7 +839,8 @@ function horizon(api){
     box(5,y-.054,35.22,.025,5.149+offset,.036,steel,7)
   }
   function girder(x,y,length,z,rot=0){
-    box(x,y,length,.086,z,.511,steel,9,rot);
+    // Seat the web inside each flange so their visible faces never coincide.
+    box(x,y,length,.086,z+.045,.473,steel,9,rot);
     for(let k of [0,.511])box(x,y,length,.301,z+k,.053,0x292a2b,7,rot);
     for(let j=-3;j<=3;j++){
       const d=j*length/7;
@@ -898,7 +900,7 @@ function horizon(api){
     const x=3.846+[-.186,.114,.119,-.144][j],y=-3.196+[.028,.094,-.084,-.141][j],z=[2.745,2.927,3.184,2.896][j];
     const w=[.161,.236,.148,.155][j],h=[.258,.102,.154,.118][j],d=[.118,.109,.137,.172][j];
     beam([x,y,z+h],[x,y,4.22],.0045,black,9,5);
-    box(x,y,w,d,z,h,0xffda9d,18);
+    box(x,y,w,d,z+.002,h-.002,0xffda9d,18);
     for(let s of [-1,1]){
       for(let t of [-1,1])box(x+s*w/2,y+t*d/2,.005,.005,z,h,bronze,7);
       for(let a of [0,h]){
@@ -920,7 +922,7 @@ function horizon(api){
   // Glazed doors stand in front of a second set of windows, with columns and
   // a strip of desert landscaping visible through them.
   box(9.116,-3.057,.276,20.8,2.924,1.68,0xd9d2c4);
-  box(9.135,-3.096,.314,20.8,2.832,.101,steel);
+  box(9.135,-3.096,.334,20.8,2.832,.101,steel);
   box(9.061,-3.071,.128,20.8,0,.109,steel);
   const cuts=[-13.437,-11.71,-10.24,-8.506,-7.281,-5.753,-3.896,-2.738,-1.579,.102,1.84,3.58,5.137,7.32];
   for(let j=0;j<cuts.length;j++){
@@ -1052,7 +1054,7 @@ function horizon(api){
       const x=from+d*(i+.5),z=start+c*(i+1);
       box(x,y,step+.024,w,z-.071,.069,0x36383d,7,0,0x6b6765);
       box(x-.5*d,y,.038,w,z-c-.022,c,0x414046,7);
-      box(x-.486*d,y,.052,w,z-.004,.009,0x9b9a9a,7)
+      box(x-.486*d,y,.052,w-.018,z-.004,.009,0x9b9a9a,7)
     }
     for(let k of [-1,1]){
       const v=y+k*w/2;
@@ -1217,7 +1219,7 @@ function horizon(api){
     box(x,y,.811,.561,.287,.071,0x262426);
     for(let k of [-1,1])box(x+.391*k,y,.029,.561,.017,.276,0x262426);
     upholster(x,y,.814,.572,.346,.106,.041,[0x9c5537,0xab6540][j]);
-    box(x,y,.821,.561,.354,.014,0x773d29)
+    box(x,y,.821,.569,.354,.014,0x773d29)
   }
   // Nested coffee tables, small bronze chain and knot sculptures.
   for(const [x,y,r,h,c] of [[4.053,-3.641,.351,.426,0xa79584],[4.061,-3.26,.316,.343,0x927350],[4.084,-2.891,.24,.381,0x332e2b]]){

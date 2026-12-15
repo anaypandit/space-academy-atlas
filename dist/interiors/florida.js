@@ -130,11 +130,29 @@ function mall(api,k,balcony=false){
   tile(i*width/22,(i+1)*width/22,y0,-far,.047,
     mix(water[2],water[0],d*d*.9+.08*rand()),18)
  }
+ // Cut each glint around earlier ones so the pool has one reflective
+ // surface at every point, even at the shallow view from the balcony.
+ const glints=[];
  for(let i=0;i<470;i++){
   const d=Math.pow(rand(),1.8),y=y0+(-far-y0)*d,
         x=(rand()*2-1)*width*.96,l=width*(.017+.12*rand());
-  tile(Math.max(-width,x-l),Math.min(width,x+l),y,y-.11-.31*d,.057,
-       mix(pick(water),water[1],.42+rand()*.42),18)
+  const color=mix(pick(water),water[1],.42+rand()*.42);
+  const wave=[Math.max(-width,x-l),Math.min(width,x+l),y-.11-.31*d,y];
+  let visible=[wave];
+  for(const [a,b,u,v] of glints){
+   if(v<=wave[2]||u>=wave[3]||b<=wave[0]||a>=wave[1])continue;
+   const cut=[];
+   for(const [L,R,T,B] of visible){
+    if(v<=T||u>=B||b<=L||a>=R){cut.push([L,R,T,B]);continue}
+    if(L<a)cut.push([L,a,T,B]);
+    if(b<R)cut.push([b,R,T,B]);
+    if(T<u)cut.push([Math.max(L,a),Math.min(R,b),T,u]);
+    if(v<B)cut.push([Math.max(L,a),Math.min(R,b),v,B]);
+   }
+   visible=cut;
+  }
+  for(const [L,R,T,B] of visible)tile(L,R,B,T,.057,color,18);
+  glints.push(wave)
  }
  for(const s of side){
   tile(s*(width+.13),s*(width+.27),y0,-far,.059,0xf8eee1);
@@ -564,10 +582,10 @@ function projectionBooth(k,sim,z){
  housing(0,3.72,29.6,.22,2.85,9.99,wall);
  for(const s of side){
   housing(s*(14.8+half)/2,3.72,14.8-half,.22,1.24,1.61,wall);
-  housing(s*(half+.06),4.85,.12,2.26,1.23,1.88,0x343d50)
+  housing(s*(half+.053),4.9,.12,2.16,1.23,1.88,0x343d50)
  }
  housing(0,5.96,8.24,.14,1.21,1.94,sim?0x314466:0x675e56);
- housing(0,4.82,8.21,2.34,1.16,.08,charcoal);
+ housing(0,4.82,8.21,2.34,1.16,.087,charcoal);
  housing(0,4.82,8.21,2.34,3.04,.06,0x5a6271);
  for(let i=-3;i<=3;i++){
   const x=i*bay;
@@ -954,8 +972,15 @@ function hangarShell(api,k){
   mat(0,-5.5*j,108,5.5,0,mix(0xc5bec2,0x8e898e,Math.min(1,Math.max(0,(j-8)/9))),3);
  for(let i=-12;i<=12;i++)
   mat(i*3.75,-54,.019,140,.006,0x8c8886);
- for(let i=-2;i<=28;i++)
-  mat(0,-4.21*i,108,.021,.006,0xa29d97);
+ // Cut transverse joints at the uninterrupted longitudinal seams.
+ for(let i=-2;i<=28;i++){
+  let left=-54;
+  for(let j=-12;j<=13;j++){
+   const right=j===13?54:3.75*j-.0095;
+   mat((left+right)/2,-4.21*i,right-left,.021,.006,0xa29d97);
+   left=3.75*j+.0095;
+  }
+ }
  for(const x of [-.76,.76])mat(x,-50,.022,131,.009,0xa5a0a2);
  for(const s of side){
   mat(s*5.24,-51,.066,124,.01,0xf4eee6);

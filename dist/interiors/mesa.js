@@ -154,7 +154,7 @@ export const rooms = [
      box(x,-2.103,.054,.131,.155,3.298,j%4===0?0x9a705e:0xc59680,19)
     }
     box(k*5.99,-2.015,4.511,.116,3.405,.092,0xe2c0a2,19);
-    box(k*5.99,-1.999,4.511,.128,3.399,.023,glow,18);
+    box(k*5.99,-1.999,4.486,.128,3.399,.023,glow,18);
     box(k*2.78,-3.31,.742,2.119,0,.872,0x594657,9);
     box(k*2.78,-3.31,.773,2.158,.871,.056,wood,19);
     for(let j=0;j<4;j++)box(k*2.78,-2.433-j*.497,.616,.022,.892,.084,0xa1a4a9,7);
@@ -256,11 +256,11 @@ export const rooms = [
     }
     for(let k of [-1,1]){
      const u=k*span;
-     for(let j=1;j<profile.length-1;j++)withFinish(9,()=>tri(p(...desk(u,.15,.73)),p(...desk(u,...profile[j])),p(...desk(u,...profile[j+1])),wood));
-     const edge=[[-.67,.05],[-.671,.656],[-.62,.832],[-.45,1.04],[-.256,1.145],[.261,1.151],[.335,1.109],[.335,.04]];
+     // The inner face closes the desk. A second, offset cap closes the aisle side.
+     const edge=[[-.67,.05],[-.689,.656],[-.674,.832],[-.45,1.04],[-.256,1.145],[.261,1.188],[.335,1.109],[.335,.04]];
      for(let i=0;i<edge.length;i++){
       const a=edge[i],b=edge[(i+1)%edge.length];
-      withFinish(9,()=>tri(p(...desk(u,.082,.626)),p(...desk(u,...a)),p(...desk(u,...b)),grape));
+      for(const x of [u,u+k*.094])withFinish(9,()=>tri(p(...desk(x,.082,.626)),p(...desk(x,...a)),p(...desk(x,...b)),grape));
       panel([desk(u,...a),desk(u,...b),desk(u+k*.094,...b),desk(u+k*.094,...a)],0xdbd2ce)
      }
     }
@@ -890,7 +890,9 @@ export const rooms = [
    for(let j=0;j<44;j++){
     const edge=(i,z)=>P(4.295*sin(i*pi/44-pi*.5),-4.319+.564*cos(i*pi/44-pi*.5),z);
     withFinish(19,()=>tri(P(0,-4.321,stage),edge(j,stage),edge(j+1,stage),0xf4dcc6));
-    Q(edge(j,floor),edge(j+1,floor),edge(j+1,stage),edge(j,stage),0xc78e6d,19);
+    // The stage light is inlaid between two runs of maple.
+    Q(edge(j,floor),edge(j+1,floor),edge(j+1,floor+.018),edge(j,floor+.018),0xc78e6d,19);
+    Q(edge(j,floor+.035),edge(j+1,floor+.035),edge(j+1,stage),edge(j,stage),0xc78e6d,19);
     Q(edge(j,floor+.018),edge(j+1,floor+.018),edge(j+1,floor+.035),edge(j,floor+.035),0xfcc187,18);
    }
    block3(0,-7.056,6.254,.208,2.079,1.947,caseColor,9);
@@ -1032,7 +1034,7 @@ export const rooms = [
       run(r-.306,h+.055,r-.281,h+.059,0xedbf93,19);
       for(let u of i===0?[a,b]:[b]){
        const [X,Y]=fan(u,r,0);
-       block3(X-px,Y-py,.058,.599,z,.751,0xd59b70,19,-u,deskWood);
+       block3(X-px,Y-py,.058,.592,z,.717,0xd59b70,19,-u,deskWood);
       }
       at(0,.557,.469,.465,.393,.064,0x665248,9);
       at(0,.554,.455,.421,.455,.045,0x9e8a78,9);
@@ -1049,7 +1051,7 @@ export const rooms = [
        at(0,.029,.371,.259,.756,.017,0x73787e,7);
        at(0,.153,.141,.056,.773,.003,0xaaa9a8,7);
        at(0,.022,.325,.14,.773,.002,caseColor);
-       for(let g=0;g<4;g++)at(0,-.032+.029*g,.305,.007,.775,0,g?0x535864:0x75777c,9);
+       for(let g=0;g<4;g++)at(0,-.032+.029*g,.305,.007,.776,0,g?0x535864:0x75777c,9);
        const screen=(x,v,offset=0)=>pose(x,-.102-d*v+offset,.765+v*c);
        const rectOn=(l,k,w,h,color,offset,m=18)=>Q(screen(l,k,offset),screen(l+w,k,offset),screen(l+w,k+h,offset),screen(l,k+h,offset),color,m);
        rectOn(-b,0,2*b,1,0x1a1c24,0,9);
@@ -1082,7 +1084,7 @@ export const rooms = [
         at(.141*k,-.106,.061,.035,.766,.022,0x51505e,7)
        }
        Q(screen(-b,1,-.011),screen(b,1,-.011),screen(b,1,0),screen(-b,1,0),0x494c57,7);
-       if(j>1&&i<3)for(let k=0;k<12;k++)at(-.136+k*.0247,.021,.0019,.132,.776,.001,0x24242e,9);
+       if(j>1&&i<3)for(let k=0;k<12;k++)at(-.136+k*.0247,.021,.0019,.132,.7765,.001,0x24242e,9);
       }else{
        at(0,.016,.347,.292,.752,.021,0x563832,9);
        at(0,.021,.331,.28,.773,.008,0xe4ddcc,9);

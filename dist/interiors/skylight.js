@@ -155,9 +155,10 @@ function canopy({quad,tube,withFinish,sweep}){
 
 function gallery({quad,sweep,tube,withFinish,tri}){
   const joist=0xa09184;
-  for(let i=0;i<112;i++){
-    const a=tau*i/112,b=a+tau/112;
-    tri([cx,cy,0],polar(outside+.024,a,0),polar(outside+.024,b,0),i%5===0?0xf1e7df:0xefe6de);
+  // Match the three-degree workroom bays so both floors share one edge.
+  for(let i=0;i<120;i++){
+    const a=i*3*deg,b=(i+1)*3*deg;
+    tri([cx,cy,0],polar(outside,a,0),polar(outside,b,0),i%5===0?0xf1e7df:0xefe6de);
   }
   // The two ends frame a tall window onto the planted courtyard.
   for(const [A,B,n] of [[0,234*deg,78],[264*deg,tau,32]]){

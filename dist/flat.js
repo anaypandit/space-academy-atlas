@@ -52,7 +52,7 @@ function help(){
 }
 export async function flatMap({host,sites,views}){
  const link=document.createElement('link');
- link.rel='stylesheet';link.href=new URL('./flat.css?v=1',import.meta.url);
+ link.rel='stylesheet';link.href=new URL('./flat.css?v=9',import.meta.url);
  const styled=new Promise(done=>{link.onload=link.onerror=done});
  document.head.append(link);
  document.body.classList.add('flat');

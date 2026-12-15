@@ -202,7 +202,8 @@ const residence = {
       // width, floor pitch and through-wall reveal into the terraced wing.
       function suite(x,y,z,terrace) {
         const half=w, h=H, r=1.26,mid=z+h/2;
-        const opening=(t,R,d=0)=>[x+R*cos(t),y+d,mid+R*sin(t)];
+        // Recess the circular infill behind the shared suite piers and slab edges.
+        const opening=(t,R,d=0)=>[x+R*cos(t),y-.024+d,mid+R*sin(t)];
         const angles=Array.from({length:32},(_,j)=>tau*j/32);
         for(const a of sides)for(const b of sides)angles.push((atan2(b*h/2,a*half)+tau)%tau);
         angles.sort((a,b)=>a-b);
@@ -212,7 +213,7 @@ const residence = {
         join(rim(0),rim(-.06,1.19),steel);
         join(rim(-.06,1.19),rim(-.314,1.20),ivory);
         box(x,y-1.57,2*w-.1,.12,z,h,0xc29867);
-        for(const s of sides)box(x+(w-.055)*s,y-back/2,.11,back,z,h,0xb7b7b8);
+        for(const s of sides)box(x+(w-.055)*s,y-back/2,.11,back,z+.14,h-.30,0xb7b7b8);
         box(x,y-back/2,2*w,back,z,.14,stone);
         box(x,y-back/2,2*w,back,z+h-.16,.16,stone);
         box(x,y-.95,1.85,.67,z+.73,.117,0xaf8859);
@@ -417,7 +418,7 @@ const residence = {
       });
       for(const h of [1.555,2.078,2.607]) {
         box(1.847*k,1.788,.446,3.578,h,.022,ivory);
-        box(1.629*k,1.788,.009,3.577,h,.018,trim);
+        box(1.62*k,1.788,.009,3.577,h+.001,.02,trim);
         glow(()=>box(1.693*k,.684,.026,1.319,h-.007,.008,0xffebcb));
       }
       box(k*2.043,1.788,.023,.641,.484,1.072,0xbc8d62);
@@ -741,7 +742,7 @@ const commons = {
         round(...turn(c,left,4.285),.023,.037,3.954,steel,8);
       }
       band(c,4.023,4.689,.022,.261,iron,start,end);
-      glow(()=>band(c,4.015,4.048,.154,.176,0xc5a8ff,start,end));
+      glow(()=>band(c,4.015,4.048,.154,.176,0xc5a8ff,start+.005,end-.005));
       for(let i=0;i<3;i++) {
         const radius=1.16+i*1.13,base=.03+.165*i;
         const start=a-.918,end=a+.918;

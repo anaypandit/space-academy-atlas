@@ -15,7 +15,7 @@ export function houstonSouth(api,assets,plan){
  const pt=(u,v,z=0)=>[X(u),Y(v),z];
  const paint=(a,b,w,d,z,c,s=3)=>withFinish(s,()=>flat(X(a),Y(b),w*mx,d*my,c,0,z));
  const shadow=(x,y,w,d,a=0,p=.65)=>marks.push([x,y,w,d,p,a]);
- const mask=[],wet=[],islets=[];
+ const mask=[],wet=[],islets=[],banks=[];
  // Keep the parent campus canopy away from the lower block. Individual
  // trees here are placed around the actual shoreline, paths and buildings.
  protect(X(660.5),Y(719.5),381*mx,119*my);
@@ -82,13 +82,14 @@ export function houstonSouth(api,assets,plan){
   }
   return result;
  }
- function bush(u,v,r=1.8,h=1,k=0,z=.227){shrub(X(u),Y(v),z,r,h,k)}
+ const overWater=(u,v)=>wet.some(([l,t,r,b,ring])=>u>=l&&u<=r&&v>=t&&v<=b&&inside(u,v,ring));
+ const occupied=(u,v,pad=0)=>mask.some(([l,t,r,b])=>u>l-pad&&u<r+pad&&v>t-pad&&v<b+pad);
+ function bush(u,v,r=1.8,h=1,k=0,z=.11){shrub(X(u),Y(v),z,r,h,k)}
  function grove(u,v,w,d,n,s=1.45){
   for(let i=0;i<n;i++){
    const a=rand()*tau,r=Math.sqrt(rand()),x=u+r*w*cos(a),y=v+r*d*sin(a);
    if(x<470||x>851||y<661.7||y>774.5)continue;
-   if(mask.some(([l,t,r,b])=>x>l&&x<r&&y>t&&y<b)||tooNear(X(x),Y(y),3.6))continue;
-   if(wet.some(([l,t,r,b,ring])=>x>=l&&x<=r&&y>=t&&y<=b&&inside(x,y,ring)))continue;
+   if(occupied(x,y,.5)||tooNear(X(x),Y(y),3.6)||overWater(x,y))continue;
    const k=rand();
    if(k<.29)bush(x,y,2+rand()*4,.68+rand()*2,k<.19?0:2);
    else tree(X(x),Y(y),s*(.54+.77*rand()));
@@ -120,40 +121,53 @@ export function houstonSouth(api,assets,plan){
  }
  // The shallow shelves rise towards irregular islands. Match the height
  // of the main bayou so both water surfaces share one reflection pass.
- function pool(boundary,island=false,n=4){
-  const ring=curve(boundary,true,n).map(([x,y])=>[x+.45*(rand()-.5),y+.45*(rand()-.5)]);
+ function pool(boundary,island=false){
+  // Sample in metres so long reaches and narrow coves have the same
+  // resolution. The wet and dry meshes share precisely the same contour.
+  const spline=new T.CatmullRomCurve3(boundary.map(([u,v])=>new T.Vector3(X(u),Y(v),0)),true);
+  spline.arcLengthDivisions=boundary.length*20;
+  const n=Math.max(48,ceil(spline.getLength()/4.2));
+  const ring=spline.getSpacedPoints(n).slice(0,-1).map(p=>[659+p.x/mx,534+p.y/my]);
   const us=ring.map(p=>p[0]),vs=ring.map(p=>p[1]);
   const bounds=[min(...us),min(...vs),max(...us),max(...vs),ring];
   if(island)islets.push(bounds);
   else wet.push(bounds);
   const waterZ=.187,top=.248;
-  let prev;
-  const bankRows=ring.map(([u,v],i)=>{
-   const [l,t]=ring[(i+ring.length-1)%ring.length],[r,b]=ring[(i+1)%ring.length];
+  planar(ring,island?top:waterZ,island?moss:water,island?2:5);
+  const direction=Math.sign(ring.reduce((sum,[x,y],i)=>{
+   const [u,v]=ring[(i+1)%n];
+   return sum+x*v-u*y;
+  },0));
+  const rows=ring.map(([u,v],i)=>{
+   const [l,t]=pt(...ring[(i+n-1)%n]),[r,b]=pt(...ring[(i+1)%n]);
    const dx=r-l,dy=b-t,length=hypot(dx,dy)||1;
-   const a=(island?-1:1)*(1.36+rand()*.95);
-   return [[u,v],[u+a*dy/length,v-a*dx/length]];
+   const nx=direction*dy/length,ny=-direction*dx/length;
+   const P=(d,z)=>[X(u)+d*nx,Y(v)+d*ny,z];
+   const a=tau*i/n;
+   const width=(island?1.65:3.11)+.39*sin(7*a)+.22*sin(15*a);
+   // On the outside bank, close the inland edge against the turf. At an
+   // island the slope is reversed, ending just below the water plane.
+   if(i%2===0)banks.push([u,v,nx,ny,island,width]);
+   return island?[P(0,top),P(width,waterZ-.012)]:
+     [P(0,waterZ),P(width,top),P(width+1.7,.093)];
   });
-  const outer=bankRows.map(row=>row[island?1:0]);
-  planar(outer,island?top:waterZ,island?moss:water,island?2:5);
   withFinish(2,()=>{
-   for(let i=0;i<=ring.length;i++){
-    const [a,b]=bankRows[i%ring.length];
-    const row=[pt(...a,waterZ+.003),pt(...b,top)];
-    if(prev)quad(prev[0],prev[1],row[1],row[0],i%7===1?0x879354:bank);
-    prev=row;
-    if(i===ring.length||rand()>.51)continue;
-    const [u,v]=b;
-    for(let j=0;j<3;j++)bush(u+.97*(rand()-.5),v+.97*(rand()-.5),1.62+2.72*rand(),.4+rand()*.98,j%3,top-.05);
-    if(island&&i%5===0)tree(X(u),Y(v),1.04+rand()*.65);
+   for(let i=0;i<n;i++){
+    const p=rows[i],q=rows[(i+1)%n];
+    quad(p[0],q[0],q[1],p[1],bank);
+    if(!island)quad(p[1],q[1],q[2],p[2],turf);
    }
   });
  }
  function marshes(){
   // Turf sits below the main campus work and the two shoreline vales.
-  planar([[470,660],[850.8,660],[850.8,777],[470,777]],.109,turf,2);
-  planar([[470,660],[581,660],[588,698],[602,743],[652,774],[470,774]],.123,moss,2);
-  planar([[718,660],[849,660],[851,773],[741,773],[716,751]],.129,moss,2);
+  planar([[469,665],[483,661],[500,660],[511,657],[528,659],[771,659],[787,656],
+   [799,660],[814,664],[836,663],[847,661],[852,663],[853,760],[845,767],
+   [819,770],[807,775],[803,777],[470,777],[467,759],[469,747],[470,721],[467,702]],.109,turf,2);
+  planar(curve([[473,665],[502,664],[545,664],[576,667],[588,698],[602,743],[637,769],
+   [574,771],[491,771],[473,749],[472,706]],true),.123,moss,2);
+  planar(curve([[726,667],[773,663],[803,670],[822,668],[846,674],
+   [847,746],[810,763],[762,773],[737,770],[737,715]],true),.129,moss,2);
   planar(curve([[607,663.9],[641,665],[653,686],[652,759],[622,759],[590,743],[593,701]],true),.13,meadow,2);
   // Western marsh, including the network of channels behind the utility drive.
   pool([[476,663.45],[493,665.3],[510,671],[529,671],[546,670],[563,674],[577,684],[574,698],
@@ -172,13 +186,14 @@ export function houstonSouth(api,assets,plan){
    [[533,676],[544,674],[553,680],[548,685],[542,681]]
   ])pool(a,true);
   // Smaller east pools follow the bend of the road around the two outbuildings.
-  pool([[812,669],[823,676],[836,674],[846,666],[845,677],[841,685],[834,694],[814,696],[802,694],[799,682]]);
-  pool([[800,702],[820,704],[839,704],[847,708],[847,721],[843,728],[847,737],[844,750],[825,754],
-    [810,758],[799,760],[795,770],[783,770],[781,758],[784,731],[790,719]]);
+  pool([[812,669],[823,676],[836,674],[846,666],[845,677],[841,685],[834,693],[817,695],[805,692],[801,682]]);
+  pool([[800,702],[820,704],[832,704],[835,708],[835,716],[839,719],[845,721],[843,728],
+    [847,737],[844,750],[825,754],[809,756],[798,760],[795,770],[783,770],[781,758],[784,731],[790,719]]);
   pool([[798,721],[806,712],[818,714],[826,719],[818,728],[807,733],[799,735]],true);
   pool([[814,743],[824,735],[831,739],[829,746],[821,749]],true);
-  pool([[728,669],[734,664],[746,668],[747,687],[746,709],[743,731],[739,743],[737,752],[734,771],
-    [731,774],[730.7,767],[732,748],[737,724],[737,709],[733,690]]);
+  pool([[724,669],[734,664],[746,668],[747,687],[746,709],[743,731],[739,743],
+    [737,752],[734,771],[731,774],[730.7,767],[732,748],[737,734],[740.5,718],
+    [739.9,705],[736.1,693],[732.2,681],[726,677]]);
  }
 
  // Timber-framed crossings with a gently rising deck and open railings.
@@ -192,6 +207,7 @@ export function houstonSouth(api,assets,plan){
    const t=i/n,u=(i+1)/n;
    if(i<n)withFinish(19,()=>{
     quad(at(t,-width/2),at(t,width/2),at(u,width/2),at(u,-width/2),0xbf9064);
+    quad(at(t,-width/2,-.24),at(t,width/2,-.24),at(u,width/2,-.24),at(u,-width/2,-.24),0x927055);
     quad(at(t,-width/2,.008),at(t,width/2,.008),at(t+.052/L,width/2,.008),at(t+.052/L,-width/2,.008),0x917155);
    });
    for(const k of sides){
@@ -210,22 +226,59 @@ export function houstonSouth(api,assets,plan){
    }
   }
  }
+ // Follow the existing divided drive to the junction. Draw one street
+ // surface between the curbs instead of two overlapping turning lanes.
+ function junction(){
+  const start=819.5,end=Y(776.77),r=17;
+  const asphalt=0x706f6b;
+  const lane=(x,y,w,d,z,c,finish)=>withFinish(finish,()=>flat(x,y,w,d,c,0,z));
+  lane(0,(start+end)/2,16,end-start,.361,asphalt,4);
+  const joins=[Y(765.4),Y(773)];
+  for(const side of sides){
+   lane(side*10.25,(start+end-r)/2,4.5,end-r-start,.341,0xc88e6c,3);
+   // Drop the curb alongside each crossing.
+   let y=814.5;
+   for(const [v,h] of [[joins[0],3.35],[joins[1],2.05],[end-r,0]]){
+    const b=v-h;
+    if(b>y)slab(side*8,(y+b)/2,.3,b-y,.3,.18,limestone);
+    y=v+h;
+   }
+   const p=(a,d,h)=>[side*(8+r-d*cos(a)),end-r+d*sin(a),h];
+   const v=[side*8,end,.361];
+   for(let i=0;i<20;i++){
+    const a=PI*i/40,b=PI*(i+1)/40;
+    withFinish(4,()=>tri(v,p(a,r,.361),p(b,r,.361),asphalt));
+    withFinish(3,()=>quad(p(a,r,.341),p(b,r,.341),p(b,r-4.5,.341),p(a,r-4.5,.341),0xc88e6c));
+   }
+   // Taper the returns into the shoulder of the shared arterial.
+   const X=side*(8+r);
+   withFinish(3,()=>quad([X,end,.341],[X,end-4.5,.341],
+    [X+side*4.5,end-1,.153],[X+side*4.5,end,.153],0xafa693));
+  }
+  for(const y of joins){
+   const d=y===joins[0]?4.33:2.65;
+   for(let k=-6;k<=6;k++)lane(k*1.23,y,.56,d,.39,0xe0d9c5,7);
+  }
+  for(let y=start+6;y<end-6;y+=7.2)if(!joins.some(v=>abs(v-y)<6))
+   lane(0,y,.165,3.25,.397,0xe4c386,7);
+ }
  function circulation(){
   // The avenue, north boundary walk and memorial square are shared with
   // the central campus. Terminate the connectors on the avenue sidewalks.
-  route([[605.8,660.32],[600.1,676],[592.3,701],[589.4,718.5],[591.8,736],[601.2,748.8],[617.6,757.4],[640.6,762.9],[655.6,765.4]],4.1);
+  junction();
+  reserve(X(518),Y(660),X(755)-X(518),0,5.35);
+  route([[605.8,660],[600.1,676],[592.3,701],[589.4,718.5],[591.8,736],[601.2,748.8],[617.6,757.4],[640.6,762.9],[655.6,765.4]],4.1);
   route([[662.4,765.4],[678.7,764.2],[696,761.2],[713.9,755.7],[725.6,747],[734.8,731],[738.1,713.4],[734.2,693],[729.4,682]],5.1,.304,limestone);
   bridge([729.4,682],[722.2,660.5],5.1,1.16);
   route([[716.3,666.5],[722.2,660.5]],2.9);
   route([[700.4,660],[700.4,684.6]],6.1,.307,stone);
   route([[683.3,660.4],[689,667.5],[700.4,669],[711,667.4],[715.8,660.4]],4.12,.306);
-  route([[674,669],[678,663.5],[684.5,660.4]],2.5);
-  route([[672,687],[677,679.3],[689.2,672.7],[700.4,672.2],[714.6,672.8],[721,676.3],[730.6,686.5]],3.15,.295);
-  route([[671.9,778.9],[671.9,710.8],[672,694],[673.5,689.2],[680.4,686],[721,686]],5.5,.281,tarmac,4,.42);
-  route([[727.2,778.8],[727.2,743.3],[726.7,694],[722.1,686]],5.5,.283,tarmac,4,.42);
+  route([[676.65,679.9],[674,669],[678,663.5],[684.5,660]],2.5);
+  route([[672.1,693],[673,686.8],[677,679.3],[689.2,672.7],[700.4,672.2],[714.6,672.8],[721,676.3],[731.4,686.5]],3.15,.295);
+  route([[671.9,776.77],[671.9,710.8],[672,694],[673.5,689.2],[680.4,686],[718.7,686],[723.7,687.2],
+    [726.7,694],[727.2,743.3],[727.2,776.77]],5.5,.281,tarmac,4,.42);
   route([[675.6,691.4],[680,691],[720.6,691],[726.3,692]],6.08,.308,stone);
-  route([[671.9,710],[675.3,710],[676,706]],3.2);
-  route([[641.9,762.98],[646.6,765.3],[655.6,765.4]],2.8);
+  route([[675.6,711],[675.8,704],[675.6,691.4]],3.2);
   route([[618.4,660],[618.4,671]],7.48,.3,tarmac,4,.46);
   route([[626.4,683],[627.6,692],[627.6,717]],4,.295);
   route([[618.3,705.8],[627.7,705.8],[641,705]],4.6,.3);
@@ -242,23 +295,22 @@ export function houstonSouth(api,assets,plan){
   planar([[671.9,711.4],[675.2,710],[679.2,710],[679,724.6],[671.9,724.6]],.324,limestone);
   close(669.6,716.7,14,19);
   // Southern maintenance walk with timber crossings at each marsh outlet.
-  route([[737.2,773],[749.2,773],[755.8,775],[779,776.4],[799.1,774.3]],3.05,.314);
+  route([[737.2,773],[749.2,773],[755.8,774.55],[779,774.72],[798.9,773.82]],3.05,.314);
   bridge([730.4,773],[737.2,773],3.08,.55);
   route([[662.5,773],[730.4,773]],3.04,.286);
   route([[655.5,773],[629,773]],3.04,.285);
-  bridge([629,773],[602,771.5],3.06,.87);
-  bridge([602,771.5],[601.5,749],3.06,.85);
-  // Preserve the north shoulder of the bordering arterial and both of
-  // the utility turn-offs at the edges of the marsh.
-  route([[470,778.21],[770.4,778.21],[809.1,777.92],[850.9,777.43]],11.6,.295,0x777873,4,.52);
-  for(let i=0;i<73;i++){
-   const x=473+5.16*i;
-   paint(x,778.24-max(0,x-769)*.0097,1.41,.044,.327,0xe2d18f,7);
-  }
-  route([[484.2,779.2],[484.2,766.6],[484.5,753.2],[495,752.4],[497.4,764],[496.6,779.1]],6.1,.302,tarmac,4);
-  route([[798.9,779.4],[798.9,767.4],[801.6,761.1],[808,759.6],[845,759.4],[850.7,758.2]],5.96,.299,tarmac,4);
-  route([[807.8,699.3],[837.1,699.3],[839.2,703.45],[850.76,703.75]],3.89,.298,tarmac,4);
-  route([[844.5,703.45],[846.65,705.86],[846.65,711.3],[844.66,711.3]],4.25,.301);
+  // A single landing keeps the two perpendicular rails out of the turn.
+  bridge([629,773],[602.82,771.55],3.06,.87);
+  bridge([601.98,770.78],[601.5,749],3.06,.85);
+  withFinish(19,()=>slab(X(602),Y(771.5),6.6,6.6,.063,.246,0xb28a65));
+  reserve(X(602),Y(771.5),.01,0,4.5);
+  // Both service drives meet the existing arterial at its near edge.
+  route([[484.2,776.77],[484.2,766.6],[484.5,753.2],[495,752.4],[497.4,764],[496.6,776.77]],6.1,.302,tarmac,4);
+  route([[798.9,775.92],[798.9,767.4],[801.6,761.1],[808,759.6],[837,759.4],
+    [848.2,756.3],[851,744],[851,710],[850.76,703.75]],5.96,.299,tarmac,4);
+  route([[793.3,653.36],[793.6,672.2],[796,687],[801,695.1],[811.2,699.3],
+    [833.6,699.3],[837.6,700.2],[839.4,703.8],[850.88,703.95]],3.89,.298,tarmac,4);
+  route([[841,703.8],[841,706.4]],4.25,.301);
  }
  // Plate 1 shows a two-unit step in the west wall at the footpath.
  // Plates 2 and 14 show the long roof slot open to the north, returning
@@ -276,7 +328,11 @@ export function houstonSouth(api,assets,plan){
   planar([[676.2,742.8],[724.2,742.8],[724.2,748.5],[713.5,755.2],[695.8,761.2],[697.2,758.4],[676.2,758.4]],.301,0xaaa497);
   close(700.4,690,49,12);close(700.3,750.4,50,16.8);
   route([[700.1,743],[700.1,756.5],[696.8,760.3],[688,762.8]],7.87,.326,tarmac,4);
-  for(let j=0;j<17;j++)tree(X(682.6+j*2.19),Y(685.64),.966+.18*rand());
+  for(let j=0;j<17;j++){
+   const u=682.6+j*2.19;
+   if(abs(u-700.4)>1.7)tree(X(u),Y(684.1),.966+.18*rand());
+  }
+  route([[700.4,684],[700.4,696]],5.1,.323,stone);
 
   // Build the walls around the two actual voids. Keep the floor, jambs
   // and soffit continuous at walking height, including under the lintel.
@@ -544,9 +600,11 @@ export function houstonSouth(api,assets,plan){
   research(645.02,745.83,6.29,5.8,5.48,PI,[[1]]);
   // Service buildings at the two outer drives, separate from the research courts.
   paint(489.8,759.1,19,12,.267,0x968f82);
+  close(489.8,759.1,20,13);
   utility([[487.2,754.2],[494.9,754.2],[494.9,757],[491.2,757],[491.2,762.1],[487.2,762.1]],5.14);
   utility([[492.6,759.5],[495.2,759.5],[495.2,765.3],[492.6,765.3]],4.28);
   planar([[837.2,697.1],[849,696.6],[850.9,714],[846.1,717.8],[838.3,717.7],[837.1,715.8]],.265,0x8a8b72,2);
+  close(844,707,15.1,22.36);
   utility([[837.6,706.2],[845.4,706.2],[845.4,716.6],[839.2,716.6],[839.2,710.8],[837.6,710.8]],5.04,pearl,[841.7,711.5]);
   utility([[842.6,696.7],[849.6,696.7],[849.6,703],[845.3,703],[845.3,701.9],[842.6,701.9]],5.37,0xd6c3aa,[847.4,698.5]);
  }
@@ -663,14 +721,18 @@ export function houstonSouth(api,assets,plan){
     else bush(u,v,3.8+rand()*4.2,1.1+rand()*2.8,rand()<.73?0:3,.197);
    }
   }
-  for(const [l,t,r,b,ring] of wet)for(let i=0;i<ring.length;i++){
-   const [x,y]=ring[i],[u,v]=ring[(i+1)%ring.length];
-   const count=ceil(hypot(u-x,v-y)*.69);
+  for(const [x,y,nx,ny,island,width] of banks){
+   // Scatter along the bank, never across it. A winding shore can have a
+   // second arm just a few metres behind this one, so check both polygons.
+   const dry=(u,v)=>island?islets.some(([l,t,r,b,p])=>u>=l&&u<=r&&v>=t&&v<=b&&inside(u,v,p)):!overWater(u,v);
+   const count=rand()>.67?1:3;
    for(let j=0;j<count;j++){
-    const a=x+(u-x)*j/count+3.16*(rand()-.5),c=y+(v-y)*j/count+3.16*(rand()-.5);
-    if(a<470||c<661||a>851||c>774||tooNear(X(a),Y(c),2.6)||mask.some(([l,t,r,b])=>a>l&&a<r&&c>t&&c<b))continue;
-    if(rand()<.088)tree(X(a),Y(c),1.03+1.09*rand());
-    else bush(a,c,3.68+rand()*5.36,.78+rand()*2.22,j%4===0?3:0,.137);
+    const tall=j===0&&rand()<.194;
+    const d=(island?-1:1)*(tall?width+1.42+rand()*1.21:1+rand()*width),t=(rand()-.5)*7.69;
+    const u=x+(nx*d-ny*t)/mx,v=y+(ny*d+nx*t)/my;
+    if(u<470||v<661||u>851||v>774||occupied(u,v)||tooNear(X(u),Y(v),tall?4:2.44)||!dry(u,v))continue;
+    if(tall)tree(X(u),Y(v),1.03+1.09*rand());
+    else bush(u,v,2.5+rand()*4.4,.78+rand()*2.22,j%2===0?3:0,island?.217:.126);
    }
   }
  }
@@ -692,7 +754,7 @@ export function houstonSouth(api,assets,plan){
    [580,713,8,34,195],[704,763,12,6,53],[748,707,8,39,147]
   ])for(let j=0;j<n;j++){
    const a=rand()*tau,r=Math.sqrt(rand()),x=u+cos(a)*r*w,y=v+sin(a)*r*d;
-   if(mask.some(([l,t,r,b])=>x>l&&x<r&&y>t&&y<b)||tooNear(X(x),Y(y),.91))continue;
+   if(occupied(x,y)||tooNear(X(x),Y(y),1.67)||overWater(x,y))continue;
    bush(x,y,1.22+3.4*rand(),.37+rand()*1.55,j%4,.116);
   }
   // Deliberate, tighter lines along the workshop walls and office walk.
@@ -708,7 +770,7 @@ export function houstonSouth(api,assets,plan){
    const y=682.5+i*3.84;
    if(abs(y-716.7)>5.6)tree(X(651.01),Y(y),1.06+.41*rand());
   }
-  for(const [u,v] of [[614,713.96],[626,713.7],[632.1,712.4],[632.1,719.5],[624.1,722.9],[600.2,714.44],[603.2,730.6],[626.2,743.27],[648.2,756.1],[677.5,763.3],[716.4,759.24]]){
+  for(const [u,v] of [[614,713.96],[626,713.7],[632.1,712.4],[632.1,719.5],[624.1,722.9],[600.2,714.44],[603.2,730.6],[626.2,743.27],[648.2,756.1],[677.5,761.1],[716.4,759.24]]){
    tree(X(u),Y(v),.97+rand()*.36);
    for(let i=0;i<12;i++){
     const a=tau*i/12;bush(u+1.1*cos(a),v+.81*sin(a),2.08,1.11+.51*rand(),i%3);

@@ -1,3 +1,4 @@
+import {lakeZ} from './houston-garden.js?v=9';
 // Clear Lake, from the wetland walk to the lunar test court. Distances are
 // estimated from the two oblique campus views and the close workshop study.
 export function houstonAxis(api,land,rover,{trees,gardens}){
@@ -11,11 +12,12 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
  const spans=[[-1250,-102],[62,249],[312,441]];
  for(const [a,b] of spans){
   const y=(a+b)/2,d=b-a;
-  flat(0,y,a<0?17:26,d,stone,0,.32);
-  withFinish(5,()=>flat(0,y,15,d,0x548591,0,.37));
+  const channel=a<300;
+  withFinish(5,()=>flat(0,y,15,d,channel?0x435e62:0x548591,0,channel?lakeZ:.37));
   for(const k of [-1,1]){
-   slab(k*7.69,y,.39,d,.29,.23,stone);
-   if(a<0)flat(k*10.52,y,4.84,d,0x79804b,0,.317)
+   slab(k*7.69,y,.39,d,.095,.425,stone);
+   const width=5.125;
+   withFinish(a<0?2:3,()=>slab(k*(7.875+width/2),y,width,d,.101,.216,a<0?0x79804b:stone));
   }
   for(let Y=a;Y<=b;Y+=10)land.mark(0,Y,8,true)
  }
@@ -23,7 +25,7 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
   const [x,y]=list[i];
   if(y< -107&&y> -1250&&Math.abs(x)<9)list.splice(i,1)
  }
- const bridges=[[-1090,26,4],[-965,31,4],[-872,32,5],[-744,32,4],[-693,34,4.4],[-586,34,5.2],[-446,35,5],[-352,35,4],[-240,38,6],[-115,64,8],[113,40,7],[214,65,5],[441,26,4]];
+ const bridges=[[-1090,26,4],[-965,31,4],[-872,32,5],[-744,32,4],[-693,34,4.4],[-586,34,5.2],[-446,35,5],[-352,35,4],[-240,38,6],[-115,21.5,7.1],[113,40,7],[214,65,5],[441,26,4]];
  for(const [y,w,d] of bridges){
   slab(0,y,w,d,.32,.44,bronze,0,stone);
   for(const k of [-1,1]){
@@ -33,9 +35,26 @@ export function houstonAxis(api,land,rover,{trees,gardens}){
   }
   for(let i=-7;i<=7;i++)flat(i,y,.024,d-.35,bronze,0,.776)
  }
+ // The short crosswalk south of the skylight steps down to the two
+ // gallery entrances. Join the deck at its exact width and elevation.
+ for(const side of [-1,1]){
+  const end=side<0?55.1:54.45;
+  const a=[32.5*side,211.5,.76],b=[32.5*side,216.5,.76];
+  const c=[(end+1.8)*side,216.5,.42],d=[(end-1.2)*side,211.5,.42];
+  const ground=p=>[p[0],p[1],.11];
+  withFinish(3,()=>quad(a,b,c,d,stone));
+  for(const [u,v] of [[a,d],[b,c]])withFinish(15,()=>quad(u,v,ground(v),ground(u),bronze));
+  land.mark(43*side,214,5)
+ }
  for(let y=-1247;y< -105;y+=2.4){
-  if(bridges.some(([Y,,d])=>Math.abs(y-Y)<d/2+2))continue;
+  if(bridges.some(([Y,,d])=>Math.abs(y-Y)<d/2+2)||y> -126)continue;
   for(const k of [-1,1])shrub(k*(8.41+random()*.43),y,.36,1.81+random()*.88,.52+random()*.71,Math.floor(random()*4))
+ }
+ // Step the plants back along both banks. Stop before each bridge.
+ for(let j=0;j<24;j++){
+  const y=65+1.78*j;
+  if(y>100)break;
+  for(const k of [-1,1])shrub(k*(14.1+.64*random()),y,.21,2.17+random(),.65+.56*random(),j%4)
  }
  // A broad, dusty oval meets the smaller test track outside the workshops.
  // Its surface stays under the existing workshop paving and demonstration yard.

@@ -1,7 +1,7 @@
-import {connectDisplays,drawRoom,releaseRoom} from './room-renderer.js?v=8';
+import {connectDisplays,drawRoom,releaseRoom} from './room-renderer.js?v=9';
 import * as T from './three.js';
-import {outdoorFloor} from './movement.js?v=8';
-import {groundEffects,relief,gardenInstances,lettering,plantVertex,plantTransform,plantFragment,radiance,surroundings,localPerspective} from './scenery.js?v=8';
+import {outdoorFloor} from './movement.js?v=9';
+import {groundEffects,relief,gardenInstances,lettering,plantVertex,plantTransform,plantFragment,radiance,surroundings,localPerspective} from './scenery.js?v=9';
 // The sun pass stores an orthographic depth field, independent of camera motion.
 // Shadows land on the map and on the other roofs. The translucent ground only
 // darkens the map at contact points and inside cast shadows.
@@ -24,8 +24,9 @@ uniform vec3 eye;
 #ifdef FOLIAGE
  attribute vec4 plant;
  attribute vec3 species;
- varying vec2 leafUv;
+ varying vec4 leafUv;
  varying vec3 canopyNormal;
+ varying vec3 crownEdge;
 #endif
 void main(){
  vec3 p=position;
@@ -35,13 +36,34 @@ void main(){
    albedo=pigment;kind=9.;signUv=uv;
  #elif defined(FOLIAGE)
    float c=cos(plant.w),s=sin(plant.w);
-   p.xy=mat2(c,s,-s,c)*position.xy*plant.z+plant.xy;
-   canopyNormal=vec3((p.xy-plant.xy)/plant.z,position.z-1.43);
+   // In steep views let the upper canopy cover the three side cards. The
+   // crown remains centered over the same trunk through the transition.
+   vec3 toEye=eye-vec3(plant.xy,1.43*plant.z*species.x);
+   float above=baking?0.:smoothstep(.72,.97,toEye.z/max(.001,length(toEye)));
+   // Only the seven crown triangles have vertices between the base
+   // and top of each full-height card. Keep growth inside its radius.
+   bool cap=position.z>.01&&position.z<2.34;
+   // When flying through the inside of a crown, avoid drawing a
+   // billboard through the lens. Leave the trunk visible at ground level.
+   float top=2.35*plant.z*species.x;
+   float radius=plant.z*mix(.11,1.,smoothstep(.13,.31,eye.z/top));
+   vec3 gap=vec3(toEye.xy,1.75*(eye.z-clamp(eye.z,0.,top*.92)));
+   float viewCover=smoothstep(1.01,1.23,length(gap)/radius);
+   crownEdge=vec3(cap?position.xy:vec2(0.),viewCover);
+   p.xy*=cap?1.+.23*above:1.-.68*above;
+   p.z*=cap?1.+.072*above:1.-.25*above;
+   p.xy=mat2(c,s,-s,c)*p.xy*plant.z+plant.xy;
+   canopyNormal=vec3((p.xy-plant.xy)/plant.z,p.z-1.43);
    p.z*=plant.z*species.x;
    albedo=species.y*vec3(.78,.94,.74);
    float second=step(1.5,species.z);
    vec2 trimStart=vec2(.5*mod(species.z,2.0),mix(.553,.012,second));
-   leafUv=trimStart+uv*vec2(.5,mix(.447,.537,second));
+   vec2 st=uv;
+   if(cap){
+    vec2 crop=species.z>2.5?vec2(.89,.55):species.z>1.5?vec2(.62,.87):vec2(.97,.77);
+    st=mix(uv,vec2(.5,species.z>2.5?.75:.663)+(uv-vec2(.5,.585))*crop,above);
+   }
+   leafUv=vec4(trimStart+st*vec2(.5,mix(.447,.537,second)),st);
    kind=9.;
  #else
    albedo=pigment;kind=surface;
@@ -100,8 +122,9 @@ uniform float localPixel;
 #endif
 uniform vec2 vista;
 #ifdef FOLIAGE
- varying vec2 leafUv;
+ varying vec4 leafUv;
  varying vec3 canopyNormal;
+ varying vec3 crownEdge;
  uniform sampler2D boughs;
 #endif
 float hash(vec2 p){
@@ -194,8 +217,24 @@ void main(){
   return;
  #endif
  #ifdef FOLIAGE
-  vec4 leaf=texture2D(boughs,leafUv);
+  // In the two right-hand atlas cells the trunks are offset from the
+  // image center. Align the roots of all three cards without moving leaves.
+  vec2 sampleUv=leafUv.xy;
+  if(sampleUv.x>.5){
+   float offset=sampleUv.y>.55?.071*(1.-smoothstep(.16,.34,leafUv.w)):.025*(1.-smoothstep(.34,.48,leafUv.w));
+   sampleUv.x-=offset*2.*leafUv.z*(1.-leafUv.z);
+  }
+  // A tree-local, irregular leaf boundary hides the straight triangle
+  // edges. Filter out fine detail as individual crowns recede.
+  float radius=length(crownEdge.xy),lod=1.-smoothstep(.022,.14,length(fwidth(crownEdge.xy)));
+  vec4 leaf=texture2D(boughs,sampleUv);
   if(leaf.a<.42)discard;
+  if(touring&&!baking&&!reflectedPass&&crownEdge.z<1.&&crownEdge.z<hash(floor(gl_FragCoord.xy)))discard;
+  if(!baking&&radius>.43){
+   vec2 q=crownEdge.xy+albedo.rg*15.;
+   float edge=.641+.183*(noise(q*8.)-.5)+lod*(.148*(noise(q*24.)-.5)+.093*(noise(q*65.)-.5));
+   if(radius>edge)discard;
+  }
  #endif
  #ifdef GLAZED
   if(baking)discard;
@@ -399,7 +438,8 @@ void main(){
   col=col*vec3(.27,.49,.70)*(.9+ripple.x*.37)*(1.-.42*shore);
   spec=environment(r,uv)*vec3(.58,.78,1.)*(.06+.5*F)*(.3+.7*vis)*(1.-.84*shore)+vec3(1.,.83,.58)*min(1.,5.*pow(max(.0,dot(r,L)),450.));
   // A second, mirrored camera pass draws the actual facades and tree crowns in the water.
-  if(!reflectedPass&&reflectionReady){
+  // An elevated basin cannot use a mirror projected across the lake below.
+  if(!reflectedPass&&reflectionReady&&abs(p.z-mirrorZ)<1.){
    vec2 jitter=(vec2(noise(p.xy*1.3),noise(p.xy*vec2(.7,2.1)))-.5);
    vec2 st=gl_FragCoord.xy/viewport+(ripple*.0033+jitter*.0018)*vec2(.8,1.9);
    vec4 mirror=texture2D(reflectionMap,st);
@@ -499,21 +539,34 @@ void main(){
    col+=vec3(.14,.079,.043)*warmth;
   }
  #endif
- if(kind>4.5&&kind<5.5&&length(vista)>.1){
+ if(kind>4.5&&kind<5.5&&length(vista)>.1&&p.z<1.){
    float glint=pow(clamp(dot(normalize(R.xy),vista),0.,1.),864.)*smoothstep(.1,.23,R.z)*(1.-smoothstep(.58,.9,R.z));
    float streak=.4*noise(vec2(dot(p.xy,vista)*1.12,dot(p.yx,vista)*.97))+.6*noise(uv*1.8);
-   streak=mix(.46,streak,detail);
+   streak=mix(.46,streak,1.-smoothstep(.18,.96,length(fwidth(uv))));
    col+=vec3(1.,.74,.49)*glint*(.023+pow(streak,2.)*.68)*(.33+.67*vis);
  }
  if(kind>9.5&&kind<11.5)col=kind>10.5?vec3(1.,.67,.27):vec3(.78,.95,1.);
  if(p.z<1.48&&abs(N.z)>.6&&(kind<4.5||kind>5.5))col=groundLight(col,contact(p));
  // Feather only the surrounding coastal surface into the same aerial
  // used by the terrain. Keep buildings, paths, seawalls and the moat crisp.
- if(waterfront>0.&&p.z<.152&&abs(N.z)>.9&&textureSize(campusImage,0).x>1){
-  float south=waterfront>1.5?p.y+190.:p.y;
-  float edge=max(abs(p.x),max(-p.y,south));
-  float fade=smoothstep(516.,683.,edge);
-  if(kind>4.5)fade=max(fade,.73*smoothstep(138.,639.,length(p.xy)));
+ if(waterfront>0.&&p.z<.24&&abs(N.z)>.9&&textureSize(campusImage,0).x>1){
+  float fade=0.;
+  if(waterfront>3.5){
+   // The two ends of the Schuylkill, kept clear of the campus quays.
+   if(kind>4.5&&kind<5.5)fade=max(smoothstep(2980.,3175.,-p.y),smoothstep(2120.,2400.,p.y));
+  }else if(waterfront>2.5){
+   // Tempe Town Lake continues west of the modeled shoreline.
+   if(p.y< -250.)fade=smoothstep(1620.,1920.,-p.x);
+  }else if(p.z<.152){
+   float south=waterfront>1.5?p.y+190.:p.y;
+   float edge=max(abs(p.x),max(-p.y,south));
+   fade=smoothstep(516.,683.,edge);
+   if(kind>4.5){
+    fade=max(fade,.73*smoothstep(138.,639.,length(p.xy)));
+    // A short sloping inlet passes beneath the bridge into the bayou.
+    if(waterfront>1.5&&kind<5.5)fade*=1.-smoothstep(.136,.152,p.z);
+   }
+  }
   if(fade>0.){
    float c=cos(rotation),s=sin(rotation);
    vec2 uvA=mat2(c,-s,-s,-c)*p.xy/siteExtent+.5;
@@ -582,27 +635,34 @@ void main(){
     col+=vec3(.43,.18,.055)*warmth*stamp.y*(.82+.15*farView);
     // Keep contact below wheels and poles in the light pools.
     col*=1.-.72*stamp.x;
-    if(p.z<.26&&kind>1.5&&kind<4.5&&textureSize(campusImage,0).x>1){
-     vec2 q=p.xy/.9+vec2(1237.,779.);
-     float threshold=1.-smoothstep(846.,942.,q.x);
-     // The proposed west connector replaces grass on the aerial. Keep its
-     // concrete and both curved shoulders visible up to the existing strip.
-     if(kind>2.5&&kind<3.5&&q.y>915.&&q.y<1070.)threshold=1.-smoothstep(842.,855.,q.x);
-     if(q.y<275.&&q.x<1330.)threshold=max(threshold,1.-smoothstep(113.,251.,q.y));
-     if(q.y>1150.){
-      // Blend the grass and airside service strip into the aerial. The
-      // proposed road crosses the south canal at x=1466 and continues east.
-      float south=kind<2.5?1.:1.-smoothstep(1410.,1448.,q.x);
-      threshold=max(threshold,max(south*smoothstep(1192.,1260.,q.y),smoothstep(1430.,1463.,q.y)));
+   }
+   // Ellington's outer ground, airstrips and canals meet the exact
+   // boundary of the drawing. Fade those margins into the same aerial
+   // as the terrain, including paving above the grass at the north end.
+   if(p.z<.41&&abs(N.z)>.9&&kind>1.5&&(kind<6.5||abs(kind-9.)<.5)&&textureSize(campusImage,0).x>1){
+    vec2 q=p.xy/.9+vec2(1237.,779.);
+    float west=1.-smoothstep(-6.,112.,q.x);
+    float north=1.-smoothstep(4.,128.,q.y);
+    float east=smoothstep(2476.,2640.,q.x);
+    float southernEdge=2028.+.316*clamp(q.x-1582.,0.,538.);
+    float south=smoothstep(southernEdge-148.,southernEdge-8.,q.y);
+    // The south-west strip ends short of the treatment ponds. Its
+    // apron turns into a diagonal bank beyond the crossing.
+    float edge=1432.+.375*clamp(q.y-1628.,0.,400.);
+    float shoulder=kind>2.5&&kind<4.5?23.:110.;
+    float join=smoothstep(1375.,1473.,q.y)*(1.-smoothstep(0.,shoulder,q.x-edge));
+    float mask=max(max(north,south),max(max(west,east),join));
+    if(mask>0.){
+     float c=cos(rotation),s=sin(rotation);
+     vec2 uvA=mat2(c,-s,-s,-c)*p.xy/siteExtent+.5;
+     vec3 sat=pow(texture2D(campusImage,clamp(uvA,.001,.999)).rgb,vec3(2.2));
+     if(touring&&regionLoaded){
+      float border=smoothstep(.42,.495,max(abs(uvA.x-.5),abs(uvA.y-.5)));
+      vec2 farUV=(uvA-.5)*(siteExtent/16500.)+.5;
+      sat=mix(sat,pow(texture2D(regionPhoto,farUV).rgb,vec3(2.2)),border);
      }
-     if(threshold>.0001){
-      float c=cos(rotation),s=sin(rotation);
-      vec2 coords=mat2(c,-s,-s,-c)*p.xy/siteExtent+.5;
-      vec3 photo=pow(texture2D(campusImage,coords).rgb,vec3(2.2));
-      vec3 daylight=mix(vec3(1.06),vec3(1.18,.94,.84),warmth);
-      photo*=touring?daylight:vec3(1.04,1.015,.98);
-      col=mix(col,photo,threshold*(kind<2.5?.81:.98));
-     }
+     sat*=touring?mix(vec3(1.06),vec3(1.18,.94,.84),warmth):vec3(.94);
+     col=mix(col,sat*(.44+.56*vis),mask*smoothstep(18.,105.,length(eye-p)));
     }
    }
    if(kind>6.5&&kind<7.5)col+=vec3(.08,.070,.065)*warmth*max(0.,N.z);
@@ -645,7 +705,7 @@ function canopy(data){
  }
  // Crown cover from overhead, with an irregular perimeter that tapers into the side branches.
  for(let i=0;i<7;i++){
-  for(let t of [i,i+1,null]){
+  for(const t of [i,(i+1)%7,null]){
    let x=t===null?0:Math.sin(t*Math.PI*2/7),y=t===null?0:Math.cos(t*Math.PI*2/7);
    pts.push(x*.81,y*.81,t===null?2.03:1.35+.125*Math.sin(t*4));uv.push(x*.46+.5,.585+y*.395)
   }
@@ -666,7 +726,7 @@ function common(site,box){
  const offset=new T.Vector3();box.getCenter(offset);
  const span=Math.max(box.max.x-box.min.x,box.max.y-box.min.y)/2+Math.max(65,box.max.z*2.84);
  const uniforms={};
- const values={airfield:site.id==='ellington'?1:0,waterfront:site.id==='monroe'?1:site.id==='la'?2:0,solar,lightBox:new T.Vector3(offset.x,offset.y,span),eye:new T.Vector3(),baking:false,depthField:null,groundMap:null,pavingMap:null,stoneMap:null,aridMap:null,boughs:null,texel:1/2048,warmth:.14,rotation:angle,touring:false,skyAtlas:null,hasSky:false,amber:false,dusk:0,starry:false,winter:false,skyPower:site.id==='mesa'?.32:1,
+ const values={airfield:site.id==='ellington'?1:0,waterfront:site.id==='monroe'?1:site.id==='la'?2:site.id==='tempe'?3:site.id==='philadelphia'?4:0,solar,lightBox:new T.Vector3(offset.x,offset.y,span),eye:new T.Vector3(),baking:false,depthField:null,groundMap:null,pavingMap:null,stoneMap:null,aridMap:null,boughs:null,texel:1/2048,warmth:.14,rotation:angle,touring:false,skyAtlas:null,hasSky:false,amber:false,dusk:0,starry:false,winter:false,skyPower:site.id==='mesa'?.32:1,
   nearReady:false,nearShadow:null,contactBox:new T.Vector3(),contactField:null,localBox:new T.Vector3(),localPixel:1/2048,
   climate:['NV','AZ','CO','UT'].includes(site.code)&&site.id!=='flagstaff'?1:0,
   summit:site.id==='flagstaff'?.22:site.id==='mesa'?.054:['CO','NV','UT','WA'].includes(site.code)?.164:['WV','PA','CA','AL','TN'].includes(site.code)?.078:.01,
@@ -749,7 +809,9 @@ export function buildObject(site,geometry,trees,{gardens=[],signs=[],marks=[],pa
  const effects=groundEffects(u,trees,gardens,marks);
  const planes=reflectors(geometry);
  const bounds=planes.flatMap(p=>p.bounds);
- root.userData={u,ground,sky,effects,pad,planes,bounds,water:planes.length>0};
+ // Include the tree canopy and small fittings above the opaque roofs.
+ const ceiling=box3.max.z+12;
+ root.userData={u,ground,sky,effects,pad,planes,bounds,water:planes.length>0,ceiling};
  return root
 }
 // Use only frames MapLibre already requested during an approach. One resident
@@ -800,6 +862,22 @@ function fullDepth(gl,draw){
  gl.depthRange(0,1);
  try{draw()}finally{gl.depthRange(range[0],range[1])}
 }
+// Narrow the empty depth range in front of the campus from above.
+// Stretch only clip Z about the far plane, preserving screen positions,
+// perspective and picking. Leave the original lens inside the scene.
+function aerialDepth(projection,inverse,eye,ceiling){
+ const gap=eye.z-ceiling;
+ if(gap<=0)return;
+ const inv=inverse.elements,m=projection.elements;
+ // Steepest vertical drop per unit of clip W across all four lens corners.
+ const fall=i=>eye.z*inv[i+1]-inv[i];
+ const steepest=fall(14)+Math.abs(fall(2))+Math.abs(fall(6));
+ if(steepest<=0)return;
+ const span=-(m[2]*eye.x+m[6]*eye.y+m[10]*eye.z+m[14]);
+ // New near W is at most span*k/2. Keep it below the closest geometry.
+ const k=Math.min(32,1.65*gap/(steepest*span));
+ if(k>1)for(let i=2;i<16;i+=4)m[i]=m[i+1]+k*(m[i]-m[i+1])
+}
 export function modelLayer(make){
  return {
   id:'campus',type:'custom',renderingMode:'3d',enabled:true,
@@ -816,6 +894,7 @@ export function modelLayer(make){
    this.depth=target;
    const nMirror=map.getContainer().clientWidth<740?512:1024;
    this.reflection=new T.WebGLRenderTarget(nMirror,nMirror,{minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+   this.inverseLens=new T.Matrix4();
    this.reflectMatrix=new T.Matrix4().makeScale(1,1,-1);
    this.frustum=new T.Frustum();
    this.mirrorPose=new T.Matrix4();
@@ -904,7 +983,7 @@ export function modelLayer(make){
     const u=this.model.userData.u;
     for(let k in this.maps)u[k].value=this.maps[k];
     if((this.current==='ellington'||u.waterfront.value)&&!u.campusImage.value){
-     u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=8',()=>this.map.triggerRepaint())
+     u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=9',()=>this.map.triggerRepaint())
     }
     this.scene.add(this.model);this.dirty=true;this.reflectDirty=true
    }
@@ -938,6 +1017,7 @@ export function modelLayer(make){
     fetch('region/'+site+'.bin').then(r=>r.ok?r.arrayBuffer():null).then(bytes=>{
       if(!env.alive||bytes?.byteLength!==132098)return;
       const grid=relief(new Int16Array(bytes),u.rotation.value,u.siteExtent.value,env.pad);
+      grid.computeBoundingBox();
       if(ground.geometry===env.terrain)ground.geometry=grid;
       // The visitor may have moved onto a hill while the grid loaded.
       // A room opened in the meantime has its own unrelated coordinates.
@@ -971,7 +1051,7 @@ export function modelLayer(make){
      const span=Math.max(65,Math.min(250,walk.eye.z*2.3+68));
      u.localBox.value.set(walk.eye.x+Math.sin(walk.yaw)*span*.37,walk.eye.y-Math.cos(walk.yaw)*span*.37,span)
     }
-    if(!u.campusImage.value)u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=8',()=>this.map.triggerRepaint())
+    if(!u.campusImage.value)u.campusImage.value=new T.TextureLoader().load('terrain/'+this.current+'.jpg?v=9',()=>this.map.triggerRepaint())
    }else u.shadeFill.value=0;
    this.lighting(this.golden,this.direction)
   },
@@ -989,8 +1069,15 @@ export function modelLayer(make){
      u.eye.value.copy(this.walk.eye)
    }else{
      projection.fromArray(args.defaultProjectionData.mainMatrix).multiply(this.matrix);
-     const eye=new T.Vector4(0,0,1,0).applyMatrix4(projection.clone().invert());
+     const eye=new T.Vector4(0,0,1,0).applyMatrix4(this.inverseLens.copy(projection).invert());
      u.eye.value.set(eye.x/eye.w,eye.y/eye.w,eye.z/eye.w);
+   }
+   if(!this.room){
+     const ceiling=Math.max(this.model.userData.ceiling,ground.geometry.boundingBox?.max.z||0);
+     if(u.eye.value.z>ceiling){
+       if(this.walk)this.inverseLens.copy(projection).invert();
+       aerialDepth(projection,this.inverseLens,u.eye.value,ceiling)
+     }
    }
    u.hasSky.value=!!u.skyAtlas.value?.image;
    sky.visible=false;

@@ -1,13 +1,14 @@
-import {houstonCore} from './houston-core.js?v=8';
-import {westHouston} from './houston-west.js?v=8';
-import {johnsonCenter} from './houston-jsc.js?v=8';
-import {plan,landscape,neighborhoods,sports,groves} from './houston-plan.js?v=8';
-import {houstonAxis} from './houston-axis.js?v=8';
-import {houstonSouth} from './houston-south.js?v=8';
-import {tempe} from './tempe.js?v=8';
-import {setupRoom} from './room-renderer.js?v=8';
-import {airfield} from './airfield.js?v=8';
-import {buildObject,modelLayer as createLayer} from './materials.js?v=8';
+import {fitPlanting} from './planting.js?v=9';
+import {houstonCore} from './houston-core.js?v=9';
+import {westHouston} from './houston-west.js?v=9';
+import {johnsonCenter} from './houston-jsc.js?v=9';
+import {plan,landscape,neighborhoods,sports,groves} from './houston-plan.js?v=9';
+import {houstonAxis} from './houston-axis.js?v=9';
+import {houstonSouth} from './houston-south.js?v=9';
+import {tempe} from './tempe.js?v=9';
+import {setupRoom} from './room-renderer.js?v=9';
+import {airfield} from './airfield.js?v=9';
+import {buildObject,modelLayer as createLayer} from './materials.js?v=9';
 import * as T from './three.js';
 // Coordinates in metres. Local X points east, Y points south, Z is height.
 const pi=Math.PI,tau=2*pi,deg=pi/180,cos=Math.cos,sin=Math.sin;
@@ -133,8 +134,10 @@ function make(site,room=null){
  function crescent(x,y,r,w,f=4,a=0,b=tau,c=white){
   let h=4.4*f+1;
   arc(x,y,r,w,.1,h,glass,a,b);
-  for(let j=1;j<f;j++)arc(x,y,r,w+1.4,j*4.4,.78,c,a,b);
-  arc(x,y,r,w+3,h,1.36,c,a,b);
+  // Project the trim slightly beyond the glass end caps of open arcs.
+  const lip=Math.abs(b-a)<tau-.001?.03/r:0;
+  for(let j=1;j<f;j++)arc(x,y,r,w+1.4,j*4.4,.78,c,a-lip,b+lip);
+  arc(x,y,r,w+3,h,1.36,c,a-lip,b+lip);
   arc(x,y,r,w-1,h+1.42,0,0xcdd3d3,a,b);
   if(w>10){
    for(let j of [-1,1])arc(x,y,r+(w/2-1.5)*j,.7,h+1.49,0,0x9ca8ac,a,b);
@@ -322,8 +325,8 @@ function make(site,room=null){
   }
  }
 
- function shrub(x,y,z,width,height,type=0){
-  gardens.push([x,y,z,width,height,type,Math.abs(Math.sin(x*73.4+y*57.2))])
+ function shrub(x,y,z,width,height,type=0,wetland=false){
+  gardens.push([x,y,z,width,height,type,Math.abs(Math.sin(x*73.4+y*57.2)),wetland])
  }
  function lampPool(x,y,r=2.8,brightness=.65){
    marks.push([x,y,r,r,brightness,0,1])
@@ -520,35 +523,8 @@ function make(site,room=null){
   const centralSeed=seed;
   houstonCore(api);
   seed=centralSeed;
-  const gardenSeed=seed;
-  // A low grass drill field and the irregular limestone bank of the central lake.
-  protect(51,55,65,43,-.17);
-  flat(51,55,62,39,0x71884c,-.17,.309);
-
-  for(let i=0;i<6;i++){
-   const a=.12+.94*i,x=-33+99*cos(a),y=-39+67*sin(a);
-   if(Math.abs(x)<14)continue;
-   const ring=(s,z)=>Array.from({length:28},(_,k)=>{
-    const t=k*tau/28,u=s*(1+.12*cos(t*3)+.12*sin(t*5));
-    return axis(x,y,u*12.8*cos(t),u*9.21*sin(t),a,z)
-   });
-   const shore=ring(1,.421);
-   connect(ring(1.13,.19),shore,0xb4a780);
-   for(let j=0;j<28;j++){
-    const [X,Y]=shore[j];
-    tri([x,y,.546],shore[j],shore[(j+1)%28],0x6d7b45);
-    shrub(X,Y,.41,2.75,1.7+.76*sin(j),j%4)
-   }
-   for(let j=0;j<5;j++)tree(x+5*cos(j*2.4),y+4*sin(j*2.4),.56+.23*cos(2.4*j))
-  }
-  for(let k of [-1,1]){
-   for(let j=0;j<63;j++){
-    const x=11.58+1.17*cos(j*1.84),y=5+1.76*j;
-    shrub(k*x,y,.39,2.48,.62+.47*Math.abs(sin(j)),j%4)
-   }
-
-  }
-  seed=gardenSeed;
+  // The garden shore, meadow and plantings are part of the continuous
+  // land-water boundary in houston-garden.js.
   flat(0,649,25,341,0xc88e6c,0,.341);
   flat(0,654,16,331,0x706f6b,0,.361);
   flat(0,656,3.88,321,0x697337,0,.377);
@@ -651,7 +627,7 @@ function make(site,room=null){
   for(let i=-2;i<=2;i++)slab(i*.45,471.03,.26,.18,5.75,.27,patina);
   slab(0,471.14,.93,.14,7.04,.27,0xd7b476);
   slab(.3,471.12,.45,.088,8.59,.15,0xd7b476);
-  for(let k of [-1,1])for(let j=0;j<20;j++)tree(k*25,520+14*j,1.4);
+  for(let k of [-1,1])for(let j=0;j<20;j++)if(j!==12&&j!==13)tree(k*25,520+14*j,1.4);
   // The rover and astronaut share a bronze plinth in the arrival rendering.
   disk(-5.7,471,4.6,2.55,.42,1.61,patina,0,cuff,26);
   slab(-5.5,471,5.3,2.64,3.38,1.38,cuff);
@@ -1125,7 +1101,7 @@ function make(site,room=null){
   }
   sports(api,land);
   // Parking gateway to the stadium and a pair of paths behind the entry court.
-  link(52,-79,515,-731,8,limestone,.266);
+  link(62,-93,515,-731,8,limestone,.266);
   link(425,-698,539,-765,11,limestone,.272);
   link(0,311,276,233,6,path,.26);link(0,311,-223,241,6,path,.26);
   // The lunar analog yard opens straight onto three workshop bays.
@@ -1607,15 +1583,62 @@ function make(site,room=null){
    const out=path.getPoints((list.length-(loop?0:1))*n).map(p=>[p.x,p.y]);
    return loop?out.slice(0,-1):out
   }
+  // Share the same bend and seam normals across paving, curbs and paint.
+  // Averaging the unnormalized chords skewed turns on unequal segments.
+  function offsetAt(list,i){
+   const end=list.length-1,loop=list[0]===list[end];
+   const [x,y]=list[i],a=list[i?i-1:loop?end-1:0],b=list[i<end?i+1:loop?1:end];
+   const l=Math.hypot(x-a[0],y-a[1])||1,r=Math.hypot(b[0]-x,b[1]-y)||1;
+   const u=(x-a[0])/l,v=(y-a[1])/l,U=(b[0]-x)/r,V=(b[1]-y)/r;
+   const d=Math.max(.59,1+u*U+v*V);
+   return (t,z)=>[x-(v+V)/d*t,y+(u+U)/d*t,z]
+  }
   function ribbon(list,w,col,z=.24,off=0){
-   // Joined edges leave no gaps where a paved path turns.
    let previous;
    for(let i=0;i<list.length;i++){
-    const [x,y]=list[i],a=list[Math.max(0,i-1)],b=list[Math.min(list.length-1,i+1)];
-    const h=Math.atan2(b[1]-a[1],b[0]-a[0]);
-    const row=[off-w*.5,off+w*.5].map(d=>[x-sin(h)*d,y+cos(h)*d,z]);
+    const p=offsetAt(list,i),row=[p(off-w*.5,z),p(off+w*.5,z)];
     if(previous)quad(previous[0],previous[1],row[1],row[0],col);
     previous=row
+   }
+  }
+  // Round the ends inside the mapped ditch limits. The turf shelf
+  // meets the rim, then slopes down to the adjacent grade. Keep one
+  // continuous reflection plane between the two banks.
+  function channel(line,width,col,shelf=3.6){
+   const radius=width/2,bed=0x687542;
+   for(const reverse of [false,true]){
+    if(reverse)line.reverse();
+    let inset=radius;
+    while(line.length>1){
+     const [x,y]=line[0],dx=line[1][0]-x,dy=line[1][1]-y,len=Math.hypot(dx,dy);
+     if(len>inset){line[0]=[x+dx*inset/len,y+dy*inset/len];break}
+     line.shift();inset-=len
+    }
+   }
+   line.reverse();
+   const bank=(at,side)=>[at(radius*side,.38),at((radius+.28)*side,.425),
+     at((radius+.48*shelf)*side,.411),at((radius+shelf)*side,.068)];
+   function slope(a,b){
+    withFinish(2,()=>{for(let n=0;n<3;n++)quad(a[n],b[n],b[n+1],a[n+1],n===0?0x77754c:bed)})
+   }
+   let left,right;
+   for(let i=0;i<line.length;i++){
+    const at=offsetAt(line,i),a=bank(at,-1),b=bank(at,1);
+    if(i){
+     withFinish(5,()=>quad(left[0],right[0],b[0],a[0],col));
+     slope(left,a);slope(right,b)
+    }
+    if(i===0||i===line.length-1){
+     const [x,y]=line[i],heading=Math.atan2(a[0][1]-y,a[0][0]-x);
+     let prev=a;
+     for(let j=1;j<=12;j++){
+      const angle=heading+pi*j/12*(i?1:-1);
+      const row=j===12?b:bank((r,z)=>[x+r*cos(angle),y+r*sin(angle),z],1);
+      withFinish(5,()=>tri([x,y,.38],prev[0],row[0],col));
+      slope(prev,row);prev=row
+     }
+    }
+    left=a;right=b
    }
   }
   function lane(list,w=13){
@@ -1797,29 +1820,49 @@ function make(site,room=null){
     else pavilion(x+sign*24.5,y-19*k,11.6,40,f,0,1);
     courtWing(path([[1,-40],[31,-40],[31,-19],[20,-19],[20,-29],[1,-29]].map(([u,v])=>[-sign*u,v])),f,0)
    }
-   for(let j=0;j<5;j++)tree(x-14+7*j,y+k*(j%2?-13:4),.55+.22*rnd());
-   promenade(x-7,y-14*k,x-7,y+13*k,3.1);
-   promenade(x-15,y,x+15,y,3);
-   for(let b of [-1,1])for(let j=0;j<6;j++)shrub(x+b*15,y+k*(-14+5*j),.24,2.34,1.12,j%4)
+   // Continue each garden walk to the public path through the open
+   // return. The enclosed court has a side passage past the short bar.
+   const entry=layout===3?0:layout===1?8:-8;
+   const yWalk=Math.abs(y)>900?-979:Math.abs(y)>320?-318:212*k;
+   if(layout===3){
+    ribbon(path([[0,17],[0,-19],[-35,-19],[-35,(yWalk-y)*k]]),3.1,0xd3c7b2,.263)
+   }else promenade(x+entry,yWalk,x+entry,y+18*k,3.1);
+   promenade(x-26,y,x+26,y,3);
+   for(let j=0;j<5;j++){
+    const u=[-12,-6,0,6,12][j],at=Math.abs(u-entry)<3?u-4:u;
+    tree(x+at,y+k*(j%2?-11:6),.55+.22*rnd())
+   }
+   for(let b of [-1,1])for(let j of [-13,-8,-4,4,8,13]){
+    const d=screen===2&&b===-1?12:15;
+    shrub(x+b*d,y+k*j,.17,2.34,1.12,(j+16)%4)
+   }
   }
   flat(-135,-401,987,1466,0x76874f,0,.082);
-  for(let y of [-1132,-979,-734,-556,-318,-211,212,329])promenade(-629,y,358,y,y===-556?8:6.4,0,.235);
+  for(let y of [-1132,-979,-734,-318,-211,212,329])promenade(-629,y,358,y,6.4,0,.235);
   for(let x of [-629,355])promenade(x,-1133,x,330,8);
-  for(let y of [-1103,-324,324])avenueTrees(-610,y,346,y,67,5.2,1.04);
-  for(let x of [-611,343])avenueTrees(x,-1114,x,310,96,5.42,.92);
+  avenueTrees(-610,-1123,346,-1123,67,5.4,1.04);
+  for(let y of [-318,329])avenueTrees(-610,y,346,y,67,7.66,1.04);
+  for(let x of [-615,342]){
+   avenueTrees(x,-1114,x,-375,50,5.42,.92);
+   avenueTrees(x,-336,x,-28,22,5.42,.92);
+   avenueTrees(x,52,x,310,18,5.42,.92)
+  }
   for(let x of [-413,-304,-118,151,250]){
-   promenade(x,-977,x,-738,5);
-   promenade(x,-730,x,-558,5);
-   promenade(x,-551,x,-317,5);
-   for(let k of [-1,1])promenade(x,212*k,x,317*k,5)
+   promenade(x,-979,x,-734,5);
+   promenade(x,-734,x,-561,5);
+   if(x!==250)promenade(x,x===-413?-561:-439,x,-318,5);
+   for(let k of [-1,1])promenade(x,212*k,x,k>0?329:-318,5)
   }
   // The arrival canopy is open down the axis beneath an elevated auditorium.
   flat(0,0,766,94,0xd6c6b5,0,.27);
   flat(16.5,0,619,51,0xe3ddd3,0,.33);
-  flat(17.5,0,610,46,water,0,.38);
+  // Adjacent strips carry the blue pool inlays without stacking three
+  // competing mirror planes. The coping and footbridge enclose the water.
+  flat(17.5,0,610,38.9,water,0,.38);
   for(let s of [-1,1]){
-   flat(17.5,s*22.44,609,1.08,0x427788,0,.398);
-   flat(17.5,s*19.66,609,.42,0x72a2af,0,.411);
+   flat(17.5,s*19.66,610,.42,0x72a2af,0,.38);
+   flat(17.5,s*20.895,610,2.05,water,0,.38);
+   flat(17.5,s*22.46,610,1.08,0x427788,0,.38);
    for(let i=-15;i<=15;i++)flat(i*20,s*35,.14,19,trim,0,.35);
   }
   flat(17,0,22,83,ivory,0,.43);
@@ -2011,7 +2054,7 @@ function make(site,room=null){
    });
    for(let r of [21,27,33,39,45])arc(center,0,r,.44,39.33,.09,0x846e59);
    for(let k of [-1,1]){
-    const a=frame*k;
+    const a=(frame-.001)*k;
     quad(pt(48,a,18.55),pt(54.12,a,18.55),pt(54.12,a,39.5),pt(48,a,39.5),ivory);
     const [x,y]=pt(53.96,a,0);
     slab(x,y,1.02,1.08,18.56,21.02,ivory,a)
@@ -2112,7 +2155,7 @@ function make(site,room=null){
    for(let i=0;i<72;i++){
     let x=-295+i*7.94;
     if(Math.abs(x-17)<82)continue;
-    for(let j=0;j<3;j++)shrub(x+1.64*j,k*(43.9+sin(i+j)),.39,2.09,.69+.56*rnd(),(i+j)%4)
+    for(let j=0;j<3;j++)shrub(x+1.64*j,k*(43.9+sin(i+j)),.265,2.09,.69+.56*rnd(),(i+j)%4)
    }
   }
 
@@ -2134,7 +2177,7 @@ function make(site,room=null){
      withFinish(14,()=>slab(x-.133*k,yy,.07,1.47,.33,4.16,0x766a58))
     }
    }
-   for(let j=0;j<11;j++)shrub(dormX+k*(10.8+1.44*cos(j*2.4)),-190+j*.21,.34,1.57,.95+rnd()*.93,j%4)
+   for(let j=0;j<11;j++)shrub(dormX+k*(10.5+1.4*cos(j*2.4)),-190+j*.21,.29,1.57,.95+rnd()*.93,j%4)
   }
   // Park gardens along the pool leave the parade court and the chapel open.
   for(let k of [-1,1])for(let i of [0,1,2,5,6,7]){
@@ -2144,8 +2187,8 @@ function make(site,room=null){
     if(nearWing(u)&&Math.abs(v)>53)continue;
     tree(u,v,j%3===0?.49+rnd()*.24:.63+rnd()*.37)
    }
-   for(let side of [-1,1])link(x+side*28,49*k,x+side*28,84*k,2.8,shell,.26);
-   link(x-29,66*k,x+29,66*k,2.8,shell,.27);
+   for(let side of [-1,1])link(x+side*28,46*k,x+side*28,103*k,2.8,shell,.26);
+   link(x-36,66*k,x+28,66*k,2.8,shell,.27);
    for(let q of [-1,1]){
     for(let j=0;j<11;j++){
      let u=x+q*22.1+(j%2?1:-1),v=k*(47.5+j*1.58);
@@ -2160,18 +2203,18 @@ function make(site,room=null){
   // The longer green-roof wings continue toward the launch site.
   for(const k of [-1,1]){
    for(const x of [-272,-191,-110,146,227,294]){
-    flat(x,k*66,69,41,0x899c62,0,.17);
-    promenade(x-36,k*34,x-36,k*115,6,0,.249);
+    flat(x,k*68,69,46,0x899c62,0,.17);
+    promenade(x-36,k*46,x-36,k*103,6,0,.249);
     for(let j=0;j<13;j++){
      const X=x-32+j*5.3;
-     shrub(X,k*(88+1.8*sin(X)),.22,3.42,.82+.56*rnd(),j%4);
+     shrub(X,k*(88+1.8*sin(X)),.16,3.42,.82+.56*rnd(),j%4);
      if(j%3===1)tree(X,k*(85+4*rnd()),.87+.32*rnd())
     }
    }
    for(let i=0;i<31;i++){
     const x=-291+i*20.28;
     if(Math.abs(x-17)<85)continue;
-    tree(x,k*(46+1.8*rnd()),.61+.29*rnd());
+    tree(x,k*(49.2+1.8*rnd()),.61+.29*rnd());
     if(i%2===0){
      slab(x,k*38,3.44,1,.3,.46,0x8b7055);
      slab(x,k*38.45,3.44,.13,.76,.59,0x997c5c);
@@ -2179,10 +2222,10 @@ function make(site,room=null){
      quad([x-3,k*29,6.72],[x-3,k*29,4.09],[x-1.55,k*29+.27,4.04],[x-1.55,k*29+.27,6.67],0x274970)
     }
    }
-   promenade(-421,k*103,341,k*103,8);
-   avenueTrees(-421,k*103,-85,k*103,16,7.1,.82);
+   promenade(-410,k*103,355,k*103,8);
+   avenueTrees(-306,k*103,-85,k*103,16,7.1,.82);
    avenueTrees(119,k*103,341,k*103,11,7.1,.82);
-   for(let x of [-302,-119,151,249,330])promenade(x,k*93,x,k*213,5.3);
+   for(let x of [-302,-119,151,215,330])promenade(x,k*103,x,k*212,5.3);
    // Three C-shaped laboratory terraces share a garden walk with
    // the opposite notch. Keep this opening visible from the roof gardens.
    const core=(list,f,lights=[],stepped=false)=>courtWing(list.map(([u,v])=>[u,k*v]),f,2,lights.map(([u,v,w,d])=>[u,k*v,w,d]),false,stepped);
@@ -2204,7 +2247,7 @@ function make(site,room=null){
    core([[225,119],[308,119],[308,199],[225,199],[225,174],[245,174],[245,182],[286,182],[286,141],[225,141]],4,[[265,130,38,6.34],[297,159,5.7,31]]);
    for(let [a,b] of [[-261,-157],[186,286]])promenade(a,k*157,b,k*157,4.2);
    for(let x of [-202,215])promenade(x,k*156,x,k*209,4.8);
-   if(k>0)promenade(-9,156,43,156,6.4);
+   if(k>0)promenade(-80,156,110,156,6.4);
    // Mirror the small returns individually. The paired end wings
    // face the dormitory walk, and the fourth court opens to the pool.
    const homesX=k<0?[-252,-165,-69,18,105,199,284]:[-255,-168,-72,15,102,196,281];
@@ -2241,10 +2284,14 @@ function make(site,room=null){
    slab(left+40,k*91,40,21,9.58,.83,ivory,0,0x637645);
    pavilion(left+40,295*k,80,22,3);
    courtWing(base([[0,225],[21,225],[21,248],[59,248],[59,225],[80,225],[80,266],[0,266]]),3,1,[[left+40,257*k,36,6.11]]);
-   for(let j=0;j<9;j++)tree(-356,k*(111+j*10),.61);
+   for(let j=0;j<9;j++)tree(-351,k*(111+j*10),.61);
    promenade(-448,k*69,-312,k*69,6);
-   promenade(-410,k*73,-410,k*317,7);
-   promenade(-311,k*59,-311,k*324,7,16);
+   promenade(-448,k*69,-448,k*81,6);
+   promenade(-410,k*69,-410,k>0?329:-318,7);
+   promenade(-311,k*46,-311,k>0?329:-318,7);
+   for(let j=0;j<16;j++){
+    for(const x of [-315,-297])tree(x,k*(75+j*15.6),.61+.18*rnd())
+   }
    for(let j=0;j<15;j++)tree(-420,k*(70+j*16),.94);
    for(let j=0;j<19;j++)if(k>0||Math.abs(-300+j*34-dormX)>13)tree(-300+j*34,k*(205+2.8*rnd()),.94)
   }
@@ -2269,7 +2316,7 @@ function make(site,room=null){
      slab(X-16.38*side,-158,1.19,70,z,.114,0x9d8066,0,ivory);
      slab(X,-118.55,24.2,1.09,z,.114,0x9d8066,0,ivory)
     }
-    promenade(x+73*side,-201,x+73*side,-102,7.5,7)
+    promenade(x+73*side,-211,x+73*side,-102,7.5,7)
    }
    // The long block on the master plan is a single hall. Its canopy
    // projects beyond an inset, two-level glass wall over the forecourt.
@@ -2321,7 +2368,8 @@ function make(site,room=null){
      const X=x+k*(10.4+n*3.51),Y=-53-n*13;
      slab(X,Y,8.7,3.83,.29,.54,ivory,0,0x738453);
      for(let j=0;j<16;j++)shrub(X-3.96+j*.52,Y+.72*cos(j*4.3),.82,1.08,.64+.41*rnd(),j%4);
-     tree(X+4.3*k,Y,.48+(.18*rnd()));
+     tree(X+3.2*k,Y,.48+(.18*rnd()));
+     disk(X+4.3*k,Y-6,1.08,1.08,.31,.095,trim,0,0x75834b,12);
      tree(X+4.3*k,Y-6,.53);
      if(n<2){
       const u=X-k*1.42;
@@ -2363,15 +2411,15 @@ function make(site,room=null){
   slab(dormX,-295,41,6.1,5.5,.48,ivory);
   slab(dormX,-295,41,6.1,10.19,.48,ivory);
   for(let i=-7;i<=7;i++)slab(dormX+i*2.48,-292.28,.17,.26,5.92,4.38,0xa49177);
-  for(const y of [-1106,-988,-969,-741,-432,-337])avenueTrees(-404,y,340,y,48,5.5,.85);
-  for(let x of [-305,-210,-118,-26,62,151,247]){
-   promenade(x,-1106,x,-979,5.2);
-   promenade(x,-442,x,-317,5.1);
+  for(const y of [-1106,-990,-968,-746,-452,-330])avenueTrees(-404,y,340,y,48,5.5,.85);
+  for(let x of [-304,-210,-118,-26,62,151,240]){
+   promenade(x,-1132,x,-979,5.2);
+   if(![-304,-118,151].includes(x))promenade(x,-439,x,-318,5.1);
    if(x!==-210)avenueTrees(x,-404,x,-335,7,5,.65)
   }
   flat(-35,-500,735,111,0x89994e,0,.215);
-  promenade(-412,-439,344,-439,12);
-  promenade(-412,-561,344,-561,10);
+  promenade(-413,-439,355,-439,12);
+  promenade(-413,-561,355,-561,10);
   for(let i=0;i<43;i++){
    const x=-392+16.8*i;
    if(x>313)continue;
@@ -2430,11 +2478,11 @@ function make(site,room=null){
     }
    }
   }
-  for(let x of [-405,-302,-114,31,151,341])avenueTrees(x,-727,x,-574,9,5.6,.76);
-  promenade(-306,-640,-116,-640);
-  promenade(-104,-666,151,-666);
-  promenade(151,-628,342,-628);
-  for(let y of [-718,-571])avenueTrees(-405,y,351,y,49,4.8,.77);
+  for(let x of [-413,-304,-118,31,151,341])avenueTrees(x,-727,x,-574,9,5.9,.76);
+  promenade(-304,-640,-118,-640);
+  promenade(-118,-666,151,-666);
+  promenade(151,-628,355,-628);
+  for(let y of [-734,-561])avenueTrees(-405,y,351,y,49,7.7,.77);
   // Regulation markings distinguish the practice pitches from the
   // display field inside the stadium and the oval running track.
   function football(x,y,edge=false,scale=1){
@@ -2443,8 +2491,8 @@ function make(site,room=null){
    tile(0,0,63,117,Z,green);
    if(edge){
     for(let k of [-1,1]){
-     tile(k*32,0,2.8,120,.315,0xc77d47);
-     tile(0,k*59.6,64.8,3.3,.315,0xcb8654)
+     tile(k*32,0,2.8,115.9,.315,0xc77d47);
+     tile(0,k*59.6,66.8,3.3,.315,0xcb8654)
     }
    }
    for(let i=-6;i<6;i++)tile(0,(i+.5)*9.144,48.8,9.144,.325,i%2?0x609246:0x548342);
@@ -2489,8 +2537,8 @@ function make(site,room=null){
    soccer(x,-554,98,68)
   }
   football(-533,-439,true);
-  for(let y of [-607,-501])promenade(-613,y,-420,y,3.3);
-  promenade(-524,-976,-524,-739,6.2);
+  for(let y of [-607,-501])promenade(-629,y,-413,y,3.3);
+  promenade(-524,-979,-524,-734,6.2);
   for(let x of [-610,-424]){
    for(let y of [-1082,-1012,-929,-847,-776,-672,-538,-461,-394]){
     slab(x,y,.4,.4,.19,15.44,rail);
@@ -2594,7 +2642,8 @@ function make(site,room=null){
    arc(x,-936,2,.16,.32,0,ivory)
   }
   for(let y of [-968,-744])avenueTrees(-609,y,332,y,52,5.2,.92);
-  for(let x of [-414,-302,-112,42,334])avenueTrees(x,-962,x,-750,14,5.35,.87);
+  promenade(42,-979,42,-734,4.8);
+  for(let x of [-413,-304,-118,42,334])avenueTrees(x,-962,x,-750,14,5.35,.87);
   for(let j=0;j<20;j++){
    const t=j*tau/20;
    const X=188+135*cos(t),Y=-851+104*sin(t);
@@ -2602,8 +2651,9 @@ function make(site,room=null){
    if(Math.abs(sin(t))>.23&&Math.abs(cos(t))>.2)tree(X-4.6,Y+5,.88)
   }
   for(let k of [-1,1]){
-   promenade(188,-851+93*k,188,-851+k*124,19);
-   promenade(188+121*k,-851,188+k*158,-851,14);
+   promenade(188,-851+81*k,188,k>0?-734:-979,19);
+   promenade(188+121*k,-851,k>0?355:42,-851,14);
+   promenade(188+k*132,-869.38,188+k*132,-832.62,6.4,0,.273);
    for(let j=-2;j<=2;j++){
     let x=188+j*7;
     slab(x,-851+k*114,.24,.24,.31,8.94,rail);
@@ -2613,18 +2663,26 @@ function make(site,room=null){
   // The planted drainage edge in front of the training pitch.
   {
    const shore=curve([[-614,-345],[-591,-353],[-572,-355],[-545,-358],[-494,-351],[-427,-351]],7);
-   ribbon(shore,14.4,0x657443,.257);
-   ribbon(shore,9.8,0x415f61,.38);
-   ribbon(shore,3.17,0xddd4be,.299,-10);
+   channel(shore.slice(),9.8,0x415f61,2.3);
+   const walk=shore.map((_,i)=>offsetAt(shore,i)(-10,0).slice(0,2));
+   ribbon([[-629,-354],...walk,[-413,-361]],3.17,0xddd4be,.299);
+   // Place the reeds and flowers along the dry lip, following the same
+   // curvature as the water through its bend.
+   const reedBank=shore.map((_,i)=>offsetAt(shore,i)(-5.86,0));
+   const beds=new T.CatmullRomCurve3(reedBank.map(p=>new T.Vector3(...p)));
    for(let i=0;i<220;i++){
-    const x=-590+39*rnd(),y=-361.42+.79*rnd()-.13*(x+571),z=.31;
+    const p=beds.getPointAt(.117+.215*rnd());
+    const x=p.x,y=p.y-.42*rnd(),z=.33;
     const h=.48+.58*rnd();
     for(let n=0;n<4;n++){
      const a=rnd()*tau,u=cos(a)*.18,v=sin(a)*.18;
      tri([x-.038,y,z],[x+.038,y,z],[x+u,y+v,z+h+.13*n],[0x526133,0x9c9348,0x728341][n%3])
     }
    }
-   for(let n=0;n<59;n++)shrub(-581+42*rnd(),-361.86+rnd(),.31,.78,.38+.34*rnd(),n%3);
+   for(let n=0;n<59;n++){
+    const p=beds.getPointAt(.161+.218*rnd());
+    shrub(p.x,p.y+rnd()*.39,.36,.78,.38+.34*rnd(),n%3)
+   }
    for(let y=-375;y>-503;y-=12)for(let x of [-607,-418])tree(x,y,1+rnd()*.46);
    for(let x of [-604,-590,-581,-576,-572,-491,-481,-469,-460,-438])tree(x,-395,1.01);
    for(let x of [-579,-566,-553,-534,-519,-501])tree(x,-503,1.23);
@@ -2777,7 +2835,7 @@ function make(site,room=null){
     box(k*25.21,D,.19,.19,.34,21.37,0xaaafb5,7);
     starsAndStripes(k*25.21,D-.4,21.17,4.87,2.74,false,.51)
    }
-   box(0,D,42.07,1.43,9.02,15.32,ink,7);
+   box(0,D,40.45,1.43,9.02,15.32,ink,7);
    box(0,D-.83,37.43,.18,9.28,14.85,0x102842,18);
    box(0,D-.97,37,.118,20.47,3.48,0x29496a,18);
    word('UNITED  STATES  SPACE  ACADEMY',0,D-1.12,22.15,31.74,1.46,-pi/2,0xe4ebf5);
@@ -2923,17 +2981,26 @@ function make(site,room=null){
    function lake(path){
     const bank=curve(path.map(planAt),6,true);
     patch(bank,.38,0x386570);
-    ribbon([...bank,bank[0]],2.3,0x758454,.402);
+    const contour=[...bank,bank[0]];
+    // Build the outer slope between the planted lip and the fairway.
+    ribbon(contour,2.3,0x758454,.402);
+    const sign=bank.reduce((t,[x,y],i)=>t+x*contour[i+1][1]-y*contour[i+1][0],0)>0?-1:1;
+    let previous;
+    for(let i=0;i<contour.length;i++){
+     const p=offsetAt(contour,i),row=[p(sign*1.15,.402),p(sign*3.35,.102)];
+     if(previous)quad(previous[0],previous[1],row[1],row[0],0x718347);
+     previous=row
+    }
     for(let i=0;i<bank.length;i++){
      const [x,y]=bank[i];
      shrub(x,y,.396,3.22,1.13,i%2);
-     if(i%4===0)tree(x+1.06,y,.69+.24*rnd())
+     if(i%4===0){const [u,v]=offsetAt(contour,i)(sign*2.92,0);tree(u,v,.69+.24*rnd())}
     }
    }
    // Tidal ponds retain a planted, irregular lip all the way around.
    lake([[499,365],[507,347],[523,347],[544,367],[554,393],[539,420],[526,445],[513,442],[521,410],[512,388]]);
    lake([[346,574],[369,578],[387,602],[399,632],[385,674],[355,679],[344,643],[322,622],[333,596]]);
-   lake([[890,1087],[903,1057],[899,1013],[913,1007],[935,1024],[941,1055],[931,1081],[904,1109],[882,1103]]);
+   lake([[890,1087],[903,1057],[899,1013],[913,1007],[935,1024],[941,1055],[931,1081],[904,1106],[882,1100]]);
    lake([[1091,967],[1110,961],[1142,973],[1159,999],[1148,1034],[1115,1044],[1106,1001]]);
    const holes=[
     [[[591,64],[506,42],[462,49],[424,77],[392,114]],[[382,93],[423,128]]],
@@ -2993,9 +3060,9 @@ function make(site,room=null){
    });
    // Paths on the course remain distinct from the cadet and freight roads.
    trail([[424,13],[503,25],[551,50],[603,104],[640,113],[681,94],[704,139],[665,221],[613,285],[548,264],[494,224],[443,199],[399,157],[369,141],[344,180],[342,233],[351,274],[392,343],[424,394],[421,444],[443,517],[421,557]]);
-   trail([[295,234],[284,287],[271,367],[249,392],[217,415],[180,420],[162,461],[141,511],[94,579],[84,635],[159,680],[238,696],[277,738],[361,785],[413,810],[475,868],[579,919],[657,944],[708,928],[791,945],[863,954],[922,928],[974,890]]);
-   trail([[468,567],[520,633],[591,686],[676,704],[730,778],[795,797],[856,801],[911,837],[917,872],[905,920],[888,967],[858,998],[853,1042],[847,1080],[900,1110],[1004,1144],[1057,1176],[1111,1087],[1084,1014],[1071,940],[1090,924]]);
-   trail([[244,415],[304,460],[347,490],[371,536],[421,577],[455,621],[510,664],[562,729],[603,791],[645,832],[681,841],[745,837],[788,810]]);
+   trail([[342,233],[295,234],[284,287],[271,367],[249,392],[217,415],[180,420],[162,461],[141,511],[94,579],[84,635],[159,680],[238,696],[277,738],[361,785],[413,810],[475,868],[579,919],[657,944],[708,928],[791,945],[863,954],[922,928],[974,890]]);
+   trail([[421,557],[439,561],[468,567],[520,633],[591,686],[676,704],[730,778],[795,797],[856,801],[911,837],[917,872],[905,920],[888,967],[858,998],[853,1042],[847,1080],[864,1094],[883,1106],[902,1116],[924,1122],[1004,1144],[1057,1176],[1111,1087],[1084,1014],[1071,940],[1090,924]]);
+   trail([[249,392],[244,415],[304,460],[347,490],[371,536],[421,577],[455,621],[510,664],[562,729],[603,791],[645,832],[681,841],[745,837],[788,810],[795,797]]);
    for(const row of [
     [[401,27],[441,8],[534,27],[643,84],[704,120]],
     [[377,143],[442,112],[490,88],[537,92],[624,106]],
@@ -3006,19 +3073,19 @@ function make(site,room=null){
     [[422,270],[477,302],[542,323],[594,333]],
     [[201,411],[242,425],[286,454],[361,504],[427,570]],
     [[139,486],[206,578],[231,632],[306,713],[363,772]],
-    [[205,445],[251,500],[313,551],[349,575]],
+    [[205,445],[251,500],[313,551],[340,560]],
     [[398,592],[510,677],[623,738],[681,777],[771,806]],
     [[400,682],[464,722],[502,788],[512,816],[638,812],[716,798]],
     [[582,870],[650,864],[742,855],[827,844]],
     [[577,930],[663,933],[742,948],[858,967],[909,948]],
     [[956,870],[997,945],[1014,1006],[1010,1071],[1057,1177]],
-    [[1072,931],[1097,985],[1093,1056],[1065,1128]]
+    [[1072,931],[1082,985],[1093,1056],[1065,1128]]
    ])grove(row,24,7.8,1.18);
    grove([[463,571],[1133,955]],28,5.7,1.04);
-   grove([[466,547],[706,125]],32,6.7,1.04);
+   grove([[472,543],[509,479],[558,411],[585,344],[706,125]],22,6.7,1.04);
    grove([[25,637],[371,-28]],41,5.7,1.34);
    grove([[34,656],[1053,1223]],41,6.3,1.25);
-   const drive=curve([[160,398],[245,445],[330,521],[463,713],[586,839],[690,916],[828,954],[930,928],[980,870],[1013,818]].map(planAt),8);
+   const drive=curve([[160,398],[245,445],[330,506],[383,569],[408,610],[463,713],[586,839],[690,916],[828,954],[930,928],[980,870],[1013,818]].map(planAt),8);
    lane(drive,15.7);
    ribbon(drive,3.44,0xc7b89c,.246,12.58);
    for(let i=5;i<drive.length-1;i+=2){
@@ -3047,9 +3114,9 @@ function make(site,room=null){
    slab(-579,0,4.3,17.4,.39,.28,0x988872);
    for(let j=0;j<6;j++)shrub(-579,-7.5+j*3,.63,2.75,1.11,j%3);
    // Planted boulevard to the visitor gate and the perimeter freight turn.
-   lane([planAt([406,-62]),planAt([836,166]),planAt([1212,375])],13.8);
-   lane([planAt([1192,851]),planAt([1259,889])],10.8);
-   lane([planAt([1192,851]),planAt([1212,813]),planAt([1281,846])],10.8)
+   // A single continuous boulevard spans the campus and airfield sheets.
+   lane([planAt([406,-62]),planAt([836,166]),[387,-812],[387,-113]],13.8);
+   lane([[-421,450],[-421,340],[-331,340],[-331,451]],10.8)
   }
   // Paired arrival lots and the tapered lot on the stadium side. Painted
   // bays and shade islands are laid out along the long dimension.
@@ -3096,14 +3163,14 @@ function make(site,room=null){
    lane([[-597,11*k],[-597,286*k],[-460,286*k],[-460,12*k]],8.48);
    for(let n=0;n<2;n++){
     const y=(81+145*n)*k;
-    lane([[-467,y],[-431,y]],7.1);
+    lane([[-469,y],[-431,y]],7.1);
     promenade(-432,y,-402,y,4.5)
    }
-   ribbon(curve([[-607,308*k],[-533,299*k],[-481,299*k],[-450,250*k],[-446,144*k],[-431,71*k],[-415,48*k]]),5.6,0xccbda6,.251);
+   ribbon(curve([[-629,308*k],[-607,308*k],[-533,299*k],[-481,299*k],[-450,250*k],[-446,144*k],[-431,71*k],[-415,48*k]]),5.6,0xccbda6,.251);
    plant(-446,70*k,-448,274*k,42,14,1.27);
    for(let j=0;j<18;j++){
     const y=(78+j*11.6)*k;
-    if(j%3===0)lamp(-437,y);
+    if(j%3===0)lamp(-434,y);
     tree(-437,y,.83)
    }
   }
@@ -3112,10 +3179,9 @@ function make(site,room=null){
    const south=[[354,320],[354,-818],[400,-810],[531,-572],[564,-398],[797,-113],[1071,374],[898,454],[-621,444],[-627,331]];
    patch(south,.071,0x79894f);
    carpark(402,532,-776,-331,true);
-   lane([[387,-813],[387,-308],[387,-113]],14.1);
-   lane([[394,-319],[541,-319],[541,-561]],8.6);
-   lane([[391,-793],[530,-559]],7.2);
-   for(let y of [-723,-626,-556,-454,-359])promenade(338,y,404,y,6.8);
+   // The diagonal boulevard below also serves the tapered parking row.
+   lane([[387,-319],[541,-319],[541,-552.3]],8.6);
+   for(let y of [-723,-626,-556,-454,-359])promenade(355,y,407,y,6.8);
    for(let y of [-744,-682,-619,-548,-483,-412,-352])lamp(379,y,5.4);
    // The public hall has an L-shaped plan with a shaded inner forecourt.
    flat(481,-204,155,209,0xb5ac94,0,.168);
@@ -3134,36 +3200,40 @@ function make(site,room=null){
    signage('VISITOR CENTER',414.41,-204,8.17,22,1.71,pi/2,ivory);
    for(let n=0;n<17;n++){
     const y=-295+10*n;
-    if(Math.abs(y+204)<15)continue;
+    if([-260,-204,-150].some(t=>Math.abs(y-t)<11))continue;
+    flat(407,y,4.8,8.4,0x71914a,0,.258);
     tree(407,y,.84);
     tree(400,y,1.05);
     lamp(404,y,4);
     for(let m=0;m<3;m++)shrub(407,y-2+m*1.71,.23,2.11,.67+.61*rnd(),m)
    }
    for(let k of [-1,1]){
-    slab(504+k*22,-227,5,77,.15,.66,stone,0,0x677c44);
+    for(const [y,d] of [[-244.5,42],[-202.5,26]])slab(504+k*22,y,5,d,.15,.66,stone,0,0x677c44);
     for(let j=0;j<17;j++){
+     if(Math.abs(-262+j*4.31+220)<6)continue;
      shrub(504+k*22,-262+j*4.31,.75,4.56,1.35+(j%3)*.33,j%4);
      if(j%3===1)tree(504+k*22,-262+j*4.31,.76)
     }
    }
-   promenade(504,-166,504,-304,11,10);
-   promenade(471,-220,548,-220,7.3);
-   // Eight interlinked park trails cross between the visitor entrance,
-   // pool walk, hotel, drum garden and the freight road.
+   promenade(504,-166,504,-314.7,11);
+   avenueTrees(504,-189,504,-278,8,9.25,.89);
+   promenade(463,-220,589,-220,7.3);
+   // Connect the park trails to the visitor road, hotel terrace and
+   // garden ring. The eastern path skirts the pool and its deck.
    const walks=[
-    [[1147,256],[1192,246],[1251,284],[1299,317],[1304,355],[1325,400],[1392,436],[1447,400]],
-    [[1145,248],[1175,188]],
-    [[1201,371],[1257,353],[1294,353],[1305,309],[1365,226],[1465,242],[1562,202]],
-    [[1300,353],[1275,405],[1259,433],[1241,454],[1195,531],[1171,569]],
-    [[1320,186],[1249,283],[1203,371],[1467,515]],
-    [[1368,228],[1377,256],[1363,288],[1338,341],[1296,438]],
-    [[1595,273],[1507,276],[1377,275],[1337,281],[1301,308]],
-    [[1507,277],[1483,310],[1448,373],[1417,446],[1392,498]],
-    [[1379,373],[1415,390],[1437,382],[1456,332]],
-    [[1184,913],[1212,905],[1244,872],[1259,833],[1286,792],[1283,740],[1330,657],[1364,599],[1382,536],[1416,508]],
-    [[1206,805],[1277,779],[1320,713],[1360,676],[1383,624],[1383,559],[1435,499]]
+    [[1141.6,264.4],[1192,246],[1202,247],[1251,284],[1299,317],[1304,355],[1325,400],[1392,436],[1448,373]],
+    [[1144,244],[1176.7,180]],
+    [[1199,367.3],[1213.5,374.8],[1257,353],[1294,353],[1305,309],[1365,226],[1465,234],[1562,175]],
+    [[1304,355],[1275,405],[1258.5,432.2]],
+    [[1320,176],[1249,283],[1236.9,323.4],[1215.3,362],[1213.5,374.8],[1244.7,392.4],[1359,455.4],[1425,492.6],[1461,512]],
+    [[1365,226],[1377,256],[1363,288],[1338,341],[1294.4,440.3]],
+    [[1594,279],[1511,276],[1377,275],[1337,281],[1301,308]],
+    [[1511,276],[1506,310],[1495,344],[1448,373],[1417,446],[1391.5,499.7]],
+    [[1406,388],[1415,390],[1437,382],[1455,334]],
+    [[1149.7,929.5],[1184,913],[1212,905],[1244,872],[1259,833],[1286,792],[1283,740],[1330,657],[1364,599],[1382,536],[1425.3,492.1]],
+    [[1215.5,812.6],[1277,779],[1320,713],[1360,676],[1383,624],[1383,559],[1433.5,498]]
    ];
+   const parkStart=trees.length;
    for(const [index,list] of walks.entries()){
     const l=curve(list.map(planAt),6);
     ribbon(l,index===4||index===6?7.82:4.28,0xd3c3a4,.253);
@@ -3171,22 +3241,35 @@ function make(site,room=null){
      const [x,y]=l[j],[a,b]=l[j+1];
      const [X,Y]=axis(x,y,0,j%2?7:-7,Math.atan2(b-y,a-x));
      if(Math.abs(Y)<32&&X<330)continue;
-     if(index%3===0)lamp(X,Y,3.77);
+     if(index%3===0)lamp(x-(X-x),y-(Y-y),3.77);
      tree(X,Y,.87+.38*rnd())
     }
    }
-   for(let x=-590;x<=324;x+=94)promenade(x,327,x,433,3.4);
-   promenade(-612,433,352,433,4.2);
+   for(let x=-590;x<=324;x+=94)promenade(x,329,x,433,3.4);
+   promenade(-590,433,390,433,4.2);
    for(let [x,y,X,Y,n,w] of [
     [-627,345,350,342,142,20],[-610,409,374,424,161,22],
     [357,319,373,-91,68,22],[378,-83,605,-67,39,37],
     [382,45,490,143,56,60],[401,311,600,345,78,57],
     [636,395,889,422,53,37],[639,56,775,-27,73,94],
-    [555,-291,721,-164,61,68],[547,-406,853,137,99,41],
+    [580,-291,721,-164,61,68],[573,-406,853,137,99,41],
     [584,303,668,206,28,30],[716,382,834,350,34,20]
    ])plant(x,y,X,Y,n,w,1.12);
+   // Keep the two parking entrances clear, including the painted center
+   // lines. In the visitor forecourt, move the trees into the garden beds.
+   for(let j=parkStart;j<trees.length;j++){
+    const t=trees[j],[x,y]=t;
+    if(y>333&&y<458){
+     for(const side of [-421,-331]){
+      if(Math.abs(x-side)<7.4)t[0]=side+(x<side?-9:9)
+     }
+     if(x>=-428&&x<=-324&&Math.abs(y-340)<7.4)t[1]=350
+    }
+    if(y<-275.5&&y>-309&&x>472&&x<534)t[1]=-272;
+    if(y<-99&&y>-166&&x>539&&x<560)t[0]=562
+   }
    // Hotel, swimming terrace and circular garden, on the diagonal
-   // followed by the approach apron rather than the campus grid.
+   // shared with the approach apron.
    const [hx,hy]=planAt([1441,300]);
    const hp=(u,v,z)=>axis(hx,hy,u,v,theta,z);
    const hotelBox=(u,v,w,d,z,h,m,top=m)=>{
@@ -3215,14 +3298,19 @@ function make(site,room=null){
    }
    hotelBox(-43,30,49,22,4.51,.59,shell,ivory);
    for(let i=-2;i<=2;i++)hotelBox(-43+i*10,38,.74,.75,.28,4.29,ivory);
-   hotelBox(44,46,99,41,.17,.16,0xc6b69f,ivory);
+   for(const k of [-1,1]){
+    hotelBox(44+k*45.5,46,8,41,.17,.16,0xc6b69f,ivory);
+    hotelBox(44,46+k*16.5,83,8,.17,.16,0xc6b69f,ivory);
+    hotelBox(44+k*41.78,46,.56,26.12,.33,.104,trim,shell);
+    hotelBox(44,46+k*12.78,83,.56,.33,.104,trim,shell)
+   }
    const [px,py]=hp(44,46);
    withFinish(5,()=>flat(px,py,83,25,0x44a6ab,theta,.38));
    for(let i=-6;i<=6;i++){
-    hotelBox(44+i*6.88,63,1.26,3.23,.39,.42,ivory);
+    hotelBox(44+i*6.88,63,1.26,3.23,.33,.42,ivory);
     if(i%2===0){
      const [u,v]=hp(46+i*6.88,64);
-     slab(u,v,.11,.11,.37,2.73,trim);
+     slab(u,v,.11,.11,.33,2.77,trim);
      dome(u,v,2.38,2.38,.59,i%4?0xddb477:ivory,0,2.98,9,2)
     }
    }
@@ -3242,9 +3330,10 @@ function make(site,room=null){
     slab(X,Y,1.24,6.66,.34,.52,0xa67b51,a)
    }
    const [xx,yy]=hp(-46,33);
-   promenade(gx+28,gy,xx,yy,5.2,7,.251);
+   promenade(gx+49,gy-3,xx,yy,5.2,0,.251);
+   avenueTrees(gx+61,gy-4,xx-21,yy,3,6.2,.74);
    promenade(356,0,641,0,11,16,.314);
-   promenade(641,0,...planAt([1376,277]),11,6,.314)
+   promenade(641,0,...planAt([1377,275]),11,6,.314)
   }
   // The second Space Florida plan shows the whole Launch and Landing
   // Facility. Footprints below use its 1,950 x 1,294 source coordinates.
@@ -3270,13 +3359,19 @@ function make(site,room=null){
    const marsh=0x415660,taxi=0xa39f97,apron=0xb9b3a5,plaza=0xd6c7ac,fieldGreen=0x818a4b;
    // Arterials and freight connections. The two plates have different
    // crops and small drafting offsets at the junction by the hotel.
-   const junct=planAt([1594,279]),drive=planAt([882,185]),gate=at(659,752);
-   lane([junct,gate,at(1214,748),at(1215,672),at(1313,672),at(1368,682),at(1446,684),at(1513,678),at(1578,678)],11.7);
+   const junct=planAt([1594,279]),drive=[387,-811],gate=at(659,752);
+   lane([junct,gate,at(672,758),at(850,758),at(893,751),at(1214,748),at(1215,672),at(1313,672),at(1368,682),at(1446,684),at(1513,678),at(1578,678)],11.7);
    const front=[drive,at(479,722.5),at(596,720.5),at(660,720.5)];
    lane(front,15);
+   const firstPalm=trees.length;
    for(let j=1;j<front.length;j++){
     const p=front[j-1],q=front[j];
     avenueTrees(...p,...q,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/18.6),13,1.12)
+   }
+   // The inside edge already has shade islands between the parked cars.
+   for(let j=trees.length-1;j>=firstPalm;j--){
+    const [x,y]=trees[j];
+    if(y>=-776&&y<=-331&&x>399&&x<Math.min(536,418+(y+776)*.536))trees.splice(j,1)
    }
    lane([planAt([398,-17]),at(169,614),at(337,323),at(367,264)],15);
    access([[204,322],[343,324],[859,328],[1228,331],[1411,334],[1488,332],[1527,324]],20.3);
@@ -3284,27 +3379,29 @@ function make(site,room=null){
    access([[317,327],[303,321],[298,311],[310,299],[339,296],[367,296]],6.8,3);
    access([[459,298],[509,298],[528,309],[531,332],[531,428]],8.9,3);
    access([[797,298],[831,299],[838,308],[839,360]],8,3);
-   access([[1372,303],[1371,328],[1376,356],[1403,413],[1405,460],[1433,462],[1448,473],[1453,515]],8.8,3);
+   access([[1372,303],[1371,328],[1376,356],[1403,413],[1405,460],[1433,462],[1448,473],[1453,515],[1447,526],[1430,532],[1426,532]],8.8,3);
    access([[1448,336],[1451,311],[1456,292]],8.4,3);
    access([[562,458],[921,458],[1104,458]],10.8);
    // Stormwater ditches bend around both turnouts. The south canal
    // widens into a long catchment between the runway and event apron.
    const drain=(p,w,n=3)=>{
-    const line=strip(p,w+7.2,0x626938,.14,n);
-    withFinish(5,()=>ribbon(line,w,marsh,.38))
+    const path=p.map(capeAt);
+    channel(n?curve(path,n):path,w,marsh)
    };
    ground([[317,667],[317,599],[327,587],[424,587],[442,557],[504,557],[523,585],[898,585],[902,547],[995,548],[1000,585],[1300,586],[1334,548],[1336,459],[1407,457],[1411,518],[1452,555],[1454,583],[1571,585],[1584,597],[1584,661],[1571,680],[1365,681],[1321,670],[1218,669],[1180,676],[1000,676],[853,656],[562,656],[550,668],[403,678],[327,678]],fieldGreen,.094);
    drain([[480,662],[344,668],[327,665],[323,655],[323,601],[327,594],[340,592],[425,592],[434,588],[448,564],[460,561],[478,561]],25);
-   drain([[504,568],[519,590],[541,593],[877,593],[1287,594]],17.3);
+   // Leave dry culvert crossings under the service roads.
+   drain([[504,568],[519,590],[541,593],[877,593],[972,593]],17.3);
+   drain([[980,593],[1287,594]],17.3,0);
    drain([[1359,594],[1424,594]],16,0);
    drain([[1459,594],[1556,593],[1571,596],[1577,609],[1577,658],[1568,669],[1523,669],[1470,677],[1403,676]],24);
    drain([[1581,628],[1680,626]],7.8,0);
-   withFinish(5,()=>ground([[566,649],[581,644],[1319,644],[1313,649],[1223,650],[1207,654],[1199,664],[909,664],[849,651],[579,652],[566,655]],marsh,.38));
-   access([[328,674],[318,669],[316,617],[318,594],[329,587],[424,587],[436,577],[444,559],[459,556],[477,557]],5.1,3);
-   access([[514,673],[439,677],[332,678],[318,669]],5.1,3);
-   access([[573,659],[840,656],[864,661],[915,669],[1206,669]],5.1);
+   withFinish(5,()=>ground([[566,651],[567,648.7],[571,646.4],[581,644],[1316,644],[1318,644.7],[1318.7,646],[1318,647.5],[1313,649],[1223,650],[1214,651.1],[1207,654],[1201,661],[1197,663.1],[1191,664],[920,664],[905,663],[853,652],[844,651],[579,652],[571,653.8],[568,653.6],[566.5,652.6]],marsh,.38));
+   access([[318,669],[316,617],[318,594],[329,587],[424,587],[436,577],[444,559],[459,556],[475,557],[485.4,557]],5.1,3);
+   access([[514,663.6],[509,671],[499,674],[439,677],[332,678],[318,669]],5.1,3);
+   access([[554,659],[573,659],[840,656],[864,661],[915,669],[1206,669]],5.1);
    tile(341,626,361,646,0xcdc3a7,.158);
-   for(let [u,v] of [[367,630],[372,630],[373,637],[366,640],[455,560],[586,633],[1261,636]]){
+   for(let [u,v] of [[367,630],[372,630],[373,637],[366,640],[455,558],[586,633],[1261,636]]){
     const [x,y]=at(u,v);
     slab(x,y,6.4,5.7,.18,2.8,shell,theta,ivory)
    }
@@ -3324,10 +3421,11 @@ function make(site,room=null){
    taxiway([[1340,529],[1340,659]],44,0);
    taxiway([[1340,552],[1304,611]],43,0);
    taxiway([[1142,682],[1184,682],[1201,675],[1219,660],[1241,659],[1437,659],[1451,655],[1455,647],[1450,638],[1438,628]]);
-   taxiway([[1420,620],[1455,580],[1483,548]],17,0);
+   taxiway([[1420,620],[1455,580]],17,0);
+   strip([[1451,583],[1531,501],[1651,401]],49,0x717b48,.089);
    access([[1451,583],[1531,501],[1651,401]],10.6);
-   drain([[1457,584],[1589,451],[1645,401]],12,0);
-   access([[1456,583],[1415,541],[1410,484],[1406,458]],10.6,2);
+   drain([[1459,584],[1537,506],[1651,411]],12,0);
+   access([[1452,582],[1415,541],[1410,484],[1406,458]],10.6,2);
    tile(1395,518,1428,553,apron,.181);
    // A 15,000 ft landing strip with two 1,000 ft overruns. Each set of
    // edge lights, rubber deposits and threshold markings is symmetric.
@@ -3384,16 +3482,17 @@ function make(site,room=null){
    ])tile(...coords,0xb5aa98,.157);
    for(const [x,y,x1,y1] of [[330,354,384,358],[394,354,458,358],[302,416,383,427],[395,416,481,422],[1165,366,1267,371],[1165,399,1267,404]])tile(x,y,x1,y1,plaza,.174);
    for(const track of [
-    [[266,458],[598,458]],[[1055,458],[1406,458]],[[259,474],[613,474]],[[1045,474],[1406,474]],
+    [[266,458],[598,458]],[[1055,458],[1406,458]],[[259,474],[626,474]],[[1048,474],[1398,474]],
     [[385,326],[385,458],[389,469],[399,474]],[[451,325],[473,380],[480,390],[603,459],[696,517],[912,517],[925,521],[929,542],[943,547],[996,547],[1007,540],[1058,458],[1127,328]],
     [[396,327],[396,380],[401,388],[479,389]],[[396,459],[396,398],[401,389]],[[489,397],[489,523]],
     [[1161,331],[1161,459],[1165,471],[1176,474]],[[1280,331],[1280,457],[1277,470],[1265,474]],
     [[1340,332],[1340,524]],[[1280,382],[1284,390],[1332,390],[1340,381]],[[1280,398],[1286,390],[1332,390],[1340,398]],
-    [[1407,430],[1404,457],[1398,473],[1340,473]],[[976,604],[976,584],[995,546]],[[448,553],[472,557],[484,570]]
+    [[1398,430],[1404,457],[1398,473]],[[976,607],[976,584],[995,546]],[[448,548],[448,553],[475,554],[485.4,557]]
    ])access(track,10.5,track.length>2?3:0);
-   drain([[272,468],[593,468]],37,0);
-   drain([[1058,468],[1401,468]],37,0);
-   drain([[1063,449],[1138,449]],27,0);
+   for(const [a,b] of [[272,381],[399,485],[493,593],[1058,1159],[1172,1266],[1283,1336],[1344,1392]]){
+    drain([[a,468],[b,468]],37,0)
+   }
+   drain([[1067,449],[1138,449]],27,0);
    drain([[1153,383],[1153,453]],31,0);
    drain([[1167,348],[1265,348]],21,0);
    drain([[1287,349],[1334,349]],21,0);
@@ -3424,7 +3523,7 @@ function make(site,room=null){
       let a=k/5-1,b=a+.2;
       quad(arch(a,-D*.526),arch(b,-D*.526),arch(b,D*.526),arch(a,D*.526),k%3===0?0xe5ded0:0xcdc7b8);
       for(let m of [-1,1]){
-       const Y=m*D*.5;
+       const Y=m*(D*.5+.04);
        const base=t=>P(u+t*W/n*.5,Y,hi-.1);
        withFinish(14,()=>quad(arch(a,Y),arch(b,Y),base(b),base(a),0x5a747b));
        quad(arch(a,Y*1.052),arch(b,Y*1.052),arch(b,Y*1.052,-1.13),arch(a,Y*1.052,-1.13),ivory)
@@ -3452,7 +3551,7 @@ function make(site,room=null){
     for(let side of [-1,1]){
      const p=(u,z)=>axis(x,y,u,side*(D/2+.04),theta,z);
      withFinish(9,()=>quad(p(1-W*.5,3.3),p(W*.5-1,3.3),p(W*.5-1,H-1),p(1-W*.5,H-1),0x586976));
-     quad(p(-5.9,.21),p(5.9,.21),p(5.9,3.32),p(-5.9,3.32),0x5e6360)
+     quad(p(-5.9,.21),p(5.9,.21),p(5.9,3.3),p(-5.9,3.3),0x5e6360)
     }
    }
    // Separate north-west, north-east and event-side manufacturing yards.
@@ -3496,20 +3595,22 @@ function make(site,room=null){
    tile(933,518,989,529,0xcec6b5,.152);
    for(const [a,b,c,d,n] of [
     [340,335,467,336,49],[334,386,376,386,22],[290,454,572,454,102],
-    [689,463,1055,463,121],[698,514,903,514,74],[1141,346,1362,346,75],
+    [689,463,1055,463,121],[698,514,903,514,74],[1141,342,1362,342,75],
     [1063,455,1398,455,115],[1269,349,1269,449,37],[1165,355,1165,450,34],
-    [329,681,530,678,125],[587,666,855,666,101],[898,750,1206,752,104],
-    [705,755,865,755,56],[1212,754,1232,685,45],[555,695,594,705,23]
+    [329,685,530,683,125],[587,666,855,666,101],[898,757,1206,755,104],
+    [705,764,865,764,56],[1212,754,1232,685,45],[555,695,594,705,23]
    ])plant(...at(a,b),...at(c,d),n,14,1.28);
    // Four diagonal promenades from the visitor avenue to the ramp.
    for(let i=0;i<4;i++){
-    const a=at(596+11.8*i,720),b=at(618+11.8*i,689);
+    const a=at(596+11.8*i,720),b=at(618+11.8*i,686.75);
     promenade(...a,...b,19,0,.27);
-    disk(...b,10,10,.27,0,plaza,theta,plaza,12);
+    const dir=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const cap=j=>axis(...b,9.5,0,dir+pi*(j/12-.5),.27);
+    for(let j=0;j<12;j++)tri([...b,.27],cap(j),cap(j+1),0xd3c7b2);
     for(let j=0;j<10;j++){
-     const [x,y]=at(597.6+j*2.1+11.8*i,715.5-2.9*j);
-     if(j%3===0)lamp(x,y,6.53);
-     tree(x-1,y,.93)
+     const [x,y]=at(595.4+j*1.82+11.8*i,715.5-2.9*j);
+     if(j%3===0)lamp(...at(602.2+j*1.82+11.8*i,715.5-2.9*j),6.53);
+     tree(x,y,.93)
     }
    }
    tile(658,716,848,752,plaza,.244);
@@ -3517,21 +3618,20 @@ function make(site,room=null){
    lane([gate,at(659,720.5),at(673,720.5)],15.5);
    tile(657,712,676,723,plaza,.241);
    ground([[573,686],[673,686],[673,716],[576,716]],0x74864a,.076);
-   ground([[361,726],[478,723],[575,721],[658,721],[658,752],[643,766],[497,768]],0x75864f,.064);
+   ground([[356,713],[478,716],[575,716],[658,716],[662,762],[643,775],[497,779],[441,755]],0x75864f,.064);
    for(let i=0;i<4;i++){
     const [x,y]=at(663+3.7*i,737);
     slab(x,y,1.74,1.74,.25,11.6,trim,theta);
     slab(x,y,6.4,5.8,11.83,.59,shell,theta)
    }
-   for(let j=0;j<14;j++){
-    const u=664+7.05*j;
-    strip([[u,749],[u+1,751]],4,0x979985,.282);
-    lamp(...at(u,748),5.78)
-   }
-   for(let i=0;i<29;i++){
-    const [x,y]=at(664+i*6.31,750);
-    tree(x,y,1.36);
-    if(i%2===0)lamp(x-4,y,6.1)
+   tile(659,752,848,756,0x7c8b47,.207);
+   for(let j=0;j<5;j++){
+    const u=694.24+31.79*j;
+    strip([[u,751],[u,758]],11,0xc9bda8,.282);
+    for(let k of [-1,1]){
+     lamp(...at(u+k*2.1,754),5.78);
+     for(let n of [6,12])tree(...at(u+k*n,754),1.36)
+    }
    }
    const copper=[0xb57257,0xc18465,0x985b48,0xc8846a,0xe0a781,0xb67557,0x995e51,0xc09582,0xd59681];
    // Five adjoining rounded halls. Diamond-shaped panes alternate with
@@ -3585,7 +3685,7 @@ function make(site,room=null){
    // aircraft so their landing gear meets the surface at every stand.
    for(let [l,r,y] of [[236,913,540],[1016,1330,540],[682,1207,684]])for(let j=l;j<r;j+=9)tile(j,y,j+6,y+.09,0xefda87,.277);
    const planes=[
-    [563,677,43,37],[692,689,130,63],[722,688,45,27],[730,688,45,29],
+    [563,671,43,37],[692,689,130,63],[722,688,45,27],[730,688,45,29],
     [745,689,135,44],[763,689,44,27],[785,689,42,29],[796,689,45,26],
     [810,689,132,32],[824,688,42,36],[852,690,131,51],[868,690,44,27],
     [693,702,45,31],[721,701,45,28],[730,701,41,27],[744,704,134,55],
@@ -3599,28 +3699,31 @@ function make(site,room=null){
     [546,528,45,22],[583,528,45,22],[625,528,45,24],[662,528,45,23],
     [718,619.7,0,57]
    ];
-   // Marsh strips between runways, aprons and the woodland fringe. Cut
-   // around the paved turnouts to keep foreground turf out of the ditches.
-   ground([[238,548],[480,548],[478,555],[440,555],[429,576],[423,584],[324,584],[314,596],[313,660],[302,655],[301,621],[259,616],[224,595]],0x677645,.075);
-   ground([[496,548],[959,548],[955,563],[915,588],[528,586],[512,558]],0x626f43,.074);
-   ground([[995,549],[1334,549],[1300,585],[996,585]],0x637349,.072);
-   ground([[566,656],[850,656],[898,667],[1199,667],[1188,679],[576,679]],0x617144,.079);
-   ground([[571,686],[674,686],[674,713],[568,716]],0x71844a,.077);
-   ground([[845,750],[1193,750],[1221,761],[1190,779],[1114,770],[1013,784],[916,771],[864,775],[797,771],[665,765],[654,753]],0x66754a,.071);
-   ground([[1411,488],[1456,486],[1482,467],[1501,496],[1482,541],[1458,581],[1451,557],[1429,519],[1411,517]],0x727b48,.082);
-   ground([[419,679],[484,679],[544,672],[561,687],[572,687],[582,718],[385,722],[361,717],[310,688]],0x697843,.081);
+   // Overlap the ground pieces below the roadbeds. This closes the
+   // triangular slivers of old pavement where the two surveys meet.
+   ground([[235,544],[505,544],[513,559],[480,572],[448,573],[430,591],[324,593],[318,602],[318,666],[302,655],[301,621],[259,616],[224,595]],0x677645,.075);
+   ground([[487,544],[963,544],[955,563],[915,592],[522,591],[509,569]],0x626f43,.074);
+   ground([[985,544],[1341,544],[1307,591],[991,591]],0x637349,.072);
+   ground([[548,650],[850,650],[913,662],[1214,662],[1188,685],[568,685]],0x617144,.079);
+   ground([[550,674],[678,674],[678,722],[558,727]],0x71844a,.077);
+   ground([[776,746],[1193,746],[1221,761],[1190,779],[1114,770],[1013,784],[916,771],[864,775],[797,771],[665,765],[654,751]],0x66754a,.071);
+   ground([[1403,485],[1456,486],[1482,467],[1501,496],[1482,541],[1459,579],[1574,580],[1579,590],[1437,589],[1431,553],[1403,520]],0x727b48,.082);
+   ground([[310,668],[484,665],[545,650],[582,686],[582,727],[385,729],[361,717],[310,688]],0x697843,.081);
+   ground([[420,457],[1355,457],[1344,525],[1016,522],[1001,548],[913,549],[906,526],[420,526]],0x6d7d45,.066);
+   ground([[331,320],[453,324],[468,379],[602,462],[329,462]],0x6c7a45,.076);
+   ground([[1124,329],[1373,331],[1380,359],[1414,420],[1409,474],[1044,474]],0x75874a,.078);
    for(let [u,v,U,V,n,w,size] of [
     [348,566,421,562,31,60,1.11],[588,559,869,564,107,56,1.16],
     [1069,570,1286,563,88,60,1.13],[1276,579,1305,569,14,31,.84],
     [681,666,854,665,59,28,1.08],[882,671,1167,673,83,24,.94],
     [435,707,560,698,59,84,1.18],[623,705,660,695,14,25,.86],
-    [677,763,859,762,174,72,1.44],[867,762,1188,763,205,62,1.42],
-    [668,774,1037,784,154,106,1.41],[677,782,1071,833,168,166,1.5]
+    [677,773,859,772,174,72,1.44],[867,767,1188,768,205,62,1.42],
+    [668,779,1037,784,154,106,1.41],[677,792,1071,833,168,166,1.5]
    ])plant(...at(u,v),...at(U,V),n,w,size);
-   for(let [u,v,U,V,n] of [[514,658,536,659,19],[569,657,586,655,19],[599,675,678,675,35],[1103,748,1169,749,35]]){
+   for(let [u,v,U,V,n] of [[514,666,536,666,19],[569,657,586,655,19],[599,675,678,675,35],[1103,744,1169,745,35]]){
     for(let j=0;j<n;j++){
      const t=(j+.5)/n,[x,y]=at(u+(U-u)*t,v+(V-v)*t);
-     shrub(x,y,.32,4.59+rnd()*3,1.16+rnd()*1.63,j%4)
+     shrub(x,y,.07,4.59+rnd()*3,1.16+rnd()*1.63,j%4)
     }
    }
    // Parked civil transports. The source uses small aircraft silhouettes,
@@ -3803,6 +3906,7 @@ function make(site,room=null){
    mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3));
    mesh.setAttribute('pigment',new T.Float32BufferAttribute(colors,3));
    mesh.setAttribute('surface',new T.Float32BufferAttribute(surfaces,1));
+   fitPlanting(mesh,trees,gardens,panes);
    const campus=buildObject(site,mesh,trees,{gardens,signs,marks,panes});
    const {u}=campus.userData,complete=mesh.attributes.position.count;
    campus.children[0].onBeforeRender=()=>{
@@ -4010,8 +4114,12 @@ function make(site,room=null){
   // The event plaza occupies the northwest lobe, with a creek and wooded terraces opposite.
   const plaza=[[-104,55],[-145,-10],[-119,-98],[-52,-138],[46,-128],[26,-52],[-12,-1]];
   for(let i=0;i<plaza.length;i++)tri([-66,-53,.29],[...plaza[i],.29],[...plaza[(i+1)%plaza.length],.29],stone,1,false);
-  const creek=[[-130,245],[-86,186],[-6,117],[14,56],[9,35],[7,19],[10,3],[19,-20],[42,-76],[67,-112],[121,-155]];
-  azWalk(creek,14,0x8f9d67,.27);azWalk(creek,8,0x386978,.32);
+  // A continuous, curving bed meets the west branch under the ring.
+  // Give the banks and the channel common sample stations so their
+  // edges follow one another even at the tight bend near the chapel.
+  const creek=path([[-86,189],[-62,165],[-6,117],[14,56],[9,35],[7,19],[10,3],[19,-20],[42,-76],[67,-112],[121,-155]],9);
+  withFinish(2,()=>strip(creek,-7,7,.264,0x8f9d67));
+  withFinish(5,()=>strip(creek,-4,4,.306,0x386978));
   dome(143,-221,30,30,31,white,0,5);
   for(let j=0;j<18;j++){
    let a=j*pi/18,b=a+pi/18;
@@ -4034,7 +4142,14 @@ function make(site,room=null){
    link(...p(194),...p(248),13,white,z);
    for(let d of [-1,1])for(let r=212;r<=242;r+=9)slab(r*cos(a)-5*d*sin(a),r*sin(a)+5*d*cos(a),.86,.86,.3,z,rail)
   }
-  for(let [x,y,X,Y] of [[-84,85,12,45],[-33,141,10,57],[111,51,21,52],[139,4,32,-50],[-89,-76,-136,-176],[-102,-13,-217,-34],[-58,7,-43,131]])link(x,y,X,Y,5,0xc8c5b2,.34);
+  const gardenLinks=[
+   [[-77,79],[-39,66],[10.9,48]], [[-36,138],[-26,118],[15,56]],
+   [[10.9,48],[23,52],[61,52],[84,48],[103,32]],
+   [[175,24],[142,7],[107,-13],[54,-39],[22,-53]],
+   [[-89,-76],[-136,-176]],[[-102,-13],[-217,-34]],
+   [[-58,7],[-52,55],[-45,105],[-36,138]]
+  ].map(pts=>path(pts));
+  for(const lane of gardenLinks)withFinish(3,()=>strip(lane,-2.5,2.5,.405,0xc8c5b2));
   function seat(x,y,a){
    const p=(u,v,z)=>axis(x,y,u,v,a,z);
    for(let k of [-1,1]){
@@ -4292,9 +4407,9 @@ function make(site,room=null){
    for(let j=0;j<8;j++)sc(k*(5.5+j*2.1),99,1.8,126,.396,0,j%2?0x738749:0x85934e);
   }
   withFinish(3,()=>{
-   sc(0,99,7.55,129,.417,0,0xd9cfba);
-   for(let j=0;j<66;j++)sc(0,34.75+1.92*j,7.5,.019,.424,0,0x857f75);
-   for(let k of [-1,1])sc(3.79*k,98,.18,130,.428,0,0xc3b395);
+   sc(0,104,7.55,139,.417,0,0xd9cfba);
+   for(let j=0;j<73;j++)sc(0,34.75+1.92*j,7.5,.019,.424,0,0x857f75);
+   for(let k of [-1,1])sc(3.79*k,103,.18,140,.428,0,0xc3b395);
   });
   function pcFlag(k,j){
    let x=k===1?[3.97,6.58,10.14,14.64][j]:-4.77,v=112.4-13.22*j;
@@ -4487,9 +4602,9 @@ function make(site,room=null){
    // Garden walk and raised seating terraces beneath the research lounge.
    withFinish(2,()=>box(-.35,43,64,44,.389,0,0x71824a));
    const walk=(points,w,h)=>azWalk(points.map(([u,v])=>xy(u,v)),w,0xd3c9b9,h);
-   walk([[-18,-2],[-6,9],[4,19],[7,28],[8,39],[14,46],[30,54]],6.45,.417);
+   walk([[-18,-2],[-6,9],[4,19],[7,28],[8,39],[14,46],[25,52],[34,56],[44,57]],6.45,.417);
    walk([[-30,31],[3,25],[19,28],[33,37]],5.4,.456);
-   walk([[18,58],[22,47],[21,40],[27,32]],4.75,.478);
+   walk([[9.8,58.6],[12,53],[21,48],[21,40],[27,33.5]],4.75,.478);
    for(let j=0;j<4;j++){
     box(-9.8,41-j*2.69,28-1.72*j,2.77,.4,.54+j*.4,0xc7b9a6,0,0xd2c7b5);
     box(-9.8,42.4-j*2.69,28-1.72*j,.12,.84+j*.4,.043,0xf7d185);
@@ -4541,7 +4656,7 @@ function make(site,room=null){
    const pad=3.22;
    // A low opposing stair overlooks the café terrace.
    for(let i=0;i<7;i++){
-    box(0,46.76+.31*i,21.4,16.82-.62*i,.28,(i+1)*.22,0xc4bba8,0,0xd4cabc);
+    box(0,46.76+.31*i,21.4,16.82-.62*i,.28+i*.22,.22,0xc4bba8,0,0xd4cabc);
    }
    for(let k of [-1,1]){
     box(k*11.53,47.41,1.77,16.2,.32,1.88,0xb5a68d);
@@ -4629,7 +4744,7 @@ function make(site,room=null){
     box(u,v,4.46,1.43,z,.44,stonework);
     for(let i=0;i<24;i++)shrub(...xy(u+4.21*rnd()-2.1,v-.51+1.1*rnd()),z+.44,.91,.43+.46*rnd(),i%3?2:0)
    }
-   for(let j=0;j<15;j++)tree(...xy(-25-6*rnd(),9+j*2.41),.72+1.17*rnd());
+   for(let j=0;j<15;j++)tree(...xy(-38-5*rnd(),9+j*2.41),.72+1.17*rnd());
   }
 
   for(let k of [-1,1])for(let j=0;j<13;j++)lampPool(...xc(k*(12+4.51*j),10+7.96*sin(j*.19)),4.44,.64);
@@ -4714,7 +4829,8 @@ function make(site,room=null){
    const line=path(pts,steps),r=w/2;
    solid(4,()=>strip(line,-r,r,z,c));
    solid(9,()=>{
-    for(const k of side)strip(line,k*(r-.19),k*(r+.28),z+.02,0xb5b3a8);
+    const curb=Math.min(z-.012,.277);
+    for(const k of side)strip(line,k*(r-.45),k*(r+.38),curb,0xb5b3a8);
     if(painted)strip(line,-.077,.077,z+.03,0xe6c581);
    });
    exclude(line,r+.94);return line;
@@ -4724,7 +4840,12 @@ function make(site,room=null){
    solid(2,()=>strip(line,t=>-r(t)-4,t=>r(t)+4,.13,0x638347));
    solid(6,()=>strip(line,t=>-r(t)-1.32,t=>r(t)+1.32,.152,0x9e9174));
    solid(5,()=>strip(line,t=>-r(t),r,.185,0x365b65));
-   exclude(line,w*.36);
+   for(const end of [line[0],line.at(-1)]){
+    const width=r(end===line[0]?0:1);
+    solid(6,()=>disk(end.x,end.y,width+1.32,width+1.32,.152,0,0x9e9174));
+    solid(5,()=>disk(end.x,end.y,width,width,.185,0,0x365b65));
+   }
+   exclude(line,w*.63);
   }
   function pool(x,y,w,d,a){
    const {P}=frame(x,y,a);
@@ -4732,12 +4853,15 @@ function make(site,room=null){
     const k=r*(1+.155*cos(t*3)+.048*sin(t*6));
     return P(k*w*cos(t),k*d*sin(t),z)
    };
-   for(let j=0;j<48;j++){
-    const t=tau*j/48,T=tau*(j+1)/48;
-    solid(6,()=>quad(edge(t,1,.176),edge(T,1,.176),edge(T,1.14,.204),edge(t,1.14,.204),0xb7aa86));
-    solid(5,()=>tri([x,y,.185],edge(t,1.004,.185),edge(T,1.004,.185),0x315965));
+   // Grade the sand below the stream surface. At a confluence the
+   // creek can now pass through the rim without a stripe of dry land.
+   for(let j=0;j<76;j++){
+    const t=tau*j/76,T=tau*(j+1)/76;
+    solid(6,()=>quad(edge(t,1,.161),edge(T,1,.161),edge(T,1.105,.169),edge(t,1.105,.169),0xb7aa86));
+    solid(5,()=>tri([x,y,.185],edge(t,1.004,.185),edge(T,1.004,.185),0x365b65));
    }
    reserve(x,y,w*2,d*2,a);
+   for(let j=0;j<34;j++)clear(...edge(tau*j/34,1.035,0).slice(0,2),6);
   }
   // Compact cars used on the distant aprons and street network.
   function auto(x,y,a,z=.27,s=1){
@@ -4761,7 +4885,15 @@ function make(site,room=null){
     }
    }
   }
+  // The academic ring is not circular. Cover its outer overhang, the
+  // covered bridges and the east visor in the canopy exclusion grid.
   clear(0,0,224);
+  for(let j=0;j<120;j++){
+   const t=tau*j/120,r=section(t)[2];
+   clear(r*cos(t),r*sin(t),10)
+  }
+  for(const a of [.59,2.18,3.26,3.89,5.28,5.91])reserve(224*cos(a),224*sin(a),61,22,a);
+  reserve(226,19,44,158,.063);
   for(const [x,y,r] of [[277,-103,85],[-221,-201,85],[143,-221,39],[-283,14,79],[dx,dy,90]])clear(x,y,r);
 
   // Athletics district. The stadium has its own seating sections,
@@ -4970,14 +5102,14 @@ function make(site,room=null){
     const {box}=frame(-300+i*11,-268+i*9,-.65);
     box(0,0,11,17,.27,5.1,glass);box(0,0,13,18,5.4,.83,alloy);
    }
-   const track=drive([[-317,-67],[-351,-124],[-299,-213],[-273,-277],[-222,-302],[-127,-305],[-72,-250],[-62,-217]],10,.34);
+   const track=drive([[-326,-81],[-351,-124],[-299,-213],[-273,-277],[-222,-302],[-127,-305],[-72,-250],[-62,-217]],10,.34);
    for(let j=5;j<track.length-2;j++){
     const p=track[j];
     for(let k of side)if(j%3!==0||k<0)auto(...p.point(8.9*k,.351).slice(0,2),p.a+pi/2,.348,.89);
    }
    lot(-182,-276,94,33,-.146,.85);
-   lot(-256,-85,49,27,.229,.74);
-   lot(-292,-106,69,30,.459,.72);
+   lot(-254,-90,42,24,.229,.74);
+   lot(-302,-106,58,29,.459,.72);
   }
   {
    const X=-496,Y=-283,a=.51,{P,xy,sheet,box}=frame(X,Y,a);
@@ -5141,7 +5273,7 @@ function make(site,room=null){
    base.box(0,0,20,19,.26,8.2,glass);
    base.box(0,0,22,21,8.45,.9,alloy);
    signage('PROVING GROUNDS',...base.P(10.1,0,6.62),14,1.39,b-pi/2,white);
-   walk([[-129,183],[-162,156],[-228,151],[-264,171]],5.4,.427);
+   walk([[-129,183],[-162,156],[-228,151],[-251,154],[-260,157]],5.4,.427);
    // Public observing terrace around the exterior telescope.
    const ox=143,oy=-221;
    disk(ox,oy,42,42,.253,.36,stone);
@@ -5158,6 +5290,7 @@ function make(site,room=null){
    walk([[138,-185],[120,-165],[99,-146]],7.5,.461);
   }
 
+  const corridors=[creek,...gardenLinks];
   // South gate and woodland lawn. The white arches meet above a recessed
   // curtain wall. The path continues under the ring to the chapel plaza.
   {
@@ -5192,15 +5325,16 @@ function make(site,room=null){
     azBeam(edge(t,0),edge(T,0),.086,cream)
    }
    solid(2,()=>disk(...gate.xy(260,0),85,105,.165,0,0x95a354,a,0x95a354,42));
-   const promenade=walk([[101,333],[94,309],[87,278],[83,261],[68,226],[60,179],[46,133],[30,93],[9,44]],7.35,.477,0xe1d7c0);
+   const promenade=walk([[77,357],[101,333],[94,309],[87,278],[83,261],[68,226],[60,179],[46,133],[30,93],[10.9,48]],7.35,.477,0xe1d7c0);
+   solid(3,()=>disk(10.9,48,3.675,3.675,.477,0,0xe1d7c0));
    for(let i=1;i<promenade.length;i++)for(let k of side){
     const q=promenade[i].point(k*4.68,.45);
     if(q[1]<142||q[1]>308||i%2)continue;
     bollard(q[0],q[1],.78);lampPool(q[0],q[1],2.52,.64);
    }
    for(let [x,y,s] of [[56,298,1.51],[124,284,1.63],[133,248,1.47],[25,283,1.5],[46,263,1.4],[137,226,1.53],[-4,271,1.34],[7,297,1.25]])tree(x,y,s);
-   walk([[-109,235],[-64,259],[39,244],[84,252],[183,229],[221,194]],3.7,.388);
-   walk([[-36,138],[-65,121],[-77,79],[-65,39],[-41,-5]],3.9,.411);
+   walk([[-109,235],[-64,259],[39,244],[84,252],[183,229],[234,194]],3.7,.388);
+   corridors.push(walk([[-36,138],[-65,121],[-77,79],[-65,39],[-41,-5]],3.9,.411),promenade);
    // The white forecourt broadens beneath the north ring. The upper
    // treads bend around its large opening as they meet the outer-wall ramp.
    const step=(t,s,z)=>{
@@ -5220,7 +5354,7 @@ function make(site,room=null){
       quad(q(j),q(j+1),q(j+1,1),q(j,1),0xf5ede0);
       quad(q(j,0,-1.09),q(j+1,0,-1.09),q(j+1),q(j),0xb3a691)
      });
-     if(k%2===0)withFinish(11,()=>quad(q(j,0,-.17),q(j,0,-.035),q(j+1,0,-.035),q(j+1,0,-.17),0xffd286));
+     if(k%2===0)withFinish(11,()=>quad(q(j,-.01,-.17),q(j,-.01,-.035),q(j+1,-.01,-.035),q(j+1,-.01,-.17),0xffd286));
      if(j===216||j===286){
       const a=j===216?216:287;
       withFinish(15,()=>quad(q(a),q(a,1),q(a,1,-h),q(a,0,-h),0xd7ccbd))
@@ -5330,7 +5464,6 @@ function make(site,room=null){
     const r=rnd()*2.5;
     dome(X+r*cos(i),Y+r*sin(i),.87,.74,.42+.6*rnd(),0x9c9183,i,.56,6,1);
    }
-   walk([[x,y],[x+7,y+8],[60,48],[92,34]],3.3,.397);
   }
 
   // Green-roof student district. The elevated guideway ends inside
@@ -5436,7 +5569,10 @@ function make(site,room=null){
      box(-.63,curve,4.35,2.46,H+1.27,.17,0xa5b3b5);
      box(-w*.22,curve*.83,d*.29,d*.82,.21,H+.21,0xd5c5ad,white);
      box(-w*.22,d*.5+curve+.91,9.83,3.2,3.44,.44,alloy);
-     walk([xy(-w*.22,d*.5+curve+.97),xy(-.5*w,d*.5+4),[306,y+7]],2.49,.379)
+     const landing=xy(-w*.22,d*.5+curve+.97);
+     if(end<0)walk([landing,[307,99],[303,98]],2.49,.379);
+     else if(end>0)walk([landing,[318,230],[310,232]],2.49,.379);
+     else walk([landing,xy(-.39*w,d*.5+3),[y<145?312:y<175?307:299,y+10]],2.49,.379)
     }
    }
    for(const [x,y,a,w,d,bend,tip] of [
@@ -5449,14 +5585,16 @@ function make(site,room=null){
     const x=503-(42+row*18)*cos(a),y=143+(42+row*18)*sin(a);
     hall(x,y,pi/2-a,14.72+4.7*row,9.4,2,.64,true);
    }
-   walk([[284,101],[302,87],[315,108],[313,156],[299,203],[313,233],[398,227],[449,210],[484,184]],4.08,.418);
+   walk([[284,101],[298,98],[312,113],[313,147],[306,175],[299,203],[313,233],[398,227],[449,210],[482,184]],4.08,.418);
    walk([[276,152],[276,172],[302,194],[322,193]],3.68,.434);
-   walk([[278,220],[257,202],[249,160],[252,118],[279,94],[322,84]],3.3,.436);
+   walk([[273,215],[257,202],[249,160],[252,118],[279,94],[294,86]],3.3,.436);
+   walk([[273,218],[275,236],[278,254]],3.3,.424);
+   walk([[275,236],[309,233]],3.3,.414);
    for(let i=0;i<22;i++){
     const y=85+6.31*i;
-    if(i%3)tree(309+4*sin(i*.4),y,.67);
+    if(i%3&&i>2&&i<16&&i!==7&&i!==8)tree(303+2*sin(i*.4),y,.67);
     if(i%4===0)bollard(301+4*sin(i*.4),y,.85);
-    if(i%2)tree(404+7*sin(i),y,.77);
+    if(i%2)tree(417+1.21*sin(i),y,.77);
    }
   }
 
@@ -5464,12 +5602,12 @@ function make(site,room=null){
   // Each green has a pin, flanking sand and a separate cart trail.
   {
    const holes=[
-    [[-618,-286],[-621,-221],[-598,-148],[-635,-48],[-618,25],[-637,109]],
+    [[-618,-286],[-621,-221],[-631,-148],[-635,-48],[-618,25],[-637,109]],
     [[-598,140],[-570,203],[-453,230],[-392,327]],
     [[-363,293],[-335,234],[-327,166]],
     [[-392,117],[-428,58],[-403,-15],[-421,-99]],
     [[-488,-76],[-474,-3],[-504,75],[-484,158]],
-    [[-548,111],[-582,32],[-568,-56]],
+    [[-548,111],[-570,32],[-568,-56]],
     [[-717,-52],[-736,51],[-685,146],[-698,260]],
     [[-636,242],[-590,305],[-531,348],[-492,418]],
     [[-522,473],[-588,523],[-685,503],[-754,547]],
@@ -5481,13 +5619,13 @@ function make(site,room=null){
     [[-1046,-198],[-1036,-76],[-1092,-8],[-1118,144]],
     [[-1184,111],[-1231,-87],[-1178,-207],[-1207,-356]],
     [[-1154,-439],[-1049,-404],[-886,-480],[-735,-473]],
-    [[-780,-361],[-963,-307],[-862,-242],[-784,-182],[-709,-253]]
+    [[-780,-361],[-896,-347],[-947,-325],[-953,-292],[-923,-264],[-862,-242],[-784,-182],[-709,-253]]
    ];
-   pool(-571,-133,54,31,-.45);
+   pool(-564,-133,53,31,-.45);
    pool(-716,392,63,41,.72);
    pool(-1073,-298,69,39,.25);
    pool(-850,-93,47,58,-.73);
-   creekBed([[-900,-71],[-820,-127],[-743,-110],[-687,-164],[-643,-224],[-636,-264],[-633,-278],[-631,-306],[-589,-383],[-489,-438],[-362,-495],[-220,-429],[-163,-395],[-114,-380],[60,-432],[162,-347],[229,-378],[293,-458],[403,-595],[541,-721]],9);
+   creekBed([[-850,-93],[-820,-127],[-743,-110],[-687,-164],[-656,-223],[-649,-264],[-660,-314],[-671,-360],[-645,-416],[-574,-431],[-489,-438],[-362,-495],[-220,-429],[-163,-395],[-114,-380],[60,-432],[162,-347],[229,-378],[293,-458],[403,-595],[541,-721]],9);
    function bunker(x,y,r,t,z=.254){
     const p=(a,k,h)=>{
      const u=r*(.97+.29*cos(3*a)+.08*sin(5*a));
@@ -5502,12 +5640,15 @@ function make(site,room=null){
     });
    }
    holes.forEach((pts,i)=>{
-    const line=path(pts,6),tee=line[0],pin=line.at(-1);
+    const line=path(pts,8),tee=line[0],pin=line.at(-1);
     const width=t=>11+10.7*Math.sqrt(Math.max(0,sin(pi*t)))+3.52*sin(t*13.2+i*2.42);
     solid(2,()=>{
      strip(line,t=>-width(t)-7.3,t=>width(t)+7.3,.111,0x597337);
      strip(line,t=>-width(t)-3.6,t=>width(t)+3.6,.128,0x6c913e);
      strip(line,t=>-width(t),width,.152,(_,p,j)=>(j%2?0x9eb957:0x91a94f));
+     // A rounded shoulder keeps the outer strips from ending in wedges.
+     disk(tee.x,tee.y,width(0)+7.26,12,.115,0,0x597337,tee.a+pi/2,0x597337,26);
+     disk(tee.x,tee.y,width(0)+3.57,11,.134,0,0x6c913e,tee.a+pi/2,0x6c913e,26);
      disk(tee.x,tee.y,14.28,10.1,.161,0,0xa2af5b,tee.a,0x94ac56,16);
      flat(tee.x,tee.y,12.81,11.6,0x8faa48,tee.a,.188);
      disk(pin.x,pin.y,23,19,.176,0,0x6b8735,pin.a,0x6b8735,19);
@@ -5524,11 +5665,20 @@ function make(site,room=null){
     const {P,beam}=frame(pin.x,pin.y,pin.a);
     beam([0,0,.2],[0,0,2.76],.053,paint);
     tri(P(0,0,2.76),P(0,.84,2.46),P(0,0,2.23),0xcf4e3c);
+    // Follow the bank around the pond rather than crossing its surface.
+    // End each cart lane at the next tee and give the green a short spur.
     const sign=i%2?1:-1;
-    const trail=line.filter((p,j)=>j%3===0).map(p=>p.point(sign*31,0).slice(0,2));
+    const trail=line.filter((p,j)=>j%4===0).map(p=>p.point(sign*31,0).slice(0,2));
+    if(i===0)trail.splice(1,6,[-581,-254],[-567,-210],[-536,-188],[-501,-168],[-494,-146],[-501,-119],[-528,-103],[-570,-85],[-595,-74]);
+    if(i===13)trail.splice(-3,3,[-928,-43],[-940,-92],[-926,-149]);
+    const tip=trail.at(-1);
     const next=holes[(i+1)%holes.length][0];
+    const at=(q,d)=>q.point(sign*d,0).slice(0,2);
+    walk([at(tee,9),at(tee,21),trail[0]],2.85,.208,0xb1a68d);
+    walk([tip,at(pin,25),pin.point(sign*15,0).map((n,j)=>n-(j?sin(pin.a):cos(pin.a))*10).slice(0,2)],2.85,.21,0xb1a68d);
     if(i!==5&&i!==17)trail.push(next);
-    walk(trail,2.85,.203,0xb1a68d,2);
+    else trail.push(at(pin,23),pin.point(0,0).slice(0,2));
+    walk(trail,2.85,.216,0xb1a68d,5);
     exclude(line,22.1);clear(pin.x,pin.y,27.2);
    });
    walk([[-568,-56],[-636,-94],[-677,-70],[-717,-52]],3,.279);
@@ -5543,10 +5693,11 @@ function make(site,room=null){
    arc(x,y,21.5,24,13.12,1.68,alloy);
    solid(7,()=>arc(x,y,21.5,20,14.84,.21,0xdddac9));
    solid(2,()=>arc(x,y,13.21,3.42,15.08,0,meadow));
+   solid(2,()=>disk(x,y,9.46,9.46,.78,0,meadow));
    for(let i=0;i<32;i++){
     const phi=i*tau/32;
     slab(x+31.6*cos(phi),y+31.6*sin(phi),.84,.68,.34,12.84,metal,phi);
-    if(i%2===0)tree(x+11.4*cos(phi),y+11.4*sin(phi),.6);
+    if(i%2===0)tree(x+7.45*cos(phi),y+7.45*sin(phi),.53);
     if(i%3)auto(x+44.2*cos(phi),y+44.2*sin(phi),phi,.25,.93);
    }
    walk([[-609,-324],[-612,-302],[-615,-295],[-614,-288]],3.39);
@@ -5655,16 +5806,19 @@ function make(site,room=null){
    }
    signage('SOLAR PARKING',...P(68,0,8),11,.69,a-pi/2,navy);
    const north=xy(26,-31),south=xy(26,33);
-   drive([north,xy(26,-65),[-310,-74],[-322,-83]],10,.32);
-   drive([south,xy(26,66),[-222,116],[-240,147],[-270,158],[-281,133],[-290,77]],9.3,.334);
+   drive([north,xy(26,-65),[-300,-71],[-326,-81]],10,.32);
+   drive([south,xy(26,66),[-222,116],[-240,147],[-270,158],[-281,133],[-290,73]],9.3,.334);
    lot(-257,115,58,27,1.346,.83);
    walk([[-219,0],[-211,-6],[-189,-12]],5.12,.48);
-   drive([[-303,-76],[-246,-63],[-230,-45],[-243,-8]],6.71,.341,false);
+   drive([[-301,-72],[-246,-63],[-230,-45],[-243,-8]],6.71,.341,false);
+   drive([[-301,-72],[-302,-81],[-311,-95]],6.4,.315,false);
+   drive([[-255,-63],[-256,-77]],6.4,.31,false);
+   drive([[-279,130],[-268,128]],6.4,.31,false);
    // East visitor parking and the carriage loop below the guideway.
    drive([[347,-115],[372,-106],[379,-67],[367,-21],[351,21],[344,23],[322,24],[285,27],[250,50],[240,85],[227,139],[235,198],[259,254],[275,266]],9.71,.332);
-   drive([[346,-68],[352,-36],[325,1],[293,15],[253,10],[229,-19]],7.84,.31,false);
+   drive([[346,-68],[352,-36],[343,1],[318,12],[289,15],[254,9],[236,-12]],7.84,.31,false);
    lot(284,-8,55,35,.061,.76);
-   lot(326,-12,42,26,-.59,.7);
+   lot(326,-14,40,23,-.46,.7);
    walk([[238,-31],[240,-11],[246,9],[254,21],[265,48],[279,95]],5.46,.451);
    drive([[193,159],[211,166],[230,165]],6,.35,false);
    const road=drive([[260,255],[316,255],[407,250],[471,251],[523,230],[578,172],[630,121],[693,94],[774,124],[899,176]],9.45,.359);
@@ -5683,9 +5837,9 @@ function make(site,room=null){
     clear(x,y,9);
    }
    walk([[-426,-269],[-404,-289],[-365,-302],[-290,-260]],6.3,.397);
-   walk([[-88,-314],[-70,-295],[-22,-267],[53,-270],[115,-279],[145,-256]],4.23,.457);
-   walk([[67,-239],[75,-268],[109,-294],[123,-329],[111,-352],[36,-366],[-8,-392],[-77,-343],[-117,-310]],3.91,.393);
-   walk([[-235,149],[-212,138],[-196,136],[-161,143]],5.32,.441);
+   walk([[-95,-298],[-70,-288],[-22,-267],[53,-270],[115,-279],[145,-256]],4.23,.457);
+   walk([[67,-227],[75,-268],[109,-294],[123,-329],[111,-352],[36,-366],[-8,-392],[-77,-343],[-107,-324]],3.91,.393);
+   walk([[-235,149],[-212,138],[-196,136],[-161,143],[-151,161]],5.32,.441);
   }
   // The divided drive skirts the greens, follows the bend below the
   // rover dome, and passes under the main elevated entry avenue.
@@ -5693,9 +5847,9 @@ function make(site,room=null){
    const roadway=(points,broad=false)=>{
     const line=path(points,broad?4:6),inner=broad?4.25:2.52,outer=inner+(broad?13.9:10.37),lanes=broad?3:2;
     exclude(line,outer+2);
-    solid(2,()=>strip(line,-outer-4,outer+4,.109,broad?0x939b64:0x809350));
+    solid(2,()=>strip(line,-outer-4,outer+4,.109,0x809350));
     for(let k of side){
-     solid(4,()=>strip(line,inner*k,outer*k,.283,broad?0x686965:0x686966));
+     solid(4,()=>strip(line,inner*k,outer*k,.283,0x686966));
      solid(9,()=>{
       strip(line,(outer-.69)*k,(outer-.44)*k,.302,paint);
       strip(line,(inner+.33)*k,(inner+.55)*k,.303,0xe2bd76);
@@ -5712,6 +5866,7 @@ function make(site,room=null){
        const r=inner+.95;
        if(seg>6&&rnd()<(broad?.82:.721)){
         const [x,y]=q.point(k*lerp(r,outer-.9,rnd()>.58?.24:.76),0),a=q.a+(k>0?0:pi);
+        if(!broad&&i===line.length-1)continue;
         if(i%13===1){
          const {box}=frame(x,y,a);
          box(0,0,11.75,2.76,.53,3.82,0xa8aaac,white);
@@ -5724,10 +5879,10 @@ function make(site,room=null){
     }
     return line;
    };
-   const campus=roadway([[-1576,-767],[-1431,-690],[-1316,-529],[-1321,-126],[-1302,178],[-1258,389],[-1157,542],[-1016,622],[-873,643],[-655,613],[-531,575],[-393,480],[-298,411],[-211,382],[-112,389],[-17,390],[143,345],[282,310],[441,294],[622,280],[746,284],[944,348],[1084,443],[1167,602]]);
+   const campus=roadway([[-1576,-767],[-1431,-690],[-1316,-529],[-1321,-126],[-1302,178],[-1258,389],[-1157,542],[-1016,622],[-873,643],[-655,613],[-531,575],[-393,480],[-298,411],[-211,382],[-112,389],[-17,390],[143,345],[282,310],[441,294],[622,280],[746,284],[944,348],[1084,443],[1153,573]]);
    const toWorld=pts=>pts.map(p=>p.map(x=>(x-1024)*1.5625));
-   roadway(toWorld([[12,998],[260,1340],[486,1632],[713,1732],[951,1714],[1300,1505],[1474,1440],[1740,1402],[2034,1384]]),true);
-   drive(toWorld([[1757,1406],[1734,1346],[1684,1290],[1667,1258],[1698,1123],[1781,1062],[1906,982],[2030,933]]),14.3,.357);
+   roadway(toWorld([[15,998],[217,1340],[464,1632],[713,1732],[951,1714],[1300,1505],[1474,1440],[1740,1402],[2034,1384]]),true);
+   drive(toWorld([[1691,1279],[1667,1258],[1698,1123],[1781,1062],[1906,982],[2030,933]]),14.3,.357);
    drive([[-873,632],[-827,726],[-753,855],[-622,932],[-494,1021]],10.4,.323);
    // Branch lanes separate on the outside of the bend. Traffic below
    // the bridge clears the piers, abutments and suspended deck.
@@ -5842,7 +5997,7 @@ function make(site,room=null){
     solid(4,()=>sheet(mid,v,span,48,0x8a8b87,.226));
     solid(9,()=>{
      for(const k of side){
-      sheet(mid,v+23.14*k,span,1.13,white,.231);
+      sheet(mid,v+23.14*k,span,1.13,white,.245);
       for(let i=0;i<6;i++)sheet(s+28,v+k*(2.22+i*3.42),41,2.15,white,.239);
       for(let i of [156,302,426,579]){
        sheet(s+i,v+k*9.73,29.37,2.01,white,.239);
@@ -5902,7 +6057,7 @@ function make(site,room=null){
     box(0,0,w,d,.22,h,0xa3aaaf,metal);
     box(0,0,w+1.92,d+1.24,h+.17,.68,white,0xe1e0de);
     for(const l of [-1,1]){
-     box(w*.5*l,0,1.8,d+1.4,.21,h+.64,alloy);
+     box(w*.5*l,0,1.8,d+1.4,.21,h+.79,alloy);
      box(0,l*d*.5,w*.87,.73,1.03,h*.79,slate);
      for(let j=-1;j<2;j++)box(w*.272*j,l*(d*.5+.43),w*.265,.48,.82,h*.7,0x6e7b84,0xd4cfc5);
      box(l*w*.252,-d*.32,w*.16,d*.19,h+.86,.49,0xabb2b1);
@@ -6050,7 +6205,7 @@ function make(site,room=null){
    }
    box(37.51,0,.89,24.54,4.31,1.26,0x494948);
    signage('UNITED STATES SPACE ACADEMY',...P(38.02,0,4.94),22.64,.82,a-pi/2,paint);
-   const route=walk([[381,53],[351,43],[325,40],[295,38],[268,38],[251,32],[240,23],[232,8]],6.5,.483,0xb3a796);
+   const route=walk([[379,102],[382,78],[371,58],[351,43],[325,40],[295,38],[268,38],[251,32],[240,23],[232,8]],6.5,.483,0xb3a796);
    for(let i=1;i<route.length;i++){
     const q=route[i];
     for(const k of side){
@@ -6064,7 +6219,8 @@ function make(site,room=null){
      }
     }
    }
-   drive([[363,22],[344,23],[322,24],[285,27],[264,23],[248,12],[246,-7],[257,-19]],9.5,.369,false,0x414751);
+   walk([[379,102],[398,124],[412,158],[412,199],[405,226]],3.41,.413);
+   drive([[350,22],[322,24],[285,27],[264,23],[248,12],[246,-7],[254,-17]],9.5,.369,false,0x414751);
    motorcar(280.5,25.01,.385,1.79,0x4c4b53);
    motorcar(252,13.7,.385,2.7,0x8d3235);
    for(let i=0;i<18;i++){
@@ -6099,6 +6255,18 @@ function make(site,room=null){
    reserve(-510,-268,153,95,.38);
    // Meadow beneath the curving, planted-roof dormitory wings.
    solid(2,()=>disk(417,173,113,81,.086,0,meadow,.19,meadow,45));
+   // Prevent trunks on the chapel steps and among the water garden
+   // crossings. The crossing walk has its own, separate grade.
+   for(let j=trees.length-1;j>=0;j--){
+    const [x,y,r]=trees[j];
+    if(Math.hypot(x,y)>176)continue;
+    const u=(x+12)*cos(travel)+(y+28)*sin(travel),v=(y+28)*cos(travel)-(x+12)*sin(travel);
+    const onPath=corridors.some((line,k)=>line.some((q,i)=>{
+     const p=line[i-1]||q,dx=q.x-p.x,dy=q.y-p.y,t=Math.max(0,Math.min(1,((x-p.x)*dx+(y-p.y)*dy)/(dx*dx+dy*dy||1)));
+     return Math.hypot(x-p.x-t*dx,y-p.y-t*dy)<(k===0?7:k===corridors.length-1?4:2.8)
+    }));
+    if((u/(92+r))**2+(v/(39+r))**2<1||onPath||Math.hypot(x,y)>section((Math.atan2(y,x)+tau)%tau)[0]-r*.8)trees.splice(j,1)
+   }
    const grove=(x,y,r)=>{
     const a=rnd()*tau,s=rnd(),t=rnd();
     const conifer=s<.144;
@@ -6107,7 +6275,7 @@ function make(site,room=null){
    // Tighten the tree line on both sides of the opening fairway. A broad
    // gap between the canopies preserves the line of sight to the green.
    for(let k of side){
-    const edge=path([[-618,-285],[-621,-221],[-598,-148],[-635,-48],[-618,25],[-637,109]],10);
+    const edge=path([[-618,-286],[-621,-221],[-631,-148],[-635,-48],[-618,25],[-637,109]],10);
     for(let i=0;i<edge.length;i++){
      const q=edge[i],r=4.13+rnd()*4.2,[x,y]=q.point(k*(32.9+8*rnd()),0);
      if(!space[ix(y)*1024+ix(x)])grove(x,y,r);
@@ -6421,9 +6589,9 @@ function make(site,room=null){
     if(j!==3)Q.stone(u+k*(1.4+rnd()*1.55),v+rnd()*.58,.35,.51+.48*rnd())
    }
    for(let j=0;j<3;j++){
-    const u=k*(7.4+j*4);
-    Q.bush(u,6.9,.74,.24,j);
-    Q.bush(u+.68,6.2,.46,.24,j)
+    const u=k*(11.31+j*2.02);
+    Q.bush(u,9.49,.74,.351,j);
+    Q.bush(u+.68*k,9.11,.46,.351,j)
    }
    for(let j=0;j<7;j++){
     let t=j*9.11-22;
@@ -6434,7 +6602,7 @@ function make(site,room=null){
    G.box(k*1.53,0,.09,7.01,1.51,.19,0x9b927e);
    G.box(k*1.53,0,.09,7.01,3.2,.16,0x494239);
    for(let j=0;j<4;j++)G.box(k*4.3,-3+j*1.79,2.04,.14,4.286,.042,0xf7d185);
-   for(let j=0;j<11;j++)G.pad(k*4.01+(j-5)*.493,-9,.245,2.1,.379,0xd1c6aa)
+   for(let j=0;j<11;j++)G.pad(k*4.01+(j-5)*.403,-9,.217,2.1,.398,0xd1c6aa)
   }
   for(let j=0;j<5;j++)G.box(8.89,25+j*6,.079,4,.353,.023,0xdbc8a3);
   G.box(-.76,3.45,.079,.14,1.7,1.65,0x413d37);
@@ -6575,7 +6743,13 @@ function make(site,room=null){
    }else ribbon(points,0,.23,base+.025,0xdfcd8f)
   }
   const trail=(pts,w=3.1,z=.146)=>ribbon(pts,0,w,z,0xc7ad87);
-  const meadow=(pts,c,z)=>{const p=pts.map(([x,y])=>[x,y,z]);for(let j=2;j<p.length;j++)tri(p[0],p[j-1],p[j],c)};
+  // The eastern and western parcels are concave. Triangulate their outlines
+  // so a fan cannot cut across the running loop, creek or adjacent meadow.
+  const meadow=(pts,c,z)=>{
+   const p=pts.map(([x,y])=>[x,y,z]);
+   const faces=T.ShapeUtils.triangulateShape(pts.map(([x,y])=>new T.Vector2(x,y)),[]);
+   for(const [a,b,d] of faces)tri(p[a],p[b],p[d],c)
+  };
   // Trace the undeveloped meadow, keeping the dotted future street grid
   // unbuilt. Two walking loops contour the northern and eastern site edges.
   const northRim=[[210,-1042],[247,-1042],[261,-984],[292,-931],[342,-884],[454,-816],[720,-674],[866,-590]];
@@ -6605,15 +6779,15 @@ function make(site,room=null){
   disk(rx,ry,29,29,.35,0,walk);disk(rx,ry,25,25,.37,0,asphalt);
   disk(rx,ry,14,14,.39,0,grass);lawnRing(rx,ry,9,5);
   const sLink=[[23,395],[23,416],[5,435],[-27,461],[-43,475]];
-  avenue3(sLink,9,.31);lineTrees(sLink,10,11,.84);
+  avenue3(sLink,9,.322);lineTrees(sLink,10,11,.84);
   for(let p of [
    [[281,-914],[224,-896],[180,-875],[164,-851],[166,-789],[148,-735],[92,-704],[46,-639]],
    [[277,-909],[251,-904],[160,-775],[123,-675],[51,-637]],
-   [[357,-110],[424,-55],[457,11],[450,74],[373,108]],
-   [[368,109],[414,126],[455,135]],
-   [[282,274],[300,327],[271,381],[235,413],[169,452],[121,471],[103,524],[42,506],[-50,478]],
+   [[382,-101],[424,-55],[457,11],[450,74],[381,108]],
+   [[381,108],[414,126],[446,144]],
+   [[284,276],[300,327],[271,381],[235,413],[169,452],[121,471],[103,524],[42,506],[-44,478]],
    [[-338,-227],[-263,-331],[-216,-402],[-146,-529],[-103,-572],[-41,-621],[30,-640]],
-   [[-420,-28],[-400,-101],[-373,-191],[-353,-222]]
+   [[-394,-35],[-420,-35],[-422,-86],[-404,-133],[-374,-191],[-346,-224],[-329,-274]]
   ])trail(p);
   for(let p of [northRim,south,parkway])lineTrees(p,15,22,.81);
   // AECOM Phase III. Trace each footprint independently on the 540 px
@@ -6670,7 +6844,7 @@ function make(site,room=null){
     const H=4.2*f+.93,trim=skin===brick?0xeac29c:0xf1ebd8;
     const wall=skin===brick?0x624d4a:0x597588;
     const atZ=(ring,z)=>ring.map(([x,y])=>[x,y,z]);
-    const cap=loops.map(p=>inset(p,.93));
+    const cap=loops.map(p=>inset(p,solar?.47:.93));
     const vertices=cap.flat();
     const paths=cap.map(r=>r.map(([x,y])=>new T.Vector2(x,y)));
     const roof=holes.length?0xbfc3b7:solar?0xa1abb0:skin===brick?0x8d9b57:skin===sand?0x98a651:0x879958;
@@ -6822,7 +6996,7 @@ function make(site,room=null){
    const wing=(f,uv)=>hall(f,brick,uv.flatMap(([u,v])=>{
     const [x,y]=D.xy(u,v);return [(x/1.637+262)*158/54,(y/1.637+255)*158/54]
    }));
-   wing(4,[[-24,-21],[17,-21],[17,-5.48],[-24,-5.48]]);
+   wing(4,[[-24,-21],[17,-21],[17,-5.5],[-24,-5.5]]);
    wing(4,[[12.49,-5.5],[17.1,-5.5],[17.1,-21.14],[19.9,-39.1],[52.6,-31.8],[45.3,3.4],[27.9,34.2],[12.49,29.1]]);
    wing(3,[[-50.8,-13.9],[-41.5,-32.9],[-22.3,-35.8],[-21.4,-21.14],[-24.1,-21.14],[-24.1,-5.51],[-13.53,-5.51],[-13.53,13.2],[-8.7,13.2],[-6.2,31.2],[-42.6,32.8]]);
    hall(4,brick,[1002,1254,1029,1237,1039,1248,1080,1226,1072,1218,1087,1205,1108,1235,1103,1243,1125,1287,1158,1262,1187,1298,1124,1336,1103,1306,1108,1297,1080,1265,1030,1294]);
@@ -6856,25 +7030,40 @@ function make(site,room=null){
    ])parking(...locate(u,v),w,d,a)
   }
 
+  // Preserve the turning circle but leave the three lane mouths open.
+  for(const [x,y] of [[-451,170],pt(hub+pi-.061,396),pt(hub+pi+.061,396)]){
+   const d=Math.hypot(x-rx,y-ry);
+   const at=r=>[rx+(x-rx)*r/d,ry+(y-ry)*r/d];
+   link(...at(24.5),...at(30),x===-451?13:9.9,asphalt,.36)
+  }
   // Four unevenly oriented grass pitches, five tennis courts and the
   // trapezoidal indoor sports building in front of the outer field loop.
   meadow([[-15,-497],[15,-607],[110,-591],[205,-552],[305,-493],[227,-337],[131,-296],[-14,-324]],0x879b52,.115);
   const arcPts=(r,a,b,n)=>Array.from({length:n+1},(_,i)=>pt(a+i*(b-a)/n,r));
-  const loop=arcPts(490,-1.66,-.489,44);
-  avenue3(loop,8,.244);
-  avenue3([pt(-1.61,292),pt(-1.61,490)],7,.268);
+  // Turn the outer athletics drive into its radial leg, with a continuous
+  // curb and edge markings through the bend at the western trailhead.
+  const turn=-1.61,start=turn+.024,loop=arcPts(490,start,-.494,44);
+  const hubPoint=pt(turn,478),join=loop[0];
+  const corner=Array.from({length:9},(_,i)=>{
+   const t=i/9;
+   return hubPoint.map((v,j)=>v*(1-t)**2+2*t*(1-t)*pt(turn,490)[j]+join[j]*t*t)
+  });
+  avenue3([pt(turn,292),...corner,...loop],8,.244);
   avenue3([[162,-250],[272,-409],[378,-578],[492,-797]],8,.281);
   for(let path of [
-   [[-48,-489],[-69,-557],[-37,-621],[22,-642],[125,-622],[214,-584],[299,-531],[317,-501]],
+   [[-14,-486],[-48,-489],[-69,-557],[-37,-621],[22,-642],[125,-622],[214,-584],[299,-531],[317,-501]],
    [[-83,-393],[-128,-438],[-137,-478],[-100,-487],[-40,-487]],
    [[-62,-391],[-59,-435],[-42,-482],[-8,-494]],
-   [[8,-299],[9,-315],[36,-315],[77,-312],[89,-315]],
-   [[33,-390],[50,-367],[66,-327]],
+   [[8,-299],[9,-315],[36,-315],[77,-312],[96,-315]],
+   [[33,-394],[50,-367],[66,-313]],
    [[100,-385],[99,-349],[96,-308],[80,-287]],
    [[-1,-399],[67,-391],[104,-386],[172,-360],[207,-344]],
-   [[145,-474],[134,-438],[120,-400]],[[179,-596],[167,-555],[151,-549],[145,-527],[148,-509],[148,-469]],
-   [[120,-400],[113,-391],[95,-352]],
-   [[-28,-393],[-27,-473],[-18,-500],[-7,-590],[26,-645]]
+   [[145,-469],[134,-438],[120,-400]],[[179,-598],[167,-555],[151,-549],[145,-527],[148,-509],[145,-469]],
+   [[120,-400],[113,-391],[99,-352]],
+   [[-28,-393],[-27,-473],[-18,-500],[-7,-590],[22,-642]],
+   [[-13,-537],[13,-532],[30,-526],[30,-487]],
+   [[-61,-422],[-44,-421],[-27,-420]],
+   [[151,-549],[162,-535],[154,-522],[146,-519]]
   ])trail(path,3.5,.185);
   lineTrees([[-88,-457],[-52,-565],[1,-633],[106,-624],[186,-595],[294,-535]],6,13,1.1);
   function pitch(corners,practice){
@@ -7055,7 +7244,7 @@ function make(site,room=null){
   }
   for(let [t,len] of [[-.91,66],[-.65,85]]){
    const p=pt(t,526),a=t+pi/2;
-   parking(...p,len,45,a);ray(t,493,521,6,asphalt,.269);
+   parking(...p,len,45,a);ray(t,493,521,6,asphalt,.285);
    lineTrees([pt(t-.077,554),pt(t+.077,554)],0,11,.79)
   }
   for(let d of [405,478])for(let t=-.953;t<-.477;t+=.031)tree(...pt(t,d),.72+.36*rnd());
@@ -7073,15 +7262,11 @@ function make(site,room=null){
    const bank=(k,v)=>curve(v)+k*(1.28+.23*sin(.32*v+k)+.17*sin(v*.815));
    const pathX=(k,v)=>curve(v)*.52+k*(5.87+.174*cos(v*.23))+.47*sin(v*.16)-.26*sin(v*.283);
    const bends=[
-    [P.xy(0,-70),[-407,-200],[-409,-168],[-439,-121],[-438,-89],[-457,-37],[-463,14],[-456,51],[-444,95],[-423,137]],
-    [P.xy(0,70),[-275,-383],[-254,-426],[-221,-493],[-171,-554],[-140,-624],[-87,-691],[-51,-725],[-35,-752],[21,-800],[88,-895],[159,-943],[196,-1007],[233,-1035]]
+    [P.xy(0,-70),[-407,-200],[-409,-168],[-439,-121],[-438,-89],[-457,-37],[-463,14],[-456,51],[-444,95],[-423,137],[-411,154]],
+    [P.xy(0,70),[-275,-383],[-254,-426],[-221,-493],[-171,-554],[-140,-624],[-87,-691],[-51,-725],[-35,-752],[21,-800],[88,-895],[159,-943],[196,-1007],[233,-1042]]
    ];
    for(let pts of bends){
-    ribbon(pts,0,56,.094,0x718042);ribbon(pts,0,19,.113,0x8e914f);
-    ribbon(pts,0,6.5,.125,0x948561);
-    withFinish(5,()=>ribbon(pts,0,3.5,.141,0x5c827d));
     for(let k of [-1,1]){
-     ribbon(pts,k*6.4,3.2,.151,0xcbaf88);
      lineTrees(pts,12*k,9,1.1);lineTrees(pts,22*k,11,1.23)
     }
     run(pts,(x,y,u,v)=>{
@@ -7095,20 +7280,38 @@ function make(site,room=null){
      }
     })
    }
-   const section=v=>{
+   const section=(v,point=(x,h)=>P.p(x,v,h))=>{
     const l=bank(-1,v),r=bank(1,v),a=pathX(-1,v),b=pathX(1,v);
     return [[a-23,.086],[a-2.12,.126],[a-1.83,.188],[a-1.7,.208],[a+1.7,.208],[a+1.83,.188],[a+2.12,.134],
-      [l-.65,.272+.102*sin(v*.4)],[l+.13,.074],[l-.12,.121],[r+.12,.121],[r-.13,.081],[r+.77,.295+.091*cos(.72*v)],
-      [b-2.02,.133],[b-1.64,.198],[b+1.64,.198],[b+2.08,.132],[b+23,.082]].map(([x,h])=>P.p(x,v,h))
+      [l-.65,.272+.102*sin(v*.4)],[l+.13,.074],[l-.12,.121],[r+.12,.121],[r-.13,.094],[r+.77,.295+.091*cos(.72*v)],
+      [b-2.02,.133],[b-1.64,.198],[b+1.64,.198],[b+2.08,.132],[b+23,.082]].map(([x,h])=>point(x,h))
    };
    let prev=section(-70);
    const shades=[0x859051,0x957952,0x99815e,0xd2b793,0xab855e,0x8d714c,0x8e753d,0x977e55,0x887557,0x547b76,0x897354,0x9a825a,0x929446,0x9f855a,0xd3b68a,0x8e7654,0x7b8d42];
-   for(let i=1;i<=224;i++){
-    const v=-70+i*.625,pts=section(v);
-    for(let j=0;j<pts.length-1;j++){
-     const color=shades[j],draw=()=>quad(prev[j],prev[j+1],pts[j+1],pts[j],color);
+   const connectBank=(from,to)=>{
+    for(let j=0;j<from.length-1;j++){
+     const draw=()=>quad(from[j],from[j+1],to[j+1],to[j],shades[j]);
      if(j===9)withFinish(5,draw);else draw()
     }
+   };
+   // Sweep the same bank and towpaths through the outlying bends. Begin
+   // with the actual end row of the bridge section, including its heights,
+   // to prevent a terrain crack or a path wedge at either junction.
+   for(let end of [-1,1]){
+    const points=bends[end<0?0:1];
+    const center=new T.CatmullRomCurve3([points[0],P.xy(0,end*80),...points.slice(1)].map(([x,y])=>new T.Vector3(x,y,0)));
+    const len=center.getLength(),count=Math.ceil(len/3.8);
+    let edge=section(end*70);
+    for(let i=1;i<=count;i++){
+     const t=i/count,v=end*(70+len*t),p=center.getPointAt(t),a=center.getTangentAt(t);
+     const next=section(v,(off,h)=>[p.x+a.y*end*off,p.y-a.x*end*off,h]);
+     connectBank(edge,next);
+     edge=next
+    }
+   }
+   for(let i=1;i<=224;i++){
+    const v=-70+i*.625,pts=section(v);
+    connectBank(prev,pts);
     prev=pts;
     for(let k of [-1,1]){
      const edge=bank(k,v),out=pathX(k,v)+k*2.27;
@@ -7180,7 +7383,7 @@ function make(site,room=null){
      S.pad(0,0,3.65,2.33,.221,0xc5ae89);S.seat(0,0,.226)
     }
    }
-   trail([P.xy(-5.6,0),[-335,-276],[-310,-252]],3.4,.214);
+   trail([P.xy(-5.6,0),[-335,-276],[-309,-248]],3.4,.214);
    trail([P.xy(5.7,0),[-388,-301],[-439,-304],[-483,-312]],3.4,.216)
   }
 
@@ -7430,6 +7633,11 @@ function make(site,room=null){
    }
   }
 
+  // Short entry drives to the western garages and the adjacent surface lot.
+  for(const points of [
+   [[-391,-46],[-380,-46]], [[-396,11],[-375,11]], [[-317,5],[-298,5]]
+  ])avenue3(points,6.2,.268);
+
   // Check each trunk against the uppermost horizontal surface. This keeps
   // the staggered street planting off roofs, drives and water while retaining
   // trees on narrow planted medians and inside the courtyards.
@@ -7479,10 +7687,10 @@ function make(site,room=null){
   const pearl=0xf7f4f0,hull=0xd8ddeb,shadeBlue=0x64889d,bronze=0xb17658,soil=0xb79c76,walk=0xe6d5bc;
   // The wide view establishes the relative positions of the buildings.
   // Local coordinates are metres. The roof plan and roads are estimates.
-  const paved=[[-538,381],[-538,-314],[-473,-395],[-223,-396],[62,-356],[189,-255],[314,-141],[510,-5],[523,354],[493,386],[415,397],[-538,397]];
+  const paved=[[-538,381],[-541,-310],[-535,-350],[-517,-384],[-490,-396],[-451,-401],[-223,-396],[62,-356],[189,-255],[314,-141],[510,-5],[523,354],[493,386],[415,397],[-538,397]];
   for(let i=0;i<paved.length;i++)tri([0,0,.122],[...paved[i],.122],[...paved[(i+1)%paved.length],.122],soil);
   // Reserve the walking routes and actual building footprints before planting.
-  const buffers=[];
+  const buffers=[],plantedBays=new Set();
   function reserve(x,y,w,d,a=0){
    buffers.push([x,y,w*.5,d*.5,cos(a),sin(a)])
   }
@@ -7496,7 +7704,7 @@ function make(site,room=null){
   // Ribbons through the survey points. Each station shares both curbs,
   // sidewalks and lane markings to keep the bends continuous.
   const tracks=[];
-  function route(nodes,w,street=false,grade=.25,traffic=0){
+  function route(nodes,w,street=false,grade=.244,traffic=0){
    const stations=[],loop=nodes[0][0]===nodes.at(-1)[0]&&nodes[0][1]===nodes.at(-1)[1];
    const point=(i)=>nodes[loop?(i+nodes.length-1)%(nodes.length-1):Math.min(nodes.length-1,Math.max(0,i))];
    for(let i=0;i<nodes.length-1;i++){
@@ -7558,9 +7766,9 @@ function make(site,room=null){
    }
   }
   // Keep planting beds and lane markings clear at the curbs.
-  function inStreet(x,y,r=0){
+  function inStreet(x,y,r=0,paths=false){
    return tracks.some(([u,v,a,l,w])=>{
-    if(w<5||Math.abs(x-u)>l+w+r||Math.abs(y-v)>l+w+r)return false;
+    if((!paths&&w<5)||Math.abs(x-u)>l+w+r||Math.abs(y-v)>l+w+r)return false;
     return Math.abs((x-u)*cos(a)+(y-v)*sin(a))<l+r&&Math.abs((y-v)*cos(a)-(x-u)*sin(a))<w+r
    })
   }
@@ -7569,9 +7777,9 @@ function make(site,room=null){
   route([[221,397],[417,397],[493,390],[515,355],[512,242],[506,104],[503,16],[449,-24],[331,-102],[256,-183],[111,-317],[35,-352],[-215,-391],[-439,-392],[-509,-377],[-530,-305],[-530,-78],[-530,201],[-530,397]],12,true,.224,11);
   route([[-530,397],[-348,397],[-163,397],[10,397],[221,397]],18,true,.217,13);
   route([[-163,182],[-163,178],[-163,160],[-162.6,151],[-160.4,142],[-156,132],[-150,122],[-136,92],[-138,45],[-143,16],[-132,-22],[-113,-68],[-112,-153],[-78,-243],[-62,-302],[-60,-367]],13.6,true,.316,12);
-  route([[-530,-81],[-443,-62],[-337,-30],[-302,3],[-279,22],[-235,46],[-185,54],[-138,43]],8,true,.277,14);
+  route([[-530,-81],[-443,-62],[-337,-30],[-302,3],[-279,22],[-235,46],[-185,54],[-138,43]],8,true,.2817,14);
   route([[-149,121],[-110,115],[-42,103],[52,94],[129,101],[179,108],[273,101],[382,119],[502,106]],8.6,true,.289,11);
-  route([[174,-261],[173,-163],[180,-62],[177,38],[177,121],[185,185],[185,248],[185,334],[183,397]],10.4,true,.297,17);
+  route([[174,-261],[173,-163],[180,-62],[177,38],[177,121],[185,185],[185,248],[185,334],[183,397]],10.4,true,.303,17);
   route([[-530,244],[-446,240],[-377,239],[-288,223],[-163,196]],8.6,true,.278,12);
   route([[-290,226],[-298,171],[-295,114],[-303,47],[-303,-18],[-288,-126],[-290,-258],[-277,-392]],7.5,true,.269,19);
   route([[-163,197],[-106,208],[-51,222],[49,233],[188,239],[288,235],[390,244],[511,246]],7.8,true,.281,18);
@@ -7579,22 +7787,24 @@ function make(site,room=null){
   // and dormitory courts. The last two paths continue into the copper halls.
   for(const p of [
    [[-505,-253],[-387,-255],[-287,-245],[-169,-236],[-93,-211]],
-   [[-279,-175],[-200,-177],[-111,-141]], [[-289,-112],[-202,-113],[-119,-84]],
-   [[-231,-394],[-229,-326],[-201,-306],[-125,-283],[-55,-303],[64,-292],[140,-259]],
+   [[-289,-175],[-200,-177],[-111,-141]], [[-289,-112],[-202,-113],[-119,-84]],
+   [[-231,-388],[-229,-326],[-201,-306],[-125,-283],[-55,-303],[64,-292],[140,-259]],
    [[-114,-222],[16,-208],[126,-201],[169,-174]],
    [[-109,-158],[12,-151],[120,-143],[176,-138]],
    [[-106,-71],[-76,-49],[-49,-73],[-6,-96],[117,-92],[175,-69],[237,-58],[316,-74]],
-   [[-491,-36],[-499,4],[-489,50],[-462,68],[-427,72],[-388,60],[-314,49]],
+   [[-490,-68],[-493,-36],[-499,4],[-489,50],[-462,68],[-427,72],[-388,60],[-305,49]],
    [[-301,5],[-246,6],[-157,6],[-46,3]], [[-303,153],[-261,132],[-216,138],[-160,153]],
    [[-118,107],[-87,158],[-42,179],[4,218],[48,225],[132,204],[182,173]],
-   [[-47,26],[-29,59],[39,55],[140,52],[179,51],[252,41],[377,88],[491,65]],
-   [[163,-33],[202,-8],[194,60],[194,113],[264,136],[281,179],[298,230]],
-   [[287,101],[353,103],[429,105],[463,164],[450,247],[488,257]],
-   [[-523,317],[-461,312],[-387,312],[-340,313],[-346,368],[-313,399]],
+   [[-47,26],[-29,59],[39,55],[140,52],[177,52],[188,39],[194,22],[230,19],[249,26],[255,45],[321,55],[377,86],[505,66]],
+   [[163,-33],[190,-8],[188,21],[188,77],[194,113],[258,118],[281,179],[298,235]],
+   [[287,101],[353,103],[429,105],[463,164],[450,238],[461,249],[507,246]],
+   [[-523,317],[-461,312],[-387,312],[-340,313],[-346,368],[-342,387.4]],
    [[-119,262],[-106,293],[-45,300],[-18,314],[-15,369],[-16,396]],
    [[152,105],[144,59],[142,28],[163,-19],[143,-87],[52,-101]],
    [[-47,87],[18,76],[63,91],[99,122]], [[186,301],[215,306],[223,257],[361,256],[388,262],[394,375],[506,377]]
   ])route(p,5.7);
+  route([[-260,117],[-260,133]],4.84,false,.352);
+  route([[-415,140],[-438,123],[-461,103],[-482,89],[-499,97],[-521,132],[-516,149]],3.8,false,.321);
   // Roof sections read from ASU's airfield drawing. Each row gives the two
   // eaves in site coordinates (x,y,z) and the rise of the fold between them.
   // The long edges can turn independently, e.g. at the southwest dogleg.
@@ -7635,7 +7845,8 @@ function make(site,room=null){
     const e=above(top,top[2]-hood*.72),f=above(end,end[2]-hood*.72);
     skinPanel(top,end,f,e,pearl);skinPanel(e,f,b,a,0xb0a6a0);
     const start=sill(A,top,.29),stop=sill(B,end,.29);
-    skinPanel(start,stop,b,a,lit?0x9c7d65:shadeBlue,lit?17:14);
+    const strip=lit?.021:.042;
+    skinPanel(lerp3(start,stop,strip),stop,b,lerp3(a,b,strip),lit?0x9c7d65:shadeBlue,lit?17:14);
     const edge=(p,q,h)=>lerp3(p,q,Math.min(1,(h-.29)/(q[2]-.29)));
     if(lit){
      const s=roof(.056+.888*u,.125+.75*v),t=roof(.056+.888*U,.125+.75*V);
@@ -7678,7 +7889,6 @@ function make(site,room=null){
      skinPanel(l,r,edge(stop,b,r[2]),edge(start,a,l[2]),0x8d7866);
      if(side&&i%4===2)azBeam(start,above(l,5.43),.26,0x8e7765)
     }
-    const strip=lit?.021:.042;
     skinPanel(start,lerp3(start,stop,strip),lerp3(a,b,strip),a,i%4===0?0xd1c4b4:0x615b56);
     if(side&&i%3===1){
      const x=lerp3(start,top,.16);
@@ -7883,7 +8093,7 @@ function make(site,room=null){
      b(0,k*11.37,71,.153,h+.31,.945,0xafc4d8,17);
      for(let i=-4;i<=4;i++){
       b(7.57*i,k*16.23,6.77,4.19,h-.22,.11,0xeee3cd,18);
-      b(7.57*i,k*21.36,7.82,.42,h-4.18,3.07,i%3===0?0xbc8560:0xf4ba78,18);
+      b(7.57*i,k*21.36,7.57,.42,h-4.18,3.07,i%3===0?0xbc8560:0xf4ba78,18);
       b(7.57*i,k*22.57,.53,.47,h-4.37,4.37,0x8d745d);
       b(7.57*i,k*22.11,8.39,.172,h-.31,.143,0xffdc8a,11);
       b(7.57*i,k*12.86,.45,.52,h-4.61,4.621,0xe3cfae)
@@ -8174,10 +8384,10 @@ function make(site,room=null){
     }
    }
    for(const k of [-1,1]){
-    const cx=entry+10.52*k,cy=y+31.34+k*.75;
-    withFinish(15,()=>disk(cx,cy,3.48,2.27,.449,.87,0xd8b696,0,0xebd9c0,20));
+    const cx=entry+10.52*k,cy=y+41.88+k*.75;
+    withFinish(15,()=>disk(cx,cy,3.48,2.27,.374,.945,0xd8b696,0,0xebd9c0,20));
     withFinish(6,()=>disk(cx,cy,3.13,1.96,1.316,.077,0x745939,0,0x604836,20));
-    trees.push([cx,cy,3.53,1.24,k*.71,.87,1]);
+    trees.push([cx,cy,3.18,1.24,k*.71,.87,1]);
     for(let i=0;i<14;i++){
      const a=i*tau/14;
      shrub(cx+2.67*cos(a),cy+1.56*sin(a),1.39,1.21,.65+.19*cos(3*a),i%3===1?1:0)
@@ -8291,6 +8501,7 @@ function make(site,room=null){
   }
   // Nine detached wings in each court. Their blank ends face the boulevard,
   // and individual slots between them open to continuous garden walks.
+  const courtWalks=[[[-526,-170]],[[-526,147]]];
   for(let row=0;row<2;row++)for(let i=0;i<9;i++){
    const x=row?-493+15.91*i:-491+19.47*i;
    const y=row?123+10.32*i+4.6*sin(i*pi/8):-210+14.86*i;
@@ -8330,8 +8541,12 @@ function make(site,room=null){
    panel(-3.22,3.22,3.5,3.62,0xffd8a7,18,.13);
    for(let k of [-1,1])panel(k*.18-.035,k*.18+.035,.91,1.69,0xd5caaa,7,.15);
    const [s,t]=P(-w*.633,0);
-   flat(s,t,w*.285,d*.306,walk,a,.311)
+   flat(s,t,w*.285,d*.306,walk,a,.311);
+   courtWalks[row].push(P(-w*.715,0).slice(0,2))
   }
+  courtWalks[0].push([-299,-57]);
+  courtWalks[1].push([-373,237]);
+  for(const p of courtWalks)route(p,3.4,false,.305);
   // Two pairs of bars at the southeast boundary. Their long axes point
   // toward the boulevard. In each pair one slab is set slightly higher.
   for(const [x,y,w,d,z] of [[254,324,105,52,13.5],[307,317,116,38,14.9],[419,325,106,48,14.4],[472,314,111,37,15.9]]){
@@ -8355,7 +8570,12 @@ function make(site,room=null){
    for(let l=-4;l<5;l++)local(w*l*.1,0,.117,d-.5,z-.02,.019,0xd1d2d1,9)
   }
   for(const q of [[-457,-316,96,73],[-351,-312,76,83],[219,48,53,46],[222,163,53,77]]){
-   parking(...q);reserve(...q)
+   parking(...q);reserve(...q);
+   // A single apron joins each unoccupied aisle to the adjacent road.
+   const [x,y,w,d]=q,edge=x===-351?x+w/2:x-w/2;
+   const road=x===-457?-528:x===-351?-285:x===219?180:186;
+   const t=y-d/2+15;
+   route([[road,t],[edge+Math.sign(edge-road)*2,t]],5.93,true,.2657)
   }
   reserve(-430,3,124,99);
   reserve(-229,6,75,76);reserve(-163,293,39,255);reserve(-163,336,171,86);
@@ -8379,7 +8599,7 @@ function make(site,room=null){
     if(inStreet(X,Y,s+.14)||!outside(X,Y,s))continue;
     const c=arid?[0x8a924d,0x91965d,0xa08d68,0x85664e]:[0x475835,0x607943,0x6c8048,0x858b5c];
     dome(X,Y,s,s*.78,s*(.38+rnd()*.52),c[i%4],a,.15,6,2);
-    if(i%8===0)tree(X,Y,.28+rnd()*.45)
+    if(i%8===0)tree(X+s+1.1,Y,.28+rnd()*.45)
    }
   }
   // A translucent-looking shelter with fins, shade slats and narrow tube supports.
@@ -8401,6 +8621,8 @@ function make(site,room=null){
   // Tower plaza. Three tensile shade structures lift the inner corners toward the crown.
   for(let a of [-2.17,-.13,.411]){
    const t=(v,s,z)=>axis(X,Y,39+s*16,v,a,z);
+   const [tx,ty]=t(0,.5);
+   reserve(tx,ty,18,27,a);
    const cloth=(u,v)=>t(u*(9+v*5),v,5.3+3.8*u*u+5*(1-v)+1.5*u*(v-.5));
    for(let i=0;i<16;i++)for(let j=0;j<6;j++){
     let u=i/8-1,v=j/6;
@@ -8413,7 +8635,7 @@ function make(site,room=null){
   }
   // Modular drop-off stops and waiting areas with shallow cantilevers.
   for(let [x,y,a] of [[-54.4,-19,1.57],[37,62,0],[-130,11,.997],[-290,13,1.54],[145,271,.18]]){
-   flat(x,y,23,10,walk,a,.34);shelter(x,y,17,6.8,a);
+   flat(x,y,23,10,walk,a,.369);shelter(x,y,17,6.8,a);
    for(let k of [-1,1]){
     let [X,Y]=axis(x,y,4*k,0,a);seat(X,Y,a);
     let [m,n]=axis(x,y,10*k,2,a);
@@ -8536,7 +8758,7 @@ function make(site,room=null){
    }
    for(let j=0;j<52;j++){
     const v=6+j*.096,u=(rnd()-.5)*4.6;
-    if(v<8.78||Math.abs(u)<1.72)shrub(ax+u,416-v,.387,.53+rnd()*.8,.51+rnd()*.48,[0,0,1,3][j%4])
+    if(v<8.78)shrub(ax+u,416-v,.387,.53+rnd()*.8,.51+rnd()*.48,[0,0,1,3][j%4])
    }
    // Curved, glazed volumes flanking the entrance. A continuous copper roof
    // sweeps down as it reaches the drop-off. Each horizontal seam follows it.
@@ -8710,7 +8932,7 @@ function make(site,room=null){
    // Desert planting pockets interspersed with the concrete paving.
    for(let k of [-1,1]){
     for(let j=0;j<23;j++){
-     const u=(17.2+8.1*rnd())*k, v=30+j*7.83;
+     const u=(17.2+8.1*rnd())*k, v=34+j*7.65;
      withFinish(6,()=>disk(ax+u,416-v,4.17,3.08,.342,.097,0xb2936e));
      for(let n=0;n<39;n++){
        const t=tau*rnd(),r=Math.sqrt(rnd());
@@ -8744,7 +8966,7 @@ function make(site,room=null){
    for(let i=trees.length-1;i>=0;i--){
      const [x,y]=trees[i];
      // Preserve the two planted wells at the dome entrance.
-     if(x>-452&&x<-429&&y>33&&y<36)continue;
+     if(x>-452&&x<-429&&y>43&&y<47)continue;
      if((x>-306&&x<-206&&y>-4&&y<137)||
         (x>-493&&x<-350&&y>-24&&y<154)||
         (x>-238&&x<-87&&y>223))trees.splice(i,1)
@@ -8756,7 +8978,7 @@ function make(site,room=null){
      const [x,y]=pave(k,t);return [x+lift,y,z]
    }
    function ribbon(k,distance,side,width,z,hue,mat){
-    for(let i=-14;i<distance;i+=2){
+    for(let i=k?-9:-14;i<distance;i+=2){
      let hi=Math.min(distance,i+2);
      const u=(t,j)=>anchor(k,t,side(t)+j*width*.5,z);
      withFinish(mat,()=>quad(u(i,1),u(hi,1),u(hi,-1),u(i,-1),hue))
@@ -8782,7 +9004,12 @@ function make(site,room=null){
    };
    for(const k of [0,1]){
     const end=k?87:106,lane=t=>k?9.13+4.5*sin(.022*t):5.44+1.84*sin(.063*t)+.027*t;
-    ribbon(k,end,()=>0,34,.293,0xc5ab8a,6);
+    ribbon(k,end,()=>0,34,.213,0xc5ab8a,6);
+    if(k){
+      const [x,y]=anchor(k,-8,lane(-8));
+      withFinish(15,()=>disk(x,y,6.53,6.53,.247,.081,0xecdbc3,0,0xecdbc3,28));
+      withFinish(4,()=>disk(x,y,6.12,6.12,.329,.024,0x626267,0,0x626267,28))
+    }
     ribbon(k,end,()=>0,5.16,.349,0xc19779,15);
     ribbon(k,end,()=>0,4.87,.362,k?0xc6b4a9:0xd8bdb0,3);
     ribbon(k,end,lane,k?6.62:3.73,.342,0xecdbc3,15);
@@ -8810,14 +9037,17 @@ function make(site,room=null){
      const color=rnd(),type=color>.93?2:color>.715?1:color>.575?3:0;
      const v=.396+rnd()*1.12;
      const w=type===2?v*.69:v,h=type===2?v*1.05:type===1?v*.67:v*(.47+rnd()*.28);
-     shrub(x,y,.295,w,h,type)
+     if(!inStreet(x,y,w*.33,true)&&
+        !((x-X)**2/42**2+(y-Y)**2/38**2<1)&&
+        !(k&&Math.hypot(x+406.3,y-142)<6.68))shrub(x,y,.209,w,h,type)
     }
     for(let j=0;j<23;j++){
      const t=2.93+j*4.32;
      if(t>end-3)break;
      const u=j%2===0?-(8.5+9.3*rnd()):lane(t)+(k?9.4:11.6)+rnd()*5.2;
      const [x,y]=anchor(k,t,u),r=1.84+rnd()*1.89;
-     if(k&&x<-419&&t>31&&t<81)continue;
+     if((k&&x<-419&&t>31&&t<81)||inStreet(x,y,.71*r,true)||
+        ((x-X)**2/42**2+(y-Y)**2/38**2<1))continue;
      if(j%5===2&&t>30)cactus(x,y,r,.282);
      else{
       trees.push([x,y,r,.898+.24*rnd(),rnd()*tau,.79+rnd()*.21,1]);
@@ -8827,6 +9057,7 @@ function make(site,room=null){
     }
     for(let t=k?6.64:9.3;t<end-3;t+=10.94){
      const [x,y]=anchor(k,t,2.617);
+     if(inStreet(x,y,.3,true)||(k&&Math.abs(t-67.6)<6.1))continue;
      withFinish(7,()=>{
       disk(x,y,.072,.072,.29,.88,0x706563,0,0x6c5145,10);
       disk(x,y,.09,.09,1.133,.069,0x5d4b44,0,0x604f45,10)
@@ -8839,6 +9070,11 @@ function make(site,room=null){
      seat(u,v,-pi/2)
     }
     if(k){
+     // Carry the curving east-west walk through the service drive.
+     const [u,v]=anchor(1,67.6,lane(67.6));
+     withFinish(9,()=>{
+      for(let j=-3;j<=3;j++)flat(u+j*.86,v-j*.26,.39,4.76,0xe9dfce,-.061,.374)
+     });
      let t=13.91;
      motorcar(...anchor(k,t,lane(t)-1.27,.361),pi+.14,0xe8e1d7,true);
      motorcar(...anchor(k,46,lane(46)+1.42,.361),.09,0x5b606b)
@@ -9027,7 +9263,7 @@ function make(site,room=null){
     [-79,-41,3.32,1.17],[-111,-10,4.33,.811],[-111,9,5.81,1.04],[-98,-2,4.26,.93],[-98,-15,3.74,1.13],
     [-130,8,4.91,.935],[-148,-15,6.91,.92],[-157,0,6.13,.84],[-163,18,4.71,.81],[-163,32,4.72,.86]
    ]){
-    disk(x,y,r*1.52,r*1.14,.182,0,0x827954,.4,0x7c804a,11);
+    withFinish(2,()=>disk(x,y,r*1.52,r*1.14,.182,0,0x827954,.4,0x7c804a,11));
     trees.push([x,y,r,scale,rnd()*tau,.83+.163*rnd(),1]);
     for(let k=0;k<21;k++){
      const t=k*tau/21,f=2+rnd()*4.19;
@@ -9065,6 +9301,7 @@ function make(site,room=null){
     const [x,y]=geo(u,v);
     const hue=[0xe2ded5,0xcccac6,0xbac1c2,0xe3ded6,0xc2c0bb][(u+v)%5];
     const W=w*unit,D=d*unit;
+    reserve(x,y,W+2,D+2,a);
     const P=(l,m,z)=>axis(x,y,l,m,a,z);
     const box=(l,m,w,d,z,h,c,k=7)=>{
      const [X,Y]=P(l,m,z);
@@ -9250,6 +9487,7 @@ function make(site,room=null){
     const [x,y]=geo(u,v),m=(i+j)%4;
     const col=[0xc3a98c,0xb4997e,0xa8937a,0xc8b79c][m];
     const a=(rnd()-.5)*.536;
+    reserve(x,y,20.35,17.24,a);
     withFinish(15,()=>slab(x,y,18.3,15.4,.065,5.72,col,a));
     withFinish(7,()=>slab(x,y,19.8,16.8,5.715,.64,col,a));
     for(let k=0;k<5;k++)tree(x+(rnd()-.5)*37,y+(rnd()>.5?1:-1)*(11+12*rnd()),.74+rnd()*.93)
@@ -9262,6 +9500,7 @@ function make(site,room=null){
   // low roofs sit between the academic precinct and the apron.
   {
    function island(x,y,w,d,a){
+    reserve(x,y,w,d,a);
     const p=(u,v,z)=>axis(x,y,u,v,a,z);
     withFinish(4,()=>flat(x,y,w,d,0x615f62,a,.139));
     const shades=[0xc2c1c5,0x324359,0x535865,0x70828f,0xe2e2e2,0xab7668,0x5f7171];
@@ -9274,7 +9513,10 @@ function make(site,room=null){
       const U=(j+.5-n*.5)*3.51;
       const [xx,yy]=p(U,lane);
       if(j%12===0){
-       tree(xx,yy,.7+.34*rnd()); continue
+       withFinish(2,()=>disk(xx,yy,1.34,2.56,.138,.073,0xb6a28e,a,0x8a915d,12));
+       tree(xx,yy,.7+.34*rnd());
+       plantedBays.add(trees.at(-1));
+       continue
       }
       if(j%2===0)withFinish(9,()=>flat(xx,yy,.16,10.4,0xbdb3a6,a,.159));
       if(rnd()<.355)continue;
@@ -9301,6 +9543,7 @@ function make(site,room=null){
     [449,-452,76,32,8,.691],[-652,28,132,34,11,.054],[-612,370,91,28,9,.102],
     [-769,193,64,22,9,1.62],[414,-156,87,44,8.8,.691],[-612,-410,88,26,9,0]
    ]){
+    reserve(x,y,w+2,d+1,a);
     withFinish(15,()=>slab(x,y,w,d,.09,h,0xab998a,a));
     withFinish(7,()=>slab(x,y,w+2,d+1,h,.86,0xc0bdb6,a));
     for(let j=0;j<Math.floor(h/4.01);j++){
@@ -9371,9 +9614,21 @@ function make(site,room=null){
     trees.push([x,y,r,h,rot,.87,1]);
     lampPool(x,y,3.24,1)
    }
+   for(let i=gardens.length-1;i>=0;i--){
+    const [x,y,z,r]=gardens[i];
+    if(z<.21&&inStreet(x,y,r*.28,true))gardens.splice(i,1)
+   }
    for(let i=trees.length-1;i>=0;i--){
-    const [x,y]=trees[i];
-    if(x>-282&&x<-256&&y<22&&y>-110)trees.splice(i,1);
+    const [x,y,r]=trees[i];
+    // The outer airfield and its access roads are added after initial
+    // planting. Clear the completed footprints and keep raised tree wells.
+    const periphery=x< -518||x>493||y< -372||y>402||x>170&&y<0;
+    if(plantedBays.has(trees[i]))continue;
+    if(inStreet(x,y,Math.max(.5,r*.39),true)||
+       ((x-X)**2/42**2+(y-Y)**2/38**2<1)||
+       (x>133&&x<157&&y>265&&y<277)||
+       (periphery&&!outside(x,y,r*.52))||
+       (x>-282&&x<-256&&y<22&&y>-110))trees.splice(i,1);
     else if(x>-253&&x<-229&&y>19&&y<78&&Math.abs(x+229+.28*(y-6))<4.7)trees.splice(i,1)
    }
   }
@@ -9425,13 +9680,13 @@ function make(site,room=null){
     d-=span
    }
   }
-  const pavedPaths=[];
+  const pavedPaths=[],buildings=[];
   function highway(points,w=14,planting=0,smooth=1){
    const path=curve(points,smooth);
    pavedPaths.push([path,w]);
    stripe(path,w+6.4,shoulder,.19);
    stripe(path,w,0x696866,.208);
-   if(w>=12)stripe(path,w>24?3.1:.55,w>24?0xa29b70:0xe0c79a,.223);
+   if(w>=12)stripe(path,w>24?3.1:.55,w>24?0xa29b70:0xe0c79a,w>24?.226:.215);
    if(w>20)for(const k of [-1,1])stripe(path,.61,0xe7d8c9,.239,k*(w*.5-.9));
    if(planting)along(path,planting,(p,a,i)=>{
     for(const k of [-1,1]){
@@ -9595,13 +9850,20 @@ function make(site,room=null){
   // the side streets, including the small cul-de-sacs at the west edge.
   patch([[117,772],[352,526],[471,540],[637,546],[529,584],[401,624],[227,711],[133,790]],0x887e49,.112);
   const homeColors=[0xa25735,0xce8260,0x986846,0x835344,0xc79571,0x9e5036,0xa5987b];
+  const collectors=[[[397,533],[376,561],[351,629]],[[457,540],[444,605]],[[545,543],[539,572]],[[264,698],[289,634]],[[337,672],[347,627]]].map(p=>highway(p,9.9));
   function neighborhood(points,sides=[-1,1]){
    const path=highway(points,8.7,0,1);
-   along(path,28,(p,a,i)=>{
+   along(path,25.3,(p,a,i)=>{
     for(const k of sides){
      const [x,y]=axis(...p,0,k*(17+rnd()*2),a);
-     const w=15+7*rnd(),d=12+rnd()*4,z=4.5+rnd()*2.2;
-     flat(x,y,26,27,i%3?0x768149:0x958958,a,.143);
+     const w=15+5*rnd(),d=12+rnd()*4,z=4.5+rnd()*2.2;
+     if(collectors.some(route=>route.some(([X,Y],j)=>{
+      if(!j)return false;
+      const [u,v]=route[j-1],dx=X-u,dy=Y-v;
+      const t=Math.min(1,Math.max(0,((x-u)*dx+(y-v)*dy)/(dx*dx+dy*dy)));
+      return Math.hypot(x-u-t*dx,y-v-t*dy)<w*.5+10
+     })))continue;
+     flat(x,y,23.2,24.8,i%3?0x768149:0x958958,a,i%3?.143:.135);
      const [X,Y]=axis(x,y,w*.25,-k*10,a);
      flat(X,Y,4.7,10,0xc7b79b,a,.192);
      slab(x,y,w,d,.196,z,0xe6c19c,a);
@@ -9609,7 +9871,7 @@ function make(site,room=null){
      const l=axis(x,y,-w*.27,0,a,z+3.4),r=axis(x,y,w*.27,0,a,z+3.4);
      const roof=homeColors[Math.floor(rnd()*homeColors.length)];
      quad(n,e,r,l,roof);quad(l,r,s,w0,roof,.76);tri(n,l,w0,roof,.83);tri(e,s,r,roof,.86);
-     tree(...axis(x,y,-11,k*7,a).slice(0,2),.77+rnd()*.64)
+     tree(...axis(x,y,-w*.1,-k*(d*.5+3.3),a).slice(0,2),.55+rnd()*.37)
     }
    })
   }
@@ -9619,12 +9881,12 @@ function make(site,room=null){
    [[274,613],[338,615],[388,614]],[[245,649],[304,648],[343,645]],
    [[224,666],[285,667]],[[208,685],[253,686]],[[187,708],[216,707]],[[161,732],[182,732]],
   ])neighborhood(row);
-  for(const points of [[[397,533],[376,561],[351,624]],[[457,540],[444,605]],[[545,543],[539,572]],[[264,698],[289,634]],[[341,659],[347,628]]])highway(points,9.9);
   for(const [u,v] of [[310,575],[293,593],[274,613],[245,649],[224,666],[208,685]]){
    disk(...ground(u,v),10,10,.221,0,road,0,road,12);disk(...ground(u,v),5.4,5.4,.231,.2,stone,0,0x688345,12)
   }
   for(const lot of [[[171,630],[232,574],[282,581],[241,630]],[[106,682],[150,647],[229,644],[168,704]]])patch(lot,0x777169,.131);
   function remote(u,v,w,d,h,a,c=0xdbc8ae,roof=0xd1cec1){
+   buildings.push([...ground(u,v),w+3,d+3,a]);
    const O=atelier(...ground(u,v),a);
    O.box(0,0,w,d,.2,h,c,roof);
    O.box(0,0,w+.73,d+.73,h+.19,.59,0xb6afa5,roof);
@@ -9643,7 +9905,7 @@ function make(site,room=null){
   // Existing wetlands. The connected lobes, wooded islands, elevated
   // walks and three observation platforms follow the published shoreline.
   const reserve=[[367,519],[534,397],[650,313],[724,240],[805,348],[821,404],[797,470],[730,521],[658,540],[479,535]];
-  patch(reserve,0x7e7f45,.102);
+  withFinish(2,()=>patch(reserve,0x7e7f45,.102));
   const pools=[
    [492,491,40,25,.2],[552,470,49,24,.2],[586,435,45,17,.24],[634,449,61,17,-.12],
    [596,504,48,17,0],[662,486,64,14,.21],[707,510,53,14,-.13],[732,470,44,19,.18],
@@ -9656,11 +9918,17 @@ function make(site,room=null){
     const [x,y]=axis(u,v,rx*r*cos(t),ry*r*sin(t),a);
     return [...ground(x,y),z]
    };
-   for(let j=0;j<46;j++){
-    const t=j*tau/46,s=(j+1)*tau/46;
-    withFinish(5,()=>tri([...ground(u,v),.155],edge(t,1,.155),edge(s,1,.155),0x435f65));
-    quad(edge(t,1,.155),edge(s,1,.155),edge(s,1.15,.171),edge(t,1.15,.171),0x71834f);
-    quad(edge(t,1.15,.171),edge(s,1.15,.171),edge(s,1.27,.122),edge(t,1.27,.122),0x8f874d);
+   // Adjacent lobes overlap. Keep both bands of marsh grass below
+   // the common water level so one pool's rim cannot cut up another.
+   const n=138,level=.186,center=[...ground(u,v),level];
+   for(let j=0;j<n;j++){
+    const t=j*tau/n,s=(j+1)*tau/n;
+    withFinish(5,()=>tri(center,edge(t,1,level),edge(s,1,level),0x435f65));
+    withFinish(2,()=>{
+     quad(edge(t,1,.154),edge(s,1,.154),edge(s,1.13,.148),edge(t,1.13,.148),0x71834f);
+     quad(edge(t,1.13,.148),edge(s,1.13,.148),edge(s,1.27,.119),edge(t,1.27,.119),0x8f874d)
+    });
+    if(j%3)continue;
     for(let m=0;m<2;m++){
      const [x,y]=edge(t,1.09+.38*rnd(),.2);
      tree(x,y,.62+1.12*rnd());
@@ -9668,17 +9936,20 @@ function make(site,room=null){
     }
    }
   }
-  const walks=[];
-  for(const points of [
-   [[782,483],[751,450],[710,425],[667,413],[607,408],[589,387],[627,349],[670,320],[693,320],[738,291],[743,270]],
-   [[743,263],[708,274],[674,293],[689,324],[713,347],[762,395],[747,426],[740,447]],
-   [[828,417],[755,397],[737,377],[717,368],[679,345],[662,337]],
-   [[753,448],[699,419],[626,404],[640,378],[665,367],[718,348],[775,356],[811,351]],
-   [[692,322],[756,317],[781,313]],[[627,392],[659,397],[711,391],[762,376],[774,355]],
-   [[730,326],[698,343],[651,342],[599,371],[607,395],[643,409],[679,422],[709,448]]
-  ]){
-   const route=curve(points,2);walks.push(route);
-   stripe(route,5.6,0x927450,.299);stripe(route,4.74,0xd5b178,.343)
+  // The boardwalk ends land on the smoothed approach curves, not
+  // their control polygons. The north spur reaches the ring road.
+  const walks=[
+   [[786.1,485.4],[751,450],[710,425],[667,413],[607,408],[589,387],[627,349],[670,320],[693,320],[738,291],[743,263]],
+   [[743,263],[708,274],[674,293],[689,324],[713,347],[762,395],[747,426],[742.9,445.7]],
+   [[828,417],[755,397],[737,377],[717,368],[679,345],[663.4,343.1]],
+   [[749.3,450.6],[699,419],[626,404],[640,378],[665,367],[718,348],[775,356],[813,351.2]],
+   [[690,322.8],[756,317],[789,312.6]],[[632,392.8],[659,397],[711,391],[762,376],[774.1,354.4]],
+   [[728.8,319.4],[698,343],[651,342],[599,371],[607,395],[643,409],[679,422],[728.1,436]],
+   [[743,263],[749.3,263.2]]
+  ].map(points=>curve(points,2));
+  for(const route of walks){
+   stripe(route,5.6,0x927450,.299);stripe(route,4.74,0xd5b178,.343);
+   for(const p of [route[0],route.at(-1)])disk(...p,2.37,2.37,.343,0,0xd5b178,0,0xd5b178,14)
   }
   // Break up the desert floor outside the developed parcels with small
   // islands of low scrub. Instances keep the distant vegetation inexpensive.
@@ -9695,7 +9966,7 @@ function make(site,room=null){
    [[742,217],[905,316],[833,382],540,.82],[[744,218],[829,224],[905,307],190,.77],
    [[848,372],[912,319],[822,224],225,.84],[[1138,546],[1076,536],[1154,505],140,.86],
    [[1148,552],[1170,520],[1211,550],138,.67],[[119,850],[231,801],[368,785],115,.72],
-   [[487,758],[996,645],[193,841],225,.71],[[689,327],[603,369],[716,258],175,1.29],
+   [[487,788],[996,666],[193,851],225,.71],[[689,327],[603,369],[716,258],175,1.29],
    [[528,424],[617,388],[708,434],130,1.41],[[391,519],[495,457],[590,532],255,1.21],
    [[572,526],[772,482],[698,529],169,1.17],[[750,342],[799,356],[782,328],130,1.1],
    [[556,574],[615,546],[650,548],96,1.02],[[135,773],[161,765],[234,702],120,1.11]
@@ -9703,7 +9974,7 @@ function make(site,room=null){
   // Clear open water and the timber walks. For the water test invert
   // the same projective transform used to trace each irregular bank.
   const wet=(x,y)=>{
-   if(x> -70||y> -70)return false;
+   if(x>0||y>30)return false;
    const b=-3.02058737-.00164114985*x,d=8.6049085-.00164114985*y;
    const V=(5.80579301*(y+5852.8134)-1.72958571*(x+3749.81161))/(5.80579301*d-1.72958571*b);
    const U=(x+3749.81161-b*V)/5.80579301;
@@ -9711,14 +9982,15 @@ function make(site,room=null){
     if(Math.abs(U-u)>rx*1.44||Math.abs(V-v)>rx*1.44)continue;
     const A=((U-u)*cos(a)+(V-v)*sin(a))/rx,B=(-(U-u)*sin(a)+(V-v)*cos(a))/ry;
     const t=Math.atan2(B,A);
-    if(Math.hypot(A,B)<1+.073*sin(7*t+v)+.061*cos(9*t)+.043*sin(13*t+u))return true
+    if(Math.hypot(A,B)<1.014+.073*sin(7*t+v)+.061*cos(9*t)+.043*sin(13*t+u))return true
    }
    return false
   };
   const platforms=[[757,397],[774,357],[749,425]].map(p=>ground(...p));
-  const pathDist=(x,y)=>{
+  const pathDist=(x,y,skip)=>{
    let dist=Infinity;
    for(const path of walks)for(let i=1;i<path.length;i++){
+    if(path===skip)continue;
     const [a,b]=path[i-1],[c,d]=path[i];
     if(x<Math.min(a,c)-9||x>Math.max(a,c)+9||y<Math.min(b,d)-9||y>Math.max(b,d)+9)continue;
     const dx=c-a,dy=d-b;
@@ -9729,14 +10001,14 @@ function make(site,room=null){
   };
   for(const group of [trees,gardens])for(let i=group.length-1;i>=0;i--){
    const [x,y]=group[i];
-   if(x> -70||y> -70)continue;
+   if(x>0||y>30)continue;
    if(wet(x,y)||pathDist(x,y)<4.44||platforms.some(p=>length(p,[x,y])<18.37))group.splice(i,1)
   }
   // Short timber posts and double guard rails along the over-water runs.
   for(const path of walks){
    let prev;
    along(path,5.78,(p,a)=>{
-    if(!wet(...p)||platforms.some(q=>length(p,q)<16.5)){prev=null;return}
+    if(!wet(...p)||pathDist(...p,path)<6.6||platforms.some(q=>length(p,q)<16.5)){prev=null;return}
     const corners=[-1,1].map(k=>axis(...p,0,k*2.44,a).slice(0,2));
     for(let j=0;j<2;j++){
      const [x,y]=corners[j];
@@ -9755,12 +10027,12 @@ function make(site,room=null){
    for(let i=0;i<40;i++){
     const a=tau*i/40,b=tau*(i+1)/40;
     const p=(t,r,z)=>[x+r*cos(t),y+r*sin(t),z];
-    if(pathDist(...p((a+b)*.5,16.5,.4))<4.3){
+    if(pathDist(...p((a+b)*.5,16.5))<4.3){
      quad(p(a,16,.68),p(b,16,.68),p(b,20,.35),p(a,20,.35),0xc39a69);
      continue
     }
     const u=p(a,16.6,.64);
-    slab(u[0],u[1],.24,.24,.63,1.16,0x5d5142,a);
+    slab(u[0],u[1],.24,.24,.63,1.19,0x5d5142,a);
     for(let z of [1.1,1.64]){
      quad(p(a,16.6,z),p(b,16.6,z),p(b,16.6,z+.15),p(a,16.6,z+.15),0x705239);
      quad(p(a,16.49,z+.15),p(b,16.49,z+.15),p(b,16.72,z+.15),p(a,16.72,z+.15),0x91704e)
@@ -9923,9 +10195,10 @@ function make(site,room=null){
   // A pair of eaves for each individual roof, read from the day
   // aerial. The folded spine can also curve in plan. Trace the actual
   // inside edges of the concave wings rather than mirroring the outside.
-  const buildings=[[...stadiumCenter,233,275,stadiumAngle],[...practice,90,144,track],
+  buildings.push([...stadiumCenter,233,275,stadiumAngle],[...practice,90,144,track],
      [...ground(1044,465),150,166,.035],[165,-120,134,58,.6],
-     [302,62,147,76,.62],[-264,107,331,65,.056]];
+     [302,62,147,76,.62],[-264,107,331,65,.056],
+     [...ground(634,571),22,53,-.085],[...ground(856,403),65,39,.23]);
   function blade(f,north,south,peak=4,crease=0,n=13){
    const h=f*4.72+1.5;
    const eave=(line,t)=>{
@@ -9972,8 +10245,8 @@ function make(site,room=null){
      if(l<f)quad(level(step,z+.66),level(tip,z+.66),level(q,z+.66),level(a,z+.66),stone)
     }
     if(length(a,q)>1){
-     const p=between(a,q,Math.min(.24,.35/length(a,q)));
-     quad(level(a,.23),level(p,.23),level(p,h-1),level(a,h-1),0x997655)
+     const l=between(a,step,.10),p=between(l,between(q,tip,.10),Math.min(.24,.35/length(a,q)));
+     quad(level(l,.23),level(p,.23),level(p,h-1),level(l,h-1),0x997655)
     }
    }
    const start=plan(0,.5),end=plan(1,.5),angle=tangent(start,end);
@@ -10026,7 +10299,10 @@ function make(site,room=null){
   highway([[891,498],[923,472],[932,479]],8);
   highway([[963,537],[982,531],[1025,534]],8);
   highway([[1043,512],[1089,508],[1079,544],[1048,552]],8);
-  for(let [u,v,a] of [[810,500,-.39],[934,375,.31],[983,433,.18],[970,500,.24],[1018,497,.45],[998,550,.35],[903,485,-.7]])parking(...ground(u,v),46,16,a);
+  for(let [u,v,a] of [[810,500,-.39],[934,375,.31],[983,433,.18],[970,500,.24],[1018,497,.45],[998,550,.35],[903,485,-.7]]){
+   parking(...ground(u,v),46,16,a);
+   buildings.push([...ground(u,v),50,20,a])
+  }
   // Parade lawn, reviewing stand and planted perimeter.
   const parade=atelier(...ground(926,516),-.113);
   parade.pad(0,0,173,91,.272,0xc2ae93);
@@ -10034,6 +10310,7 @@ function make(site,room=null){
   for(let j=-4;j<=4;j++)parade.pad(j*16,0,7.9,69,.296,0x778346);
   for(let k of [-1,1]){
    parade.box(0,k*37,157,1.45,.29,.31,0xe5d7bd);
+   withFinish(2,()=>parade.pad(0,k*43,165,4,.312,0x7e8548));
    for(let i=-4;i<=4;i++)tree(...parade.xy(i*19,k*43),.67+rnd()*.51)
   }
   for(let j=0;j<5;j++)parade.box(80+j*1.22,0,1.39,43,.29,.49+j*.39,0xb5a38b);
@@ -10253,24 +10530,6 @@ function make(site,room=null){
    mesh.frustumCulled=false;mesh.renderOrder=6;
    model.add(mesh)
   };
-  // Keep trees out of roadways, courtyards and glazed lobbies.
-  for(let j=trees.length-1;j>=0;j--){
-   const [x,y]=trees[j];
-   const underRoof=buildings.some(([X,Y,w,d,a])=>{
-    if(Math.abs(x-X)+Math.abs(y-Y)>w+d)return false;
-    const [u,v]=axis(0,0,x-X,y-Y,-a);
-    return Math.abs(u)<w*.51&&Math.abs(v)<d*.51
-   });
-   const onRoad=pavedPaths.some(([route,w])=>{
-    for(let i=1;i<route.length;i++){
-     const [X,Y]=route[i-1],dx=route[i][0]-X,dy=route[i][1]-Y;
-     const t=((x-X)*dx+(y-Y)*dy)/(dx*dx+dy*dy);
-     if(t>0&&t<1&&Math.abs((x-X)*dy-(y-Y)*dx)<Math.sqrt(dx*dx+dy*dy)*w*.49)return true
-    }
-    return false
-   });
-   if(underRoof||onRoad)trees.splice(j,1)
-  }
   // On the ground print the projecting west end shelters a glazed
   // rotunda. The eave descends into the garden while the second, much
   // longer wing continues towards the parade field in the aerial.
@@ -10428,7 +10687,8 @@ function make(site,room=null){
    }
    for(let j=0;j<20;j++){
     const u=k*(27+rnd()*19),v=34+rnd()*55;
-    L.bush(u,v,.58+rnd(),.36,j%2)
+    const size=.58+rnd();
+    if(v<63||v>80)L.bush(u,v,size,.36,j%2)
    }
 
   }
@@ -10453,6 +10713,26 @@ function make(site,room=null){
   // one has an overhanging point at each end and a rounded glass bay
   // at the intersection with the student promenade.
   blade(3,[[809,615],[848,609],[889,607],[927,622],[960,642]],[[809,615],[844,628],[862,655],[911,647],[960,642]],5.5,.16);
+  // Keep plants out of roadways, courtyards and glazed lobbies.
+  const roundabout=ground(758,544);
+  for(const group of [trees,gardens])for(let j=group.length-1;j>=0;j--){
+   const [x,y]=group[j];
+   const underRoof=buildings.some(([X,Y,w,d,a])=>{
+    if(Math.abs(x-X)+Math.abs(y-Y)>w+d)return false;
+    const [u,v]=axis(0,0,x-X,y-Y,-a);
+    return Math.abs(u)<w*.51&&Math.abs(v)<d*.51
+   });
+   const onRoad=pavedPaths.some(([route,w])=>{
+    for(let i=1;i<route.length;i++){
+     const [X,Y]=route[i-1],dx=route[i][0]-X,dy=route[i][1]-Y;
+     const t=Math.min(1,Math.max(0,((x-X)*dx+(y-Y)*dy)/(dx*dx+dy*dy)));
+     const offset=Math.hypot(x-X-t*dx,y-Y-t*dy);
+     if(offset<w*.5+.68&&!(route===entry&&offset<1.4))return true
+    }
+    return false
+   });
+   if(underRoof||onRoad||length([x,y],roundabout)<25)group.splice(j,1)
+  }
   const schoolAngle=.674+pi/2;
   const S=atelier(162,-145,schoolAngle-pi/2);
   const academic=[
@@ -10521,7 +10801,10 @@ function make(site,room=null){
    if(i>-3){
     S.bed(i*11,48,10.88,7.8,41,.335);
     S.bed(i*11,35,10.78,4.32,37,.329);
-    if(i===1||i===3)tree(...S.xy(i*11,65),.43+.19*rnd());
+    if(i===1||i===3){
+     withFinish(2,()=>S.pad(i*11,57.3,4.8,4.1,.349,0x8e824c));
+     tree(...S.xy(i*11,57.3),.43+.19*rnd())
+    }
     S.fixture(i*11,32,1.08,.3)
    }
    if(i===-1||i===0||i===1)S.doors(i*11,17.51+.19*i*11,4,.29,3.26)
@@ -10618,6 +10901,7 @@ function make(site,room=null){
   for(let u of [-47,-30,-9,16,37,51]){
    const v=34.82;
    S.box(u,v,4.8,1.63,.34,.45,0xb29c83,0xdfcfb8);
+   withFinish(6,()=>S.pad(u,v,4.44,1.35,.808,0x92724c));
    S.seat(u,v+.84,.36,3.91);
    for(let j=0;j<12;j++)S.bush(u+4*rnd()-2,v,.55,.79,j%3);
    if(u===-47||u===-9)tree(...S.xy(u-.76,v-.17),.47)
@@ -10733,7 +11017,8 @@ function make(site,room=null){
     const a=j/15,b=(j+1)/15;
     quad(pier(-1,a),pier(-1,b),pier(1,b),pier(1,a),0xe2dbcf);
     for(const k of [-1,1]){
-     quad(pier(k,a),pier(k,b),pier(k,b,-2.33),pier(k,a,-2.33),0x9f8769);
+     // Inset the bronze reveal between two panels without a backing face.
+     for(const [u,v] of [[.04,-.38],[-.5,-2.33]])quad(pier(k,a,u),pier(k,b,u),pier(k,b,v),pier(k,a,v),0x9f8769);
      quad(pier(k,a,-.38),pier(k,b,-.38),pier(k,b,-.5),pier(k,a,-.5),0xf7d185)
     }
    }
@@ -10758,7 +11043,7 @@ function make(site,room=null){
   for(let k of [-1,1]){
    for(let i=0;i<7;i++){
     let u=k*(14+i*7.7),v=19+6.21*(i%3)+4.86*sin(i*2)+(i>=2?10:0);
-    disk(...R.xy(u,v),4.25,3.56,.269,.67,0xcdbb99,0,0x82824e,34);
+    withFinish(2,()=>disk(...R.xy(u,v),4.25,3.56,.269,.67,0xcdbb99,0,0x82824e,34));
     tree(...R.xy(u,v),.41+.26*rnd());
     for(let l=0;l<37;l++)R.bush(u+6.2*rnd()-3.1,v+3.3*rnd()-1.6,.59,.94,l%6===0?2:0);
 
@@ -10772,10 +11057,11 @@ function make(site,room=null){
   }
   R.box(-15,64.23,43,8.09,.27,2.86,0xcdbca3);
   for(let k of [-1,1]){
+   withFinish(2,()=>disk(...R.xy(-15+24*k,49),2.21,2.21,.34,0,0x796448,0,0x796448,16));
    tree(...R.xy(-15+24*k,49),1.04);
 
    for(let j=0;j<6;j++){
-    const x=-48+k*(22+j*6.1),v=34+2*rnd();
+    const x=k*(42+j*5.5),v=43+2*rnd();
     if(j%3===2)tree(...R.xy(x,v),.32+.12*rnd());
     R.bed(x,v,4.21,3.18,37,.296)
    }
@@ -10842,7 +11128,7 @@ function make(site,room=null){
    L.box(-71,v+27,37,3.63,.334,.009,0x788743)
   }
   for(let [u,v,r] of [[-29,31,.88],[-27,40,.93],[-24,47,.76],[32,44,.85],[48,44,1.01],[53,66,.65]]){
-   disk(...L.xy(u,v),3.1,2.8,.28,.33,0xbeaa86,0,0x796448,18);
+   withFinish(2,()=>disk(...L.xy(u,v),3.1,2.8,.28,.33,0xbeaa86,0,0x796448,18));
    tree(...L.xy(u,v),r);
    for(let i=0;i<20;i++)L.bush(u+rnd()*4.73-2.38,v+rnd()*3.54-1.8,.49,.59,i%3)
   }
@@ -11026,12 +11312,15 @@ function make(site,room=null){
   // Crosswalk at the rear of the terrace and curved circulation walks
   // from the research forecourt to the outer ring.
   for(let k of [-1,1]){
-   const path=[[14*k,17.5],[20*k,29],[44*k,34],[60*k,35],[71*k,29],[80*k,4],[76*k,-37]].map(([x,y])=>R.xy(x,y));
+   const path=[[7*k,11],[18*k,13],[37*k,18],[53*k,21],[64*k,21],[80*k,4],[73*k,-37]].map(([x,y])=>R.xy(x,y));
    stripe(path,5.79,0xbca88c,.28);
    stripe(path,.38,0xe2d1b9,.289,2.49*k);
    for(let j=0;j<16;j++){
     let u=k*(68+2.6*rnd()),v=-30+j*5.1;
-    if(j%4===1)tree(...R.xy(u,v),1.06+.35*rnd());
+    if(j%4===1){
+     withFinish(2,()=>disk(...R.xy(u,v),2.25,2.25,.36,0,0x796448,0,0x796448,16));
+     tree(...R.xy(u,v),1.06+.35*rnd())
+    }
     R.bush(u,v,.84+.76*rnd(),.34,j%3)
    }
   }
@@ -11073,21 +11362,25 @@ function make(site,room=null){
   const row=(x,y,u,v,n=15,sz=1)=>{
    for(let j=0;j<=n;j++)tree(...at(x+(u-x)*j/n,y+(v-y)*j/n),sz*(.87+rnd()*.31))
   };
-  const face=0xeee3d2;
+  const face=0xeee3d2,TC=atelier(X,Y),steel=0xb5c1c9,frame=0x414653;
   flat(...at(-37,-3),1080,1220,grass,0,.074);
   flat(...at(0,362),319,327,0x678143,0,.096);
   flat(...at(141,755),718,323,0x7d8351,0,.07);
   for(let x of [-582,510])path(x,-634,x,x===510?949:654,18);
-  path(-578,-628,510,-628,16);path(-578,-374,510,-374,10);
-  path(-578,-186,512,-186,15);path(-578,167,-354,167,10);
+  path(-580,-628,510,-628,16);path(-578,-374,510,-374,10);
+  path(-578,-186,512,-186,15);
   path(-217,557,510,557,12);path(-219,906,514,906,14);
   path(-18,-625,-18,-151,20);path(18,-625,18,-151,20);
-  path(-217,557,-217,914,13);
-  for(const [x,y,u,v] of [[-351,167,-255,262],[-255,262,-221,398],[-221,398,-221,569],[-582,375,-415,375],[-415,375,-255,262]])path(x,y,u,v,14);
-  for(const [x,y,u,v,n] of [[-570,-605,-570,623,72],[485,-601,485,871,90],[2,-604,2,-179,30],[-350,-340,-350,131,23],[-576,-197,493,-197,59],[-210,549,490,549,39],[-178,183,344,183,31],[373,-182,373,547,47],[457,-147,457,540,46]])row(x,y,u,v,n,1.17);
+  path(-217,557,-217,908,13);
+  // Use one joined section through each bend. Separate rectangular strips
+  // left triangular holes in both curbs at the office and school entrances.
+  street([[-582,167],[-411,167],[-351,167],[-255,262],[-217,398],[-217,557]],14,.236);
+  street([[-582,375],[-415,375],[-255,262]],14,.236);
+  disk(...at(-255,262),7.1,7.1,.238,0,asphalt);
+  for(const [x,y,u,v,n] of [[-567,-605,-567,623,72],[489,-601,489,871,90],[2,-604,2,-179,30],[-350,-340,-350,131,23],[-576,-199,493,-199,59],[-208,546,490,546,39],[-178,183,344,183,31],[380,-181,380,546,47],[457,-147,457,540,46]])row(x,y,u,v,n,1.17);
   // The two aerials show a central gable and low folded wings around a
   // recessed glass entrance. Use shared roof vertices for each crease.
-  const TC=atelier(X,Y),steel=0xb5c1c9,frame=0x414653;
+
   const blend=(p,q,t,dz=0)=>p.map((v,i)=>v+(q[i]-v)*t+(i===2?dz:0));
   const lift=(p,dz)=>[p[0],p[1],p[2]+dz];
   const world=p=>TC.p(...p);
@@ -11107,7 +11400,7 @@ function make(site,room=null){
    const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
    const panel=(p,q,h,c)=>quad(world(p),world(q),world(lift(q,-h)),world(lift(p,-h)),c);
    const level=(p,z)=>[p[0],p[1],z];
-   withFinish(14,()=>quad(world(level(a,.18)),world(level(b,.18)),world(lift(b,-.63)),world(lift(a,-.63)),0x405e77));
+   withFinish(14,()=>quad(world(level(a,.18)),world(level(b,.18)),world(lift(b,-.71)),world(lift(a,-.71)),0x405e77));
    panel(a,b,.71,frame);
    if(top)crease(a,b,.21,0xc1c5c4);
    for(let j=0;j<n;j++){
@@ -11306,10 +11599,10 @@ function make(site,room=null){
      gate.pad(0,7.68,7.82,15.73,.31,walkway)
     }
    }
-   row(k*46,226,k*136,510,20,1.14);row(k*94,224,k*192,519,20);
-   link(...at(42*k,218),...at(132*k,509),8,walkway,.28);
+   row(k*34,226,k*122,510,20,1.14);row(k*94,224,k*192,519,20);
+   link(...at(42*k,221),...at(133*k,507),8,walkway,.28);
    link(...at(0,395),...at(k*145,514),7,walkway,.31);
-   row(12*k,396,141*k,500,14,.97)
+   row(14*k,394,141*k,498,14,.97)
   }
   link(...at(0,50),...at(0,226),31,walkway,.29);
   for(let k of [-1,1])row(k*21,82,k*23.4,152,6);
@@ -11489,7 +11782,7 @@ function make(site,room=null){
    for(let i=0;i<12;i++)TC.pad(k*3.14,550+i*1.23,5.9,.58,.322,0xe2ddc8);
    for(let j=0;j<4;j++){
     const y=256+83*j;
-    tree(...at(k*(40+(y-230)*.304),y),1.22);
+    tree(...at(k*(39+(y-230)*.304),y),1.22);
     TC.fixture(k*(42+(y-230)*.304),y,4.61,.29)
    }
    TC.beam([k*1.16,55.42,6.94],[k*13,36.21,17.12],.146,0xa49176);
@@ -11535,7 +11828,7 @@ function make(site,room=null){
   signage('SOUTH PAVILION',...TC.p(0,527.72,5.116),10.21,.539,0,0xf5e5c8);
   // Appendix B. The parcel streets are distinct from the outer highways.
   const P=(a,b,w=3.5,z=.257,c=walkway)=>link(...at(...a),...at(...b),w,c,z);
-  const ribbon=(pts,off,w,z,col)=>{
+  function ribbon(pts,off,w,z,col){
    let last;
    for(let i=0;i<pts.length;i++){
     const [x,y]=pts[i],A=pts[Math.max(0,i-1)],B=pts[Math.min(pts.length-1,i+1)];
@@ -11555,7 +11848,7 @@ function make(site,room=null){
    }
   }
   const northStreet=[[-1350,-628],[-582,-628]],himalaya=[[-1018,-877],[-1018,-627],[-1018,-113],[-1005,-40],[-975,29],[-932,85],[-871,131],[-810,155],[-744,167],[-577,167]];
-  street(northStreet,16);street(himalaya,20,.214,3.28);
+  street(northStreet,16);street(himalaya,20,.219,3.28);
   street([[-1363,927],[-570,927],[-286,927],[-214,906]],17,.22);
   street([[510,-628],[545,-618],[580,-592],[606,-548],[621,-483],[621,756],[604,835],[571,889],[510,922],[431,927],[216,926],[42,906]],14,.213);
   for(let k of [-1,1]){
@@ -11574,6 +11867,7 @@ function make(site,room=null){
     TC.pad(13.1*k,y,.17,7,.261,0xdacfb3);
     TC.pad(22.8*k,y,.17,7,.261,0xdacfb3);
     TC.fixture(30.3*k,y,5.6,.222);
+    if(Math.abs(y+374)>20)disk(...at(31*k,y+6),.81,.81,.238,.044,0x92856c,0,0x788549,14);
     tree(...at(31*k,y+6),.82)
    }
    for(let y of [-597,-391,-358,-204])for(let j=-5;j<=5;j++)TC.pad((18+1.68*j)*k,y,.73,4.3,.27,0xdcd5ba);
@@ -11585,20 +11879,20 @@ function make(site,room=null){
     for(let u=0;u<4;u++)TC.bush(5.4*k,y+u*4-6,.78,.26,1)
    }
   }
-  path(-326,-616,-326,-183,9);path(-337,-184,-337,166,9);
-  path(-574,-4,-341,-4,8);
-  path(-572,636,-221,636,9);
-  path(-345,326,-345,635,8);
+  path(-326,-626,-326,-183,9);path(-337,-184,-337,170,9);
+  path(-580,-4,-337,-4,8);
+  path(-582,636,-217,636,9);
+  path(-345,325,-345,636,8);
   const connections=[
-   [[-479,-613],[-479,-589]],[[450,-622],[450,-530]],[[187,-489],[207,-489]],
-   [[-326,-388],[-261,-388]],[[-479,-358],[-479,-315]],[[-467,-184],[-467,-119]],
-   [[-478,5],[-478,40]],[[-216,411],[-188,411]]
+   [[-479,-627],[-479,-590]],[[450,-627],[450,-531]],[[187,-523],[230,-523]],
+   [[-326,-388],[-261,-388]],[[-479,-374],[-479,-333]],
+   [[-217,411],[-188,411]],[[259,-488],[259,-531]]
   ];
   for(let [a,b] of connections)P(a,b,7.8,.245,asphalt);
   for(let [a,b] of [
    [[-570,-571],[-570,140]],[[-564,645],[-222,645]],
    [[-564,-360],[496,-360]],[[-564,-204],[496,-204]],[[-210,565],[371,565]],
-   [[-211,895],[491,895]],[[318,-165],[353,-82]],[[353,-82],[353,103]],[[353,103],[310,167]]
+   [[-211,895],[491,895]],[[311,-186],[357,-82]],[[357,-82],[357,103]],[[357,103],[302,175]]
   ])P(a,b,3.18,.174,0xc7b89b);
 
   // Double-loaded parking aisles. The long surface lots and the four
@@ -11675,7 +11969,7 @@ function make(site,room=null){
    P([k*(inner-6),(front+cut)*s],[k*(inner-6),lane*s],6.44,.244,asphalt);
    P([k*(outer+6),51*s],[k*(outer+6),lane*s],7.8,.241,asphalt);
    P([k*(outer+6),lane*s],[k*(inner-5),lane*s],5.88,.25,asphalt);
-   TC.pad(k*(outer-41),s*(front-4),48,8,.243,asphalt)
+   TC.pad(k*(outer-41),s*(front-5),48,7.4,.243,asphalt)
   }
 
   // Short runs of façade let apartments turn a corner, leave a garden court
@@ -11712,15 +12006,15 @@ function make(site,room=null){
    const z=wing([[k*34,-173],[k*64,-173],[k*76,-82],[k*48,-102]],4,0x8996a1,0xb5aaa0);
    vent(k*47,-151,z,k*1.38);
    vent(k*58,-111,z,k*1.38);
-   P([k*46,-163],[k*55,-92],4.1,.254,walkway);
-   P([k*15,-165],[k*30,-81],7.1,.245,asphalt);
-   P([k*72,-71],[k*26,-59],6.4,.241,asphalt);
+   P([k*62,-92],[k*66,-65],4.1,.254,walkway);
+   P([k*19,-165],[k*30,-60],7.1,.263,asphalt);
+   P([k*78,-69],[k*29,-60],6.4,.264,asphalt);
    P([k*131,-51],[k*108,-64],6,.227,asphalt);
    row(31*k,-158,42*k,-99,5,.78);
-   TC.pad(k*12.8,-99,14.3,105,.261,0xc7baa1);
+   TC.pad(k*12.5,-99,12.9,105,.251,0xc7baa1);
    for(let j=0;j<7;j++){
-    TC.bed(k*23.3,-125+j*11,4.19,8.36,19,.267);
-    TC.fixture(k*19,-125+j*11,4.35,.257)
+    TC.bed(k*16.8,-125+j*11,3.71,8.36,19,.267);
+    TC.fixture(k*14,-125+j*11,4.35,.257)
    }
    const A=atelier(...at(k*62,-92.4),.62*k);
    A.box(0,1,18,7,4.37,.61,cream);A.doors(0,.5,4,.27)
@@ -11746,9 +12040,9 @@ function make(site,room=null){
   wing([[-500,-417],[-392,-417],[-392,-473],[-370,-473],[-370,-395],[-500,-395]],3,0xd3d3c6,cream,.2,3.39);
   bar(-488,-492,121,24,3,pi/2,cream,0xd5d6cb,true);
   lot(-438,-492,132,68,pi/2,.168,.33);
-  P([-575,-407],[-507,-407],9,.213,asphalt);
-  P([-508,-413],[-508,-579],9,.213,asphalt);
-  P([-356,-488],[-420,-488],7.5,.226,asphalt);
+  P([-582,-407],[-508,-407],9,.213,asphalt);
+  P([-508,-407],[-508,-628],9,.213,asphalt);
+  P([-326,-488],[-406,-488],7.5,.226,asphalt);
   for(let k of [-1,1]){
    const x=-467+86*k;
    const end=(a,b)=>[-467+k*a,b];
@@ -11757,7 +12051,7 @@ function make(site,room=null){
    vent(-467+52*k,-219,z)
   }
   lot(-467,-289,124,94,0,.204,.45);
-  P([-467,-244],[-467,-195],6,.217,asphalt);
+  P([-467,-244],[-467,-186],6,.217,asphalt);
   // The two west apartment courts open through pairs of opposing gaps.
   // The bottom wings turn to follow the bend in the entrance street.
   for(let k of [-1,1]){
@@ -11771,9 +12065,10 @@ function make(site,room=null){
   lot(-467,-103,144,72,0,.207,.41);
   lot(-467,66,144,43,0,.206,.38);
   for(let y of [-139,-47,24,97])row(-483,y,-448,y,3,.75);
-  P([-480,-361],[-480,-335],9,.228,asphalt);
+
   P([-465,-183],[-465,-115],9,.228,asphalt);
-  P([-467,-65],[-467,39],9,.233,asphalt);
+  P([-467,-69],[-467,47],9,.233,asphalt);
+  P([-467,86],[-467,167],9,.233,asphalt);
   row(-315,-561,-315,-233,23,.82);
   wing([[-304,-393],[-304,-589],[-199,-589],[-199,-393],[-222,-393],[-222,-562],[-279,-562],[-279,-393]],3,0xb5b4b1,cream,.2,3.36);
   bar(-251,-407,55,26,3,0,cream,0xb4b6b1,true);
@@ -11795,14 +12090,14 @@ function make(site,room=null){
     A.box(0,2.57,12,.08,3.62,.104,0xf7d185);
     A.bush(-6.5,2.22,.71,.236,i%2===0?1:2)
    }
-   P([k*187,-601],[k*187,-379],9,.212,asphalt);
+   P([k*187,-628],[k*187,-374],9,.212,asphalt);
    row(k*195,-583,k*195,-407,12,.72)
   }
   // Detached walk-up blocks around the northeast apartment courts.
   for(let [u,v,w] of [[242,-579,70],[326,-579,70],[411,-579,69],[230,-506,41],[407,-492,73],[273,-445,103]])bar(u,v,w,22.2,3,0,cream,0xe2e0d7,true);
   bar(467,-537,106,23.5,3,pi/2,cream,0xe1ded5,true);
   bar(349,-469,67,23.7,3,pi/2,cream,0xdddbcf,true);
-  bar(216,-486,16,16,3,pi/2,cream,0xdddbcf,true);
+  bar(216,-486.4,16.8,16,3,pi/2,cream,0xe2e0d7,true);
   lot(334,-545,222,33,0,.197,.38);
   lot(281,-476,91,29,0,.197,.31);
   row(210,-604,472,-604,18,.78);row(384,-481,449,-481,7,.91);
@@ -11833,8 +12128,9 @@ function make(site,room=null){
    H.box(0,26.62,18,1.39,6.07,1.29,coal);
    signage('HOTEL',...H.p(0,27.36,6.71),7.97,.95,a,white);
    H.pad(0,29.33,47.62,15,.245,walkway);
-   P([-223,-359],[-223,-208],8,.228,asphalt);P([-223,-208],[-166,-198],7.6,.228,asphalt);
-   P([-81,-297],[-58,-297],8,.228,asphalt);
+   P([-223,-374],[-223,-208],8,.228,asphalt);P([-223,-208],[-179,-200],7.6,.228,asphalt);
+   P([-179,-200],[-178,-186],7.6,.228,asphalt);P([-223,-323],[-212,-323],7.6,.228,asphalt);
+   P([-81,-297],[-18,-297],8,.243,asphalt);
    TC.pad(-56,-284,35,111,.146,0x80924d);
    row(-59,-331,-59,-231,8,.78)
   }
@@ -11859,9 +12155,9 @@ function make(site,room=null){
    row(k*(inner-5),-346,k*(inner-5),-218,10,.84)
   }
   lot(143,-279,182,144,0,.194,.45);
-  for(let x of [47,241])P([x,-352],[x,-201],10,.219,asphalt);
+  for(let x of [47,239.6])P([x,-374],[x,-186],8.8,.219,asphalt);
   for(let y of [-354,-203])P([42,y],[244,y],8,.218,asphalt);
-  row(39,-346,39,-221,12,.69);
+  row(41,-346,41,-221,12,.69);
 
   // The two office parks west of the curved entrance street use L-shaped
   // bars around surface lots. The southern court opens onto the greenway.
@@ -11883,7 +12179,7 @@ function make(site,room=null){
   }
   TC.pad(-470,264,213,178,.107,0x9e9f60);
   TC.pad(-469,503,208,224,.108,0x7e8f4c);
-  lot(-470,246,131,124,pi/2,.192,.42);
+  lot(-470,239,115,124,pi/2,.192,.42);
   lot(-469,508,141,134,0,.194,.49);
   for(let [x,y,u,v,d] of [
    [-558,224,-558,356,23],[-546,344,-487,344,23],[-457,309,-363,309,22],
@@ -11892,16 +12188,16 @@ function make(site,room=null){
    [-449,410,-366,410,21],[-376,422,-376,499,21]
   ])office(x,y,u,v,d);
   for(let [a,b] of [
-   [[-546,180],[-546,216]],[[-546,205],[-524,205]],[[-541,226],[-541,316]],
-   [[-541,316],[-476,316]],[[-478,384],[-478,303]],[[-476,389],[-476,441]],
-   [[-573,498],[-530,498]],[[-548,498],[-548,503]],[[-440,633],[-440,571]],
-   [[-440,583],[-539,583]],[[-410,552],[-348,552]]
+   [[-546,167],[-546,216]],[[-546,205],[-524,205]],[[-541,226],[-541,316]],
+   [[-541,316],[-476,316]],[[-478,375],[-478,296]],[[-476,375],[-476,443]],
+   [[-582,498],[-530,498]],[[-548,498],[-548,503]],[[-440,633],[-440,571]],
+   [[-440,583],[-539,583]],[[-410,552],[-345,552]]
   ])P(a,b,6.8,.219,asphalt);
   row(-536,178,-387,178,11,.91);
   row(-420,326,-374,326,4,.82);
   row(-538,425,-407,425,9,.78);
   row(-534,581,-410,581,9,.78);
-  row(-363,421,-363,602,14,1.04);
+  row(-358,421,-358,602,14,1.04);
   // The long classroom wings border tapering parking aisles. Shorten each
   // row to leave a continuous landscaped walk on the diagonal frontage.
   for(let k of [-1,1]){
@@ -11916,15 +12212,15 @@ function make(site,room=null){
   }
   office(-222,290,-157,245,22);
   office(-216,298,-183,354,22);
-  P([-221,267],[-162,226],6.6,.219,asphalt);
-  P([-207,343],[-207,532],9.4,.217,asphalt);
+  P([-244,283],[-151,220],6.6,.219,asphalt);
+  P([-207,360],[-207,557],9.4,.217,asphalt);
   P([-210,531],[-186,531],8.4,.216,asphalt);
   for(let j=0;j<4;j++){
-   const x=144.3+j*15.84,y0=j===0?249:j===1?263:327, y1=219+(x-116)*3.14;
+   const x=144.3+j*15.84,y0=j===0?259:j===1?274:j===2?355:367, y1=219+(x-116)*3.14;
    if(y1>y0+16)lot(-x,(y0+y1)/2,y1-y0,15.81,pi/2,.191,.45)
   }
   
-  P([-179,332],[-170,326],6,.203,asphalt);
+  P([-209,364],[-163,364],6,.203,asphalt);
   // Buffered office and research frontage along Picadilly Road.
   TC.pad(254,368,181,342,.099,0x74854a);
   office(249,235,318,235,21);
@@ -11940,7 +12236,7 @@ function make(site,room=null){
   P([314,246],[314,506],6.3,.212,asphalt);
   P([207,505],[314,505],8.4,.212,asphalt);
   P([224,511],[224,563],9.8,.219,asphalt);
-  P([345,343],[359,343],5,.159,walkway);
+  P([340,343],[371,343],4,.196,walkway);
   row(356,203,356,535,25,.97);
   row(128,201,327,201,14,.72);
   for(let x of [149,197,244,291]){
@@ -11952,9 +12248,9 @@ function make(site,room=null){
   // Three independent industrial halls face East 96th. Their separate
   // front office strips, loading areas and plant rooms appear in both
   // aerial plates. Bay spacing and roof details are inferred.
-  path(1,561,1,900,12);
-  path(172,561,172,902,9);
-  path(344,561,344,899,9);
+  path(1,557,1,906,12);
+  path(172,557,172,906,9);
+  path(344,557,344,906,9);
   function industrial(x,y,w,d,index){
    const I=atelier(...at(x,y));
    const eave=12.14,edge=0xabb3b8,concrete=0xd7d6d0;
@@ -12030,7 +12326,7 @@ function make(site,room=null){
   industrial(99,757,117,203,1);
   industrial(254,757,121,203,2);
   for(let x of [-193,-26,22,181,335])row(x,617,x,879,19,.93);
-  row(-191,896,329,896,39,.72);
+  row(-191,892,329,892,39,.72);
 
   // Crisscross paths in the planted drainage corridor, with one diagonal
   // pair in each parcel and a larger wooded basin south of the offices.
@@ -12092,10 +12388,10 @@ function make(site,room=null){
   greenway(-335,363,-236,618,13,194,true);
   for(let [a,b] of [
    [[-326,369],[-335,323]],[[-245,369],[-239,331]],[[-326,612],[-328,637]],[[-245,612],[-241,636]],
-   [[-354,145],[-341,198]],[[-341,198],[-312,285]],[[-312,285],[-325,372]],
+   [[-337,167],[-341,198]],[[-341,198],[-312,285]],[[-312,285],[-325,372]],
    [[-255,266],[-216,291]],[[-219,401],[-204,401]],[[344,565],[366,587]],
    [[484,533],[486,587]],[[371,533],[366,587]],[[375,204],[374,172]],[[484,204],[483,172]],
-   [[483,-167],[484,-211]],[[374,-167],[342,-211]],[[335,-366],[354,-427]],
+   [[483,-167],[484,-211]],[[374,-167],[342,-211]],[[342,-354],[371,-452]],
    [[371,533],[344,536]],[[374,172],[270,177]],[[482,-167],[507,-168]]
   ])P(a,b,3,.192,gravel);
   for(let [a,b,width,count] of [
@@ -12118,9 +12414,11 @@ function make(site,room=null){
    P([0,224],[k*42,224],3.82,.268,walkway);
    P([0,390],[k*141,510],2.23,.274,walkway);
    P([k*89,498],[k*89,542],3.64,.239,walkway);
-   P([k*83,539],[k*112,539],4.7,.179,gravel);
+   P([k*74,539],[k*121,539],4.7,.179,gravel);
    P([k*74,476],[k*137,506],2.32,.192,gravel);
-   P([k*117,516],[k*184,540],4.38,.234,gravel);
+   P([k*109,539],[k*136,505],3.68,.234,gravel);
+   P([k*117,516],[k*196,545],4.38,.234,gravel);
+   P([k*196,545],[k*196,557],4.38,.234,gravel);
    for(let j=0;j<14;j++){
     const v=238+j*19.5,u=k*(33+(v-213)*.32);
     TC.bush(u+1.9*k,v,.64+.58*rnd(),.21,j%3);
@@ -12141,8 +12439,8 @@ function make(site,room=null){
    }
    for(let i=0;i<9;i++){
     const u=k*(34.1+i*11.1);
-    tree(...at(u,550),.79+.29*rnd());
-    TC.bush(u+1.13,551,1.1,.204,i%3)
+    tree(...at(u,545.7),.79+.29*rnd());
+    TC.bush(u+1.13,546.7,1.1,.204,i%3)
    }
   }
   // Sidewalks link the separated research blocks to the two-sided
@@ -12304,8 +12602,22 @@ function make(site,room=null){
    }
    return path.concat([points.at(-1)])
   };
+  const verges=new Map(),cell=v=>Math.floor(v/32);
+  function reserveStreet(points,w){
+   for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1],[u,v]=points[i],margin=w*.5+3.7;
+    const line={x,y,dx:u-x,dy:v-y,span:(u-x)**2+(v-y)**2,margin};
+    for(let a=cell(Math.min(x,u)-margin);a<=cell(Math.max(x,u)+margin);a++)
+     for(let b=cell(Math.min(y,v)-margin);b<=cell(Math.max(y,v)+margin);b++){
+      const key=a+4096*b;
+      if(!verges.has(key))verges.set(key,[]);
+      verges.get(key).push(line)
+     }
+   }
+  }
   function street(path,w=8,center=false,c=0x57585a){
    const points=curve(path,3);
+   reserveStreet(points,w);
    walk(points,w+3.35,0xc5b9a3,.234);
    walk(points,w+.6,0xe0d5be,.249);
    walk(points,w,c,.263);
@@ -12318,8 +12630,8 @@ function make(site,room=null){
    slab(...tip.slice(0,2),h<2?.19:1.23,h<2?.18:.53,h,.232,0xffc060);
    lampPool(...P(x,y),h*1.13,.8)
   };
-  shape([[-661,-189],[-511,-204],[-326,-169],[-169,-147],[-6,-181],[332,-132],[458,63],[372,278],[247,450],[136,475],[91,656],[-24,585],[-257,544],[-428,423],[-509,309],[-489,213],[-652,147]],.091,0x687f4b);
-  shape([[-693,-538],[-679,-856],[-489,-871],[-185,-853],[-63,-791],[99,-784],[362,-554],[432,-262],[335,-79],[159,28],[-184,-34],[-697,-189]],.084,0x5c7946);
+  shape([[-719,-189],[-511,-204],[-326,-169],[-169,-147],[-6,-181],[332,-132],[458,63],[372,278],[247,450],[136,475],[91,656],[-24,585],[-257,544],[-428,423],[-509,309],[-489,213],[-652,147],[-719,-84]],.091,0x687f4b);
+  shape([[-719,-538],[-679,-856],[-489,-871],[-185,-853],[-63,-791],[99,-784],[362,-554],[432,-262],[335,-79],[159,28],[-184,-34],[-719,-189]],.084,0x5c7946);
   pad(5,201,371,363,0x71824a,.119);
   // The gate sits on an oval paved terrace. Four walks cut its clipped lawn.
   disk(...P(0,7),141,65,.159,0,planting,0,planting,64);
@@ -12331,14 +12643,17 @@ function make(site,room=null){
    walk([[k*104,48],[k*127,19],[k*136,-3]],3.61);
    for(let i=0;i<8;i++){
     const x=k*(11.4+10*i);
-    sidewalkLight(x,49.7,1.14)
+    sidewalkLight(x,45.73,1.14)
    }
   }
-  walk([[-208,49],[238,49]],5.41,0xe9ddcc,.264);
-  walk([[0,-9],[0,-83],[-72,-169],[-165,-268]],8.81,ash,.269);
+  walk([[-136,49],[136,49]],5.41,0xe9ddcc,.264);
+  walk([[0,-9],[0,-83]],8.81,ash,.269);
   walk([[0,-9],[0,-83]],5.11,0xaa9c85,.281);
   for(let i=0;i<8;i++)for(let k of [-1,1])sidewalkLight(k*4.5,-18-8.9*i,1.02);
   const courtKit=atelier(x0,y0);
+  // Connect the polished processional walk to both passageways beside the
+  // low bridge. Leave the transverse footpaths open through the planting.
+  for(let k of [-1,1])walk([[0,77],[k*8,78],[k*11,82],[k*11,96]],4.7,tile,.284);
   promenade(0,0,0,80,11,0xb3ae9e,.37);
   withFinish(16,()=>promenade(0,0,0,79,9.4,0x877a70,.38));
   for(let x=-4.5;x<=4.51;x+=.9)promenade(x,3,x,79,.024,0x50473e,.392);
@@ -12346,6 +12661,7 @@ function make(site,room=null){
   for(let k of [-1,1]){
    for(let i=0;i<11;i++){
     const v=13+i*5.68;
+    if(i===6||i===7)continue;
     courtKit.box(k*15,v,18,3.87,.12,.23,0x474332);
     const clipped=Math.min(1,.21+v/74);
     for(let j=0;j<24;j++)courtKit.bush(k*(6.25+j*.748),v,.76*clipped,.26,3);
@@ -12355,8 +12671,10 @@ function make(site,room=null){
    }
    for(let j=0;j<11;j++)lampPool(...P(5.37*k,13+j*5.68),3.61,.92);
    for(let j=0;j<7;j++)lampPool(...P(k*(9.43+3.5*j),7.31),3.95,.94);
-   courtKit.box(k*5.68,41,.27,63,.16,.29,0xbbac94);
-   courtKit.box(k*5.551,41,.049,63,.38,.064,0xffc060);
+   for(let [v,len] of [[27.5,36],[62.5,20]]){
+    courtKit.box(k*5.68,v,.27,len,.16,.29,0xbbac94);
+    courtKit.box(k*5.551,v,.049,len,.38,.064,0xffc060)
+   }
    for(let j=0;j<12;j++){
     const x=k*(9+j*2.24),y=9.7-.021*j*j;
     for(let i=0;i<9;i++)courtKit.bush(x+rnd()*2-1,y+rnd()*1.92,j<8?.23+rnd()*.13:.63+rnd()*.37,.24,i%4?0:1);
@@ -12496,9 +12814,11 @@ function make(site,room=null){
    // Slim grass bands and warm concealed lighting between trimmed hedges.
    for(let j=0;j<4;j++){
     const u=k*(6.93+j*3.19);
-    courtKit.box(u,42.79,1.87,58.1,.12,.416,0x3b5428);
+    courtKit.box(u,29.61,1.87,31.74,.12,.416,0x3b5428);
+    courtKit.box(u,62.17,1.87,19.34,.12,.416,0x3b5428);
     for(let i=0;i<34;i++){
      const y=14.78+i*1.69;
+     if(Math.abs(y-49)<4.31)continue;
      courtKit.bush(u+.09*cos(i*3),y,.93,.23,3);
      if(i%4===0)disk(...P(u+k*1.14,y),.139,.139,.21,.26,0xffc060)
     }
@@ -12520,7 +12840,9 @@ function make(site,room=null){
    }
    for(let i=0;i<29;i++){
     let v=15+i*1.69;
-    courtKit.bush(k*6.34,v,.53+rnd()*.17,.36,3);
+    const size=.53+rnd()*.17;
+    if(Math.abs(v-49)<3.2)continue;
+    courtKit.bush(k*6.34,v,size,.36,3);
     if(i%3===2)courtKit.bush(k*6.18,v,.37,.36,2);
     if(i%5===0)disk(...P(k*6.04,v),.13,.13,.412,.12,0xf7d185,0,0xf7d185,8)
    }
@@ -12540,7 +12862,7 @@ function make(site,room=null){
     withFinish(7,()=>slab(x,y,.178,.18,.29,20.47,0x544f45));
     for(let z of [6.5,13.23,19.93]){
      withFinish(7,()=>quad(p(z),q(z),q(z+.61),p(z+.61),n%4?0xb1aba1:0x9f998e));
-     quad(p(z-.04),q(z-.04),q(z+.049),p(z+.049),0xf7d185)
+     quad(p(z-.04),q(z-.04),q(z),p(z),0xf7d185)
     }
     if(n%5===0)slab(x,y,.27,.27,.21,20.27,0x8e928f);
     const [X,Y]=q(0);
@@ -12577,12 +12899,12 @@ function make(site,room=null){
      const portico=atelier(...P(k*(35.44+78.51*u),y),k*Math.atan((40.6+4.49*pi*cos(pi*u))/78.51));
      portico.doors(0,0,3,.31,3.8);
      portico.box(0,1.15,6.13,2.84,4.02,.26,0xe7ddc2);
-     portico.pad(0,3.15,7.93,7.2,.32,tile)
+     portico.pad(0,3.15,7.93,7.2,.293,tile)
     }
    }
    for(let side of [0,1]){
     for(let j=0;j<11;j++)panel(h=>facade(side,-23.25*j/11,h),h=>facade(side,-23.25*(j+1)/11,h),j);
-    quad(facade(side,.46,20.06),facade(side,-23.74,20.06),facade(side,-23.74,20.79),facade(side,.46,20.79),0xbcbab7);
+    quad(facade(side,.46,20.54),facade(side,-23.74,20.54),facade(side,-23.74,20.79),facade(side,.46,20.79),0xbcbab7);
     for(let j=0;j<3;j++){
      const q=(t,h)=>facade(side===0?.05:.95,t,6.73*j+h);
      withFinish(18,()=>quad(q(-23,.41),q(-1,.41),q(-1,6.49),q(-23,6.49),0xd7c7a1))
@@ -12845,9 +13167,10 @@ function make(site,room=null){
   }
 
   for(let k of [-1,1]){
-   promenade(-222,-132+43*k,66,-132+43*k,10);
-   if(k===1)treesAlong(-207,-132+51*k,-25,-132+51*k,14,1.17);
-   if(k===1)treesAlong(-237,-338,-233,-91,20,1.3)
+   // Join each end to the perimeter drive instead of leaving projecting stubs.
+   promenade(k===1?-210:-222,-132+43*k,k===1?21:37,-132+43*k,10);
+   if(k===1)treesAlong(-207,-132+39*k,-25,-132+39*k,14,1.17);
+   if(k===1)treesAlong(-226,-329,-218,-106,20,1.3)
   }
   for(let k of [-1,1]){
    for(let i=0;i<8;i++){
@@ -12925,9 +13248,9 @@ function make(site,room=null){
    }
    return false
   }
-  function brickWing(x,y,w,d,f,a=0,c=brick,roof=silver,mode=0){
+  function brickWing(x,y,w,d,f,a=0,c=brick,roof=silver,mode=0,step=0){
    reserveWing(rect(x,y,w+1.1,d+1.1,a,0));
-   const Q=atelier(...P(x,y),a),h=f*4.16+.65;
+   const Q=atelier(...P(x,y),a),h=f*4.16+.65+step;
    Q.pad(0,0,w+3.02,d+3.14,.186,0xc0b59f);
    withFinish(8,()=>Q.box(0,0,w,d,.22,h-.22,c));
    Q.box(0,0,w+.85,d+.85,h,.62,0x978e83,roof);
@@ -12979,7 +13302,9 @@ function make(site,room=null){
    return Q
   }
   // Raised asphalt, bright parking dividers, car roofs, the lamp and its pool.
+  const lotEdges=[];
   function lot(x,y,w,d,a=0,occupied=.48,shade=0x646566){
+   lotEdges.push([x,y,w*.5,d*.5,cos(a),sin(a)]);
    const Q=atelier(...P(x,y),a);
    Q.pad(0,0,w+.96,d+.96,.204,0xb9af99);
    withFinish(4,()=>Q.pad(0,0,w,d,.222,shade));
@@ -13025,7 +13350,11 @@ function make(site,room=null){
   // independent brick ranges. Cross passages bridge the gaps between them.
   street([[-289,87],[-232,53],[-171,50],[-131,48]],7);
   street([[130,48],[222,46],[264,58],[309,91],[340,136],[353,197],[343,235],[297,252]],8.31,true);
-  street([[-269,110],[-205,121],[-156,126],[-61,126],[18,126],[74,128],[129,114],[214,106],[248,107]],6.24);
+  // Bend the service road through the clear space between the two ranges.
+  street([[-269,110],[-230,104],[-202,101.5],[-183,102],[-158,114],[-111,119],
+    [-67,120],[10,119],[47,117],[76,108],[91,115.9],[112,117.6],[139,116],
+    [153,106],[162,89],[174,73],[206,63],[222,46]],6.24);
+  street([[207,63],[236,61],[253,52]],5.6);
   for(let spec of [
     [-132,88,74,22,3,-.024,brick,pearl,1],[-149,77,32,13,2,.031,sandstone,pearl],
     [-59,86,52,24,3,0,0xa37e6a,0x7a7670,2],[-21.8,88,13,35,2,-.067,sandstone],
@@ -13156,7 +13485,7 @@ function make(site,room=null){
   // Southwest workshops. The dark, stepped service roof has two raised
   // roof lights, a bevelled corner and a rounded, glazed projection below.
   for(const wing of [
-   [-177,191,56,27,2,-.01,0xae8065,0xcfcfc9],[-170,221,58,35,2,.015,brick,silver],
+   [-177,191,56,27,2,-.01,0xae8065,0xcfcfc9],[-170,221,58,35,2,.015,brick,silver,0,.52],
    [-207,227,38,19,2,.038,0x975e48,0x635d59],[-151,262,30,29,2,-.03,0x916a56,silver]
   ])brickWing(...wing);
   range([[-229,221],[-196,221],[-195,232],[-171,233],[-171,248],[-164,248],[-164,280],[-230,280]],13.6,0x8c5a49,0x5c595c,2,'masonry');
@@ -13169,7 +13498,7 @@ function make(site,room=null){
   // The central stack rises in steps, with a longitudinal lantern and
   // only six small punched openings on the long south-facing wall.
   range([[-218,319],[-202,319],[-202,304],[-170,304],[-170,323],[-150,323],[-150,359],[-219,359]],10.66,0xa37661,0xa3a6ac,2,'masonry');
-  range([[-204,303],[-172,303],[-172,323],[-160,323],[-160,345],[-178,345],[-178,356],[-204,356]],14.6,0xa57868,0xbdc1c4,2,'masonry');
+  range([[-204,303],[-172,303],[-172,322.96],[-160,322.96],[-160,345],[-178,345],[-178,356],[-204,356]],14.6,0xa57868,0xbdc1c4,2,'masonry');
   range([[-196,326],[-181,326],[-181,350],[-196,350]],20.1,0x9c6d5c,0xc3c6c9,0,'masonry');
   range([[-220,354],[-198,354],[-198,359],[-170,359],[-170,380],[-222,380],[-222,373],[-220,373]],6.25,0x92604d,silver,1,'masonry');
   roofLight(-193,357,9,5,10.68);
@@ -13194,7 +13523,7 @@ function make(site,room=null){
   range(drum,5.83,0x536376,pearl,1,'glass',3.97);
   range(drum,10.07,0xe8e5d9,pearl,0,'band',5.83);
   range([[-17.8,348],[2,348],[2,369],[-17.8,369]],13.6,0xb6a697,0xb5b8b7,0);
-  range([[-11.6,348],[2.77,348],[2.77,365],[-3,365],[-3,369],[-11.6,369]],16.4,0xbaada6,0xc6cbcc,0);
+  range([[-11.6,347.96],[2.77,347.96],[2.77,365],[-3,365],[-3,369.04],[-11.6,369.04]],16.4,0xbaada6,0xc6cbcc,0);
   roofLight(-14.7,358,4.25,15,13.68);
   range([[1,354],[37,354],[37,361],[42,361],[42,371],[10,371],[1,368]],7.12,0xd4c2aa,0xd4d6d4,1);
   range([[.67,367],[19,367],[19,370],[51,370],[53,376],[50,383],[22,383],[16,385],[12,384],[.67,375]],6.75,0xd3cdc2,pearl,1,'masonry');
@@ -13226,21 +13555,21 @@ function make(site,room=null){
   walk([[99,372],[125,362],[153,361],[164,370],[195,357],[216,359],[226,355]],3.58);
   walk([[85,332],[110,340],[116,334],[124,336]],2.85);
   walk([[121,362],[136,357],[141,355]],2.79);
-  walk([[105,305],[126,293],[142,280]],2.56);
+  walk([[106,304],[126,293],[142,280]],2.56);
   walk([[20.5,285],[39,285],[62,285],[84,289]],2.94);
   walk([[15,283],[20.5,285],[24,301],[23,329]],2.53);
   // Tree-lined internal drives and a continuous approach with a branching drop-off.
   street([[-260,102],[-267,161],[-280,215],[-281,248],[-258,284],[-233,296],[-226,354],[-226,379]],7.13);
   street([[-471,270],[-414,256],[-323,250],[-281,249]],7.48);
-  street([[-227,341],[-200,326]],5.67);
+  walk([[-227,341],[-218,333]],3.26);
   street([[-48,281],[-46.3,317],[-47.9,338],[-48,391]],3.67);
   street([[-48,391],[5,392],[42,391],[65,388],[80,390],[117,385],[149,380],[178,374],[221,384],[265,371]],7.15);
   street([[34,639],[49,562],[68,507],[59,450],[64,392],[79,363],[86,340],[88,313],[85,288],[79,244],[72,229]],8.44,true);
   street([[67,399],[93,377],[116,367],[147,379]],6.5);
   street([[58,433],[86,436],[152,437],[194,433],[229,410],[254,382],[257,345],[253,326],[268,290],[285,245],[278,208]],8.16,true);
   street([[226,355],[231,320],[224,284],[210,263],[222,247],[252,240],[287,244]],6.2);
-  street([[202,260],[193,277],[144,280],[114,283]],4.82);
-  street([[222,114],[233,153],[238,198],[228,205]],5.92);
+  street([[211,260],[193,277],[144,280],[114,283],[85,288]],4.82);
+  street([[216,91],[222,114],[233,153],[238,198],[228,205]],5.92);
   // Distinct levels of occupancy as drawn, including a mostly empty western lot.
   lot(-359,286,146,41,-.032,.028);
   lot(-332,219,86,43,-.11,.054);
@@ -13269,7 +13598,7 @@ function make(site,room=null){
   // The pale criss-crossing pedestrian network runs independently of the
   // serpentine public drives and fans around the ends of each wing.
   const paths=[
-   [[-417,191],[-363,160],[-288,132],[-254,123],[-217,123],[-159,118]],
+   [[-397,208],[-363,160],[-288,132],[-254,123],[-217,123],[-159,118]],
    [[-269,174],[-192,176],[-132,156],[-105,152],[-72,157]],
    [[-243,188],[-241,140],[-242,103],[-230,84],[-196,67],[-181,50]],
    [[-120,128],[-122,189],[-126,228],[-127,289],[-122,345],[-122,394]],
@@ -13282,7 +13611,7 @@ function make(site,room=null){
    [[-119,332],[-53,332],[-13,313],[3,286]],
    [[-53,317],[-22,293],[6,297],[15,283]],
    [[-51,286],[-22,312],[2,287],[-23,288],[-43,302]],
-   [[-18,328],[-14,305],[22,287],[51,279]],
+   [[-18,335],[-14,305],[22,287],[51,279],[79,279]],
    [[-160,313],[-130,309],[-121,320],[-152,344],[-126,358]],
    [[-168,389],[-120,390],[-149,357],[-123,341]],
    [[-246,308],[-214,305],[-180,305],[-127,293],[-118,290]],
@@ -13295,7 +13624,7 @@ function make(site,room=null){
    [[82,324],[113,302],[145,275]],[[84,375],[101,354],[118,350]],
    [[58,317],[59,346],[79,363],[99,372]],
    [[-44,337],[12,329],[55,326],[84,320]],[[-143,377],[-122,366]],
-   [[204,364],[226,351],[248,338]],[[246,292],[214,285],[202,286]]
+   [[204,364],[226,351],[248,338],[256,339]],[[246,292],[214,285],[193,277]]
   ];
   for(let [i,line] of paths.entries()){
    walk(line,i===3?4.67:i%4===1?3.44:2.19,0xe3d8bd,.245);
@@ -13377,6 +13706,7 @@ function make(site,room=null){
   // median planting, edge stripes and center lane markers.
   const roadAngle=.622;
   const boulevard=atelier(...P(-282,462),roadAngle);
+  reserveStreet([-213,213].map(x=>axis(-282,462,x,0,roadAngle).slice(0,2)),26);
   boulevard.pad(0,0,427,32,.176,0x6a804d);
   for(let k of [-1,1]){
    boulevard.pad(0,k*8.86,427,12.98,.202,0xafa68e);
@@ -13399,7 +13729,9 @@ function make(site,room=null){
   street([[-393,416],[-365,416],[-348,404],[-349,389],[-361,385],[-372,391],[-371,413],[-355,434]],5.21);
   street([[-282,381],[-300,391],[-321,410],[-321,431],[-302,454]],6.32);
   street([[-344,386],[-306,377],[-274,376],[-226,379]],5.2);
-  street([[-108,586],[-31,597],[31,588],[68,569],[118,550]],9.4,true);
+  street([[-112,583],[-31,597],[31,588],[68,569],[118,550]],9.4,true);
+  // The divided highway merges into the single carriageway at the bend.
+  for(let k of [-1,1])street([axis(-282,462,199,8.86*k,roadAngle).slice(0,2),[-112,583],[-90,589]],6.3);
   // The field behind the west lots and its shelter belt.
   shape([[-618,92],[-301,-62],[-231,-54],[-224,26],[-334,117],[-525,216],[-586,211]],.144,0x9e9889,3);
   for(let [x,y,X,Y,n,w,s] of [
@@ -13412,42 +13744,68 @@ function make(site,room=null){
   // North district. The same diagonal setting-out line continues from the
   // hall portico, along the reflecting pool and down to the beacon terrace.
   const HV=(u,v)=>[hallX+hallScale*(cos(hallAngle)*u-sin(hallAngle)*v),hallY+hallScale*(sin(hallAngle)*u+cos(hallAngle)*v)];
-  walk([HV(-242,88),HV(124,88),[-88,-188],[-31,-111],[0,-54]],29.45,0xf1dfc2,.228);
+  // Share one sweep between the diagonal forecourt and its paired tree
+  // borders. The approach narrows down to the width of the gate walk.
+  const spine=curve([HV(-243,88),HV(-149,88),HV(86,88),HV(124,88),[-150,-296],[-88,-188],[-31,-111],[0,-73],[0,-60]],6);
+  const borders=[[],[]];
+  let last;
+  for(let i=0;i<spine.length;i++){
+   const [x,y]=spine[i],a=spine[Math.max(0,i-1)],b=spine[Math.min(spine.length-1,i+1)];
+   const th=Math.atan2(b[1]-a[1],b[0]-a[0]);
+   const width=4.4+10.32*Math.min(1,Math.max(0,(-y-65)/100));
+   const p=u=>[x-sin(th)*u,y+cos(th)*u];
+   const edge=[-1,1].map((k,j)=>{
+    borders[j].push(p(k*(width+1.32)));
+    return at(...p(width*k),.228)
+   });
+   if(last)quad(...last,edge[1],edge[0],0xf1dfc2);
+   last=edge
+  }
+  reserveStreet(spine.slice(0,6),29);
+  reserveStreet(spine.slice(18,36),29);
+  reserveStreet(spine.slice(35,40),17);
   for(let k of [-1,1]){
-   const front=curve([HV(-248,88+11.85*k),HV(-121,88+11.85*k),HV(122,88+11.85*k),[-90-11.48*k,-192+8.76*k],[-39-12*k,-118+7*k],[0-12*k,-63]],4);
-   walk(front,2.66,0x9e9473,.248);
+   const front=borders[k<0?0:1];
+   walk(front,2.66,0x9e9473,.224);
+   let step=9;
    for(let j=1;j<front.length;j++){
-    const [x,y]=front[j-1],[u,v]=front[j],n=Math.ceil(Math.hypot(u-x,v-y)/19);
-    for(let i=0;i<n;i++){
-     const X=x+(u-x)*i/n,Y=y+(v-y)*i/n;
-     if(j>=5&&j<=13)continue;
-     tree(...P(X,Y),.94+.32*rnd());
-     sidewalkLight(X+2.47,Y+.87,4.99)
+    const [x,y]=front[j-1],[u,v]=front[j],len=Math.hypot(u-x,v-y);
+    for(;step<len;step+=19){
+     if(j>5&&j<=20||j>39)continue;
+     const X=x+(u-x)*step/len,Y=y+(v-y)*step/len;
+     const side=k/len;
+     tree(...P(X-side*(v-y)*1.75,Y+side*(u-x)*1.75),.94+.32*rnd());
+     sidewalkLight(X+side*(v-y)*.94,Y-side*(u-x)*.94,4.99)
     }
+    step-=len
    }
   }
+  // Round the end of the promenade at the west car park.
+  roundPad(...HV(-243,88),14.72,.229,0xf1dfc2,32);
   for(let [x,y,w,d] of [[-168,-34,13,92],[-204,-34,13,92],[-241,-34,13,92],[-178,49,11,37],[-223,49,11,37]]){
    const [u,v]=HV(x,y);
    lot(u,v,w*1.28,d*1.29,hallAngle,.047,0x6d6c68);
    for(let k of [-1,1])treesAlong(...HV(x+k*(w/2+1.84),y-d*.483),...HV(x+k*(w/2+1.84),y+d*.483),Math.round(d/12),.72)
   }
-  street([HV(-136,-76),HV(0,-86),HV(132,-86),HV(132,60),HV(131,119)],7.8);
-  street([HV(-137,-76),HV(-137,76),HV(-131,160),HV(-124,180),HV(127,180),HV(132,119)],7.8);
-  for(let [u,v,U,V] of [[-259,72,-259,-86],[-259,72,-138,72],[-259,-8,-143,-8],[-142,-7,-130,-7]]){
-   walk([HV(u,v),HV(U,V)],7.38,0x817a74,.235)
+  street([HV(-136,-76),HV(-94,-86),HV(95,-86),HV(128,-80),HV(135,-41),HV(135,60),HV(132,119)],7.8);
+  street([HV(-136,-76),HV(-136,32),HV(-136,76),HV(-126,154),HV(-115,180),HV(-80,183),HV(88,183),HV(119,177),HV(128,159),HV(132,119)],7.8);
+  for(let [u,v,U,V] of [[-259,72,-259,-86],[-243,72,-243,88],[-259,72,-138,72],[-259,-8,-143,-8],[-142,-7,-130,-7]]){
+   const points=[HV(u,v),HV(U,V)];
+   walk(points,7.38,0x817a74,.235);
+   reserveStreet(points,6)
   }
   for(let k of [-1,1]){
    for(let i=0;i<20;i++){
-    const u=128*k,v=-72+11*i;
+    const u=119*k,v=-72+11*i;
     sidewalkLight(...HV(u,v),5.91);
     tree(...P(...HV(u-4*k,v)),.86+.3*rnd())
    }
   }
   // Tree-screened service buildings and branching access lanes beyond the hall.
   street([[-712,-535],[-607,-535],[-562,-547],HV(-163,78),HV(-138,79)],8.24);
-  street([[-649,-535],[-649,-400],[-648,-281],[-619,-170],[-637,15],[-628,122],[-550,232],[-471,270]],8.22);
-  street([[-646,-354],[-592,-347],[-548,-310],[-518,-240],[-487,-227],[-468,-202],[-411,-139],[-321,-108],[-248,-105],[-178,-102]],6.25);
-  street([[-665,-272],[-611,-219],[-515,-224]],6.44);
+  street([[-649,-535],[-649,-487],[-648,-444],[-641,-417],[-639,-394],[-645,-348],[-648,-281],[-649,-119],[-637,15],[-628,122],[-550,232],[-471,270]],7.37);
+  street([[-645,-354],[-592,-347],[-548,-310],[-527,-280],[-501,-262],[-441,-249],[-404,-229],[-393,-190],[-374,-149],[-321,-108],[-248,-105],[-178,-102]],6.25);
+  street([[-648,-272],[-603,-279],[-550,-279],[-527,-280]],6.44);
   for(let [x,y] of [[-686,-476],[-611,-492],[-522,-369]]){
    for(let k of [-1,1]){
     brickWing(x,y+k*24,62,14,4,-.08,0x966149,silver);
@@ -13456,17 +13814,22 @@ function make(site,room=null){
    pad(x,y,33,31,0x8c9b6c,.164,-.08);
    treesAlong(x-22,y+37,x+27,y+33,5,.8)
   }
-  brickWing(-671,-397,63,22,1,-.04,0x986f5a,pearl);
+  brickWing(-674,-397,53,22,1,-.04,0x986f5a,pearl);
   lot(-602,-419,68,43,.1,.36);
   for(let i=0;i<3;i++)for(let j=0;j<4;j++){
-   const x=-694+j*49,y=-238+47*i+11*j;
-   brickWing(x,y,36,11,2,.219,0x997762,0x6a6461);
-   walk([[x-22,y+7],[x+22,y+18]],3.93);
-   treesAlong(x-18,y+12,x+14,y+20,3,.89)
+   const x=[-703,-671,-619,-577][j],y=-238+47*i+11*j;
+   brickWing(x,y,j<2?27:36,11,2,.219,0x997762,0x6a6461);
+   const a=j===0?-716:j===2?-649:j===1?-687:-598,b=j===1?-649:j===3?-549:j===0?-687:-598;
+   const start=-225.5+47*i+(j<2?0:22),anchor=j<2?-703:-619;
+   walk([[a,start+.25*(a-anchor)],[b,start+.25*(b-anchor)]],3.93);
+   treesAlong(x-12,y+15.5,x+12,y+21.5,3,.89)
   }
+  street([[-693,-272],[-648,-272]],5.3);
+  walk([[-687,-272],[-687,-125]],3.2);
+  street([[-549,-92],[-549,-279]],5.3);
   // Small pitched roofs below the pool, clustered around its access street.
   for(let i=0;i<5;i++)for(let j=0;j<4;j++){
-   const x=-534+j*37+rnd()*11,y=-235+i*31+j*7;
+   const x=-527+j*37+rnd()*4,y=-235+i*31+j*7;
    const a=.24-.18*rnd(),house=atelier(...P(x,y),a);
    reserveWing(rect(x,y,22,12,a,0));
    house.box(0,0,21,11,.17,5.44,0x9c7361);
@@ -13475,10 +13838,15 @@ function make(site,room=null){
     tri(house.p(k*10.51,-5.51,5.6),house.p(k*10.51,5.51,5.6),house.p(k*10.51,0,8.27),0xbec2bf);
     for(let n=-2;n<=2;n++)house.box(n*4.33,k*5.55,2.57,.09,1.72,1.87,0x556674)
    }
-   house.pad(0,8.81,3.15,7.42,.26,0xd3c0a9);
-   house.pad(0,14.7,37,5.24,.238,0x666769);
+   const entry=house.xy(0,5.2),lane=house.xy(0,14.7);
+   walk([[entry[0]-x0,entry[1]-y0],[lane[0]-x0,lane[1]-y0]],3.15,0xd3c0a9,.26);
    for(let j=0;j<4;j++)tree(...house.xy(-13+rnd()*26,-8-rnd()*3),.66+rnd()*.56)
   }
+  for(let i=0;i<5;i++){
+   const y=-220.3+i*31;
+   walk([[-549,y-4.16],[-393,y+25.36]],5.24,0x666769,.238)
+  }
+  street([[-396,-198],[-393,-187],[-393,-70]],5.3);
   // The elevated tank and its paired brick outbuildings sit west of the gate.
   const tank=atelier(...P(-198,-81));
   disk(...P(-198,-81),5.78,5.78,13.42,5.33,0xb8b5af,0,0xced0c9,20);
@@ -13497,8 +13865,10 @@ function make(site,room=null){
   }
   lot(-199,-55,31,17,.15,.55);
   // Further low service blocks are visible among the woods to the east.
-  street([[135,49],[157,12],[172,-44],[195,-108],[248,-187],[246,-259]],7.2);
-  street([[189,-101],[102,-115],[16,-131],[-52,-153]],6.99);
+  street([[135,49],[157,12],[172,-44],[195,-108],[242,-181],[241,-203],[218,-217],[213,-243],[214,-260]],7.2);
+  street([[189,-101],[102,-115],[16,-131],[-15,-134]],6.99);
+  roundPad(-15,-134,5.25,.258,0x57585a);
+  street([[242,-181],[250,-151],[251,-109]],5.1);
   for(let [x,y,w,d,f,a] of [[110,-142,86,17,2,.01],[46,-144,36,14,2,.02],
     [72,-183,24,41,2,.012],[171,-151,36,16,2,-.45],[226,-110,18,42,3,.36],
     [271,-97,63,21,2,-.028],[181,-196,79,12,1,.028],[261,-231,57,18,2,.04],
@@ -13565,9 +13935,34 @@ function make(site,room=null){
     bow.bush(k*14.23*sin(t),3.04-9.35*cos(t),.44+.26*cos(j*3),.27,j%3===0?2:0)
    }
   }
+  // Respect the asphalt drives when placing the woodland belts. Move a
+  // trunk on the pavement to the nearer verge, preserving the original row.
   for(let i=trees.length-1;i>=0;i--){
-   const x=trees[i][0]-x0,y=trees[i][1]-y0;
-   if(inWing(x,y))trees.splice(i,1)
+   let x=trees[i][0]-x0,y=trees[i][1]-y0;
+   for(const [cx,cy,w,d,c,t] of lotEdges){
+    const u=(x-cx)*c+(y-cy)*t,v=(y-cy)*c-(x-cx)*t;
+    const dx=w-Math.abs(u),dy=d-Math.abs(v);
+    if(dx<0||dy<0)continue;
+    // Retain intentional planted bays only. Put forest rows beside the curbs.
+    if(Math.abs(u+(Math.floor((2*w-4)/2.93)*.5)*2.93-1.46)<.025)continue;
+    const amount=Math.min(dx,dy)+1.96;
+    if(dx<dy){x+=c*Math.sign(u)*amount;y+=t*Math.sign(u)*amount}
+    else{x-=t*Math.sign(v)*amount;y+=c*Math.sign(v)*amount}
+   }
+   for(let pass=0;pass<3;pass++){
+    let changed=false;
+    for(const line of verges.get(cell(x)+4096*cell(y))||[]){
+     const {dx,dy,span,margin}=line;
+     const t=Math.max(0,Math.min(1,((x-line.x)*dx+(y-line.y)*dy)/(span||1)));
+     const u=x-line.x-dx*t,v=y-line.y-dy*t,r=Math.hypot(u,v);
+     if(r>=margin||r<.0001)continue;
+     x+=u*((margin+.25)/r-1);y+=v*((margin+.25)/r-1);
+     changed=true
+    }
+    if(!changed)break
+   }
+   if(inWing(x,y))trees.splice(i,1);
+   else{trees[i][0]=x+x0;trees[i][1]=y+y0}
   }
  }else if(id==='flagstaff'){
 
@@ -13581,11 +13976,32 @@ function make(site,room=null){
    });
    connect(pts(p),pts(q),c);
   }
-  function azWalk(points,w,col,z){
-   for(let i=1;i<points.length;i++){
-    link(...points[i-1],...points[i],w,col,z);
-    if(i<points.length-1)disk(...points[i],w/2,w/2,z+.012,0,col,0,col,12)
+  // A single shared cross-section per bend avoids bowl-shaped curb
+  // ends, overlapping road fans and little exposed wedges on the drive.
+  const walkways=[];
+  function azWalk(points,w,col,z,clear=w>=3&&z>.24){
+   const n=points.length;
+   const tangents=points.slice(1).map(([x,y],i)=>{
+    const [a,b]=points[i],dx=x-a,dy=y-b,len=Math.hypot(dx,dy);
+    if(clear)walkways.push([(a+x)/2,(y+b)/2,dx/len,dy/len,len/2,w/2]);
+    return [dx/len,dy/len]
+   });
+   let prev;
+   for(let i=0;i<n;i++){
+    const [x,y]=points[i],[a,b]=tangents[Math.max(i-1,0)],[c,d]=tangents[Math.min(i,n-2)];
+    const k=.5*w/Math.max(.54,1+a*c+b*d),u=(b+d)*k,v=(a+c)*k;
+    const ends=[[x-u,y+v,z],[x+u,y-v,z]];
+    if(prev)quad(prev[0],prev[1],ends[1],ends[0],col);
+    prev=ends
    }
+  }
+  function onWalk(x,y,r){
+   for(let i=0;i<walkways.length;i++){
+    const [a,b,c,d,l,w]=walkways[i],dx=x-a,dy=y-b;
+    if(Math.abs(dx)>l+w+r||Math.abs(dy)>l+w+r)continue;
+    if(Math.abs(dx*c+dy*d)<l+r&&Math.abs(dx*d-dy*c)<w+r)return true
+   }
+   return false
   }
 
   // Lettering in the vertical plane of the entry masonry.
@@ -13629,9 +14045,11 @@ function make(site,room=null){
   for(let j=0;j<5;j++)flat(0,-48+j*24,99,10,0x86974f,0,.26);
   for(let k of [-1,1]){
    azWalk([[k*9,262],[k*9,147],[k*15,125],[k*43,110],[k*109,113],[k*200,115],[k*250,100],[k*262,51],[k*267,-206],[k*231,-234],[0,-234]],13,road,.28);
-   azWalk([[k*23,262],[k*23,167],[k*33,128],[k*53,92],[k*53,-110]],5.5,beige,.29);
-   link(k*50,9,k*239,9,10,stone,.26);
-   link(k*57,-80,k*241,-80,9,stone,.28);
+   azWalk([[k*18,265],[k*23,245],[k*23,177],[k*21.4,166],[k*21.4,160],
+    [k*31.1,136],[k*40.7,119.1]],4.29,beige,.316);
+   azWalk([[k*40.7,103.9],[k*41.3,96],[k*53,83],[k*53,-102]],5.1,beige,.302);
+   azWalk([[k*50,9],[k*239,9]],10,stone,.26);
+   azWalk([[k*53,-80],[k*249,-80]],9,stone,.28);
    for(let j=0;j<9;j++){
     let y=-61+j*17;
     tree(65*k,y,1.32);
@@ -13772,8 +14190,8 @@ function make(site,room=null){
    const x=k*55.3;
    slab(x,-122,27,40,.25,25.82,warmPane);
    slab(x,-122,30.1,42,26.05,1.19,wood,0,0xddd5cb);
-   slab(x,-119.1,27,35,10.22,5.66,0xc3b39c);
-   slab(x,-101.5,27,2,20.15,5.87,0x895139);
+   slab(x,-119.1,27.06,35,10.22,5.66,0xc3b39c);
+   slab(x,-101.5,27.06,2,20.15,5.87,0x895139);
    slab(x,-101.4,27,2,9.91,.33,0xf7d185);
    slab(x,-101.1,27,1.85,15.67,.48,0x99654a);
    for(let i=-3;i<=3;i++){
@@ -13964,13 +14382,14 @@ function make(site,room=null){
   for(let k of [-1,1]){
    court(k<0?-165:151,-141,98,88,4,k*.07,copper,false);
    azWing(k*65,-200,105,28,k<0?28.1:22.7,k);
-   parking(k<0?-235:224,-151,41,109);
+   // Leave room for the slightly rotated ends of the two courtyards.
+   parking(k<0?-238.9:227,-151,40,109);
    plant(k*256,155,k*233,218,92,68,1.52);
-   plant(k*293,-225,k*281,202,136,63,1.52);
-   plant(k*22,-275,k*269,-276,126,79,1.86);
+   plant(k*305,-225,k*294,202,136,46,1.52);
+   plant(k*22,-282,k*269,-285,126,68,1.86);
    plant(k*85,155,k*245,151,76,47,1.44);
-   plant(k*72,89,k*232,92,41,12,1.3);
-   plant(k*99,-86,k*230,-88,29,9,1.18);
+   plant(k*72,98,k*232,100,41,7,1.17);
+   plant(k*99,-88,k*215,-88,29,5,1.18);
   }
   // The drum sits above the west court roofline. A narrower revolving
   // cap and shutter rise above the two setback rings shown in the view.
@@ -13991,12 +14410,12 @@ function make(site,room=null){
   for(let k of [-1,1]){
    for(let j=0;j<3;j++){
     let u=22+j*10;
-    link(k*u,-69,k*u,-111,3.2,beige,.36);
+    azWalk([[k*u,-67],[k*u,-103]],3.2,beige,.36);
    }
-   link(k*17,-68,k*50,-45,4,stone,.32);
-   link(k*56,-69,k*157,-73,4,stone,.35);
-   link(k*55,58,k*84,58,5,beige,.29);
-   link(k*46,64,k*29,104,5,beige,.29);
+   azWalk([[k*17,-68],[k*52,-44]],4,stone,.32);
+   azWalk([[k*52,-69],[k*67,-73],[k*76,-79]],4,stone,.35);
+   azWalk([[k*54,58],[k*78,58]],5,beige,.29);
+   azWalk([[k*46,64],[k*40,79],[k*41.3,96]],4.55,beige,.29);
    for(let y of [-91,-46,-24,26,53,72,90]){
     let x=43*k;
     for(let i=0;i<7;i++){
@@ -14005,15 +14424,17 @@ function make(site,room=null){
     }
     slab(49*k,y,1.6,4.3,.3,1.03,wood,0,copper);
    }
-   plant(k*74,-184,k*183,-189,38,10,1.23);
+   plant(k*74,-221,k*183,-223,38,7,1.09);
    plant(k*206,127,k*83,133,31,18,1.04);
-   plant(k*238,23,k*243,81,22,14,1.31);
-   plant(k*87,-4,k*231,-2,24,10,.72);
+   plant(k*229,24,k*233,64,22,10,1.09);
+   plant(k*87,-.5,k*231,.2,24,3,.72);
    for(let n=0;n<56;n++){
     let x=k*(30+210*rnd()),y=123+rnd()*83;
     if(y>152&&x*k<73||x>100&&x<135&&y<151||Math.abs(x*k-146)<6&&y<151)continue;
     let r=.5+1.57*rnd();
-    withFinish(15,()=>dome(x,y,r*1.28,r,r*.88,n%3?rock:0xad8d71,rnd()*pi,.17,6,2))
+    const rot=rnd()*pi;
+    if(!(Math.abs(x)<150&&y>140&&y<156)&&!onWalk(x,y,r))
+     withFinish(15,()=>dome(x,y,r*1.28,r,r*.88,n%3?rock:0xad8d71,rot,.17,6,2))
    }
   }
 
@@ -14035,8 +14456,11 @@ function make(site,room=null){
     const a=rnd()*tau,v=Math.sqrt(rnd()),X=x+w*v*cos(a),Y=y+d*v*sin(a),s=.42+1.8*rnd();
     const c=arid?[0x8a924d,0x91965d,0xa08d68,0x85664e]:[0x475835,0x607943,0x6c8048,0x858b5c];
     if(X< -69&&X> -215&&Y>76&&Y<95)continue;
-    withFinish(15,()=>dome(X,Y,s,s*.78,s*(.38+rnd()*.52),c[i%4],a,.15,6,2));
-    if(i%8===0)tree(X,Y,.28+rnd()*.45)
+    const h=s*(.38+rnd()*.52);
+    if(!onWalk(X,Y,s)&&!(Y>141&&Y<156&&Math.abs(X)>24&&Math.abs(X)<151)
+      &&!(Y>84&&Y<135&&Math.abs(X)<39)&&!(Y>88&&Y<97&&Math.abs(X)<56))
+     withFinish(15,()=>dome(X,Y,s,s*.78,h,c[i%4],a,.15,6,2));
+    if(i%8===0)tree(X+s+1.6,Y,.28+rnd()*.45)
    }
   }
   // A translucent-looking shelter with fins, shade slats and narrow tube supports.
@@ -14064,7 +14488,7 @@ function make(site,room=null){
     bollard(20*k,180+8*j,1.18);
    }
    for(let j=0;j<9;j++){
-    const x=k*(40+j*21),y=111+.02*x;
+    const x=k*(48+j*21),y=110+.03*(Math.abs(x)-35);
     flat(x,y,7.8,.17,0xe4deca,0,.39);
    }
    for(let j=0;j<6;j++){
@@ -14079,7 +14503,7 @@ function make(site,room=null){
    drift(k*89,95,14,8,16,true);
    drift(k*28,149,9,12,18,true);
    drift(k*206,167,50,28,42,true);
-   drift(k*135,-232,84,16,38);
+   drift(k*135,-248,84,6.2,38);
   }
   // Low fieldstone terraces along the green and street-facing workshop portal.
   for(let j=0;j<4;j++)slab(0,-88-j*1.47,40-2*j,1.52,.2,.26+.24*j,beige);
@@ -14140,7 +14564,7 @@ function make(site,room=null){
   // Central planted roundabout with inward-facing arrivals and crosswalks.
   disk(0,111,36,24,.34,0,road);
   disk(0,111,26,16,.35,.26,beige,0,0x89795b);
-  disk(0,111,20,10,.62,0,0x716f46);
+  withFinish(2,()=>disk(0,111,20,10,.62,0,0x716f46));
   for(let i=0;i<42;i++){
    let t=i*tau/42,a=rnd()*1.6+1;
    dome(20*cos(t),111+10*sin(t),a,a*.86,a*.79,i%2?0x9a8b6d:0x586346,t,.59,7,3);
@@ -14202,7 +14626,7 @@ function make(site,room=null){
     shrub(k*(.35+rnd()*1.36),y,.33,1.72,.48+.95*rnd(),j%2);
     shrub(k*(27.4+33*rnd()),171+7*rnd(),.25,2,1.25,j%2);
    }
-   for(let j=0;j<16;j++){
+   for(let j=0;j<12;j++){
     let y=175+j*7.6;
     slab(k*15.6,y,.42,7.6,.2,.29,0xd4c4aa);
     slab(k*20.4,y,.27,7.6,.2,.26,0xc8b499);
@@ -14267,6 +14691,14 @@ function make(site,room=null){
   // Complete the divided drive where it curves back out through the
   // pines. The far end meets the diagonal road in the aerial photograph.
   const approach=[[0,261],[0,282],[-2,305],[-9,326],[-19,347],[-34,366],[-56,384],[-82,397],[-112,406],[-151,411],[-197,415],[-238,423],[-271,439],[-300,462]];
+  // Keep the existing diagonal street from the aerial visible. Fan
+  // both aprons out to the near kerb with a small rolling radius.
+  const bell=(t,k,z)=>[-272-29*t+k*(10.71+6.8*t**4),439+24*t+k*(13.62+8.58*t**4),z];
+  for(let i=0;i<16;i++)for(const k of [-1,1]){
+   const a=i/16,b=(i+1)/16,inner=14.3/17.3*k;
+   quad(bell(a,0,.29),bell(b,0,.29),bell(b,inner,.29),bell(a,inner,.29),road);
+   quad(bell(a,inner,.309),bell(b,inner,.309),bell(b,k,.309),bell(a,k,.309),beige)
+  }
   function follow(points,d){
    return points.map(([x,y],i)=>{
     const a=points[Math.max(i-1,0)],b=points[Math.min(i+1,points.length-1)];
@@ -14275,8 +14707,8 @@ function make(site,room=null){
    })
   }
   azWalk(approach,39,0x997654,.16);
-  azWalk(approach,31.1,road,.295);
-  azWalk(approach,5,0x826b45,.32);
+  azWalk(approach,31.1,road,.295,false);
+  withFinish(6,()=>azWalk(approach,5,0x826b45,.32,false));
   for(const k of [-1,1]){
    azWalk(follow(approach,15.4*k),.69,beige,.33);
    azWalk(follow(approach,2.54*k),.37,0xd3b379,.348);
@@ -14348,15 +14780,16 @@ function make(site,room=null){
    // north walk, perimeter path and the two service yards now join.
    const drive=[[k*35,110],[k*109,113],[k*200,115],[k*250,100],[k*262,51],[k*267,-206],[k*231,-234],[0,-234]];
    for(let s of [-1,1])azWalk(follow(drive,6.62*s),.54,0xbca582,.335);
-   for(let v of [-110,-158,-196]){
-    link(k*241,v,k*267,v,9.37,road,.297);
+   for(let v of [-111,-159,-191]){
+    // Flush entry throats align with the aisles, clear of parked cars.
+    azWalk([[k*240,v],[k*267,v]],8.22,road,.377);
     for(let j of [-1,1])link(k*244,v+4.77*j,k*258,v+4.77*j,.36,beige,.32)
    }
-   azWalk([[k*56,71],[k*87,89],[k*200,89],[k*231,81],[k*249,55],[k*249,9],[k*246,-80],[k*207,-82]],4.8,0xd4bca1,.309);
-   azWalk([[k*237,9],[k*249,9],[k*263,9]],5.7,stone,.321);
-   azWalk([[k*53,-81],[k*70,-94],[k*97,-94],[k*152,-94],[k*219,-94],[k*229,-99]],4.4,beige,.32);
-   azWalk([[k*53,-80],[k*75,-81],[k*96,-94],[k*96,-172],[k*95,-190]],3.9,0xcbb297,.32);
-   azWalk([[k*72,-173],[k*106,-173],[k*110,-190]],3.7,stone,.29);
+   azWalk([[k*53,70],[k*87,89],[k*200,89],[k*231,81],[k*249,55],[k*249,9],[k*247,-80]],4.8,0xd4bca1,.309);
+   azWalk([[k*237,9],[k*249,9],[k*256,9]],5.7,stone,.321);
+   azWalk([[k*53,-81],[k*70,-93],[k*97,-93],[k*152,-93],[k*220,-93],[k*223,-96.54]],4.4,beige,.32);
+   azWalk([[k*75,-81],[k*96,-94],[k*96,-172],[k*95,-186]],3.9,0xcbb297,.337);
+   azWalk([[k*72,-175],[k*102,-173],[k*106,-186]],3.7,stone,.29);
    azWalk([[0,-164],[0,-176],[k*90,-176],[k*111,-174]],5.1,beige,.35);
    link(k*25,-219,k*25,-235,8.8,road,.323);
    link(k*25,-219,k*25,-214,8.8,road,.323);
@@ -14486,9 +14919,13 @@ function make(site,room=null){
    }
   }
   for(let x of [-145,146]){
-   for(let j=0;j<6;j++)flat(x,108.47+2.16*j,5.1,.91,0xe8dcca,.033*Math.sign(x),.374);
-   azWalk([[x,89],[x,106]],5.8,beige,.382);
-   azWalk([[x,121],[x,142],[x+7.2,151.3]],5,beige,.374);
+   for(let j=0;j<6;j++)flat(x,108.47+2.16*j,5.1,.91,0xe8dcca,.033*Math.sign(x),.396);
+   azWalk([[x,x<0?80:89],[x,108.1]],5.8,beige,.382);
+   // Continue both crosswalks through the arrival gardens to the
+   // gateway walks. The east and west paths bend around the gate walls.
+   const dir=Math.sign(x);
+   azWalk([[x,119.7],[x,141],[dir*137,149.1],[dir*112,151.4],[dir*74,149.2],
+     [dir*45,145.3],[dir*28.32,146.4]],4.94,beige,.374);
    for(let k of [-1,1]){
     for(let j=0;j<14;j++){
      shrub(x+k*(4.4+1.72*rnd()),122+1.46*j,.27,1.36+rnd()*.79,.68+rnd()*.49,j%3);
@@ -14526,11 +14963,11 @@ function make(site,room=null){
    const edge=[[k*2.34,86],[k*4.3,79],[k*10.1,72],[k*19,67],[k*30,64],[k*42,63],[k*53,66],[k*68,69],[k*91,69]];
    azWalk(edge,5.67,0xdec9ab,.358);
    azWalk([[k*37,87],[k*30,82],[k*27,72],[k*24,65],[k*23,61]],4.55,0xd5bea1,.363);
-   azWalk([[k*86,76],[k*85,84],[k*82,93],[k*80,105]],5.4,beige,.347);
+   azWalk([[k*86,69],[k*85,84],[k*82,93],[k*80,105]],5.4,beige,.347);
    for(let j=0;j<8;j++){
     const x=k*(8+8.5*j),y=76+4.2*sin(.92*j);
     if(j<2||j>=3){
-     disk(x,y,4.3,3,.245,.45,rock,0,0x836c51,14);
+     withFinish(2,()=>disk(x,y,4.3,3,.245,.45,rock,0,0x836c51,14));
      if(j%2)tree(x,y,.56+.19*rnd());
      for(let m=0;m<12;m++){
       const r=2.57*rnd(),t=rnd()*tau;
@@ -14543,7 +14980,8 @@ function make(site,room=null){
    }
    for(let j=0;j<3;j++){
     const x=k*(22+j*12.4);
-    azWalk([[x,81],[x+k*4,85],[x+k*7,101]],3.66,beige,.346);
+    if(!j)azWalk([[k*12,85.61],[x,84],[k*41.3,96]],3.91,beige,.346);
+    else if(j===2)azWalk([[k*41.3,96],[k*57,97],[k*71,91],[k*86,89]],4.45,beige,.346);
     drift(x,94,5,3,11,true)
    }
    for(let j=0;j<5;j++){
@@ -14565,15 +15003,30 @@ function make(site,room=null){
    }
    // Boardwalks flanking the observation courtyard and the service quad.
    const x=k*151;
-   link(x,-84,x,-168,4.75,0xd0bba0,.435);
-   link(x-32,-139,x+32,-139,4.43,beige,.432);
-   link(x-28,-97,x+28,-97,4.92,beige,.41);
+   if(k>0){
+    // Keep the crosswalk clear between the paired benches.
+    azWalk([[x,-83],[x,-167]],4.75,0xd0bba0,.435);
+    azWalk([[x-32,-139],[x+32,-139]],4.43,beige,.432);
+   }else{
+    // The west side has a circular observatory occupying the middle bay.
+    // Approach the ring on its east tangent and end the paths at the kerb.
+    azWalk([[x,-83],[x,-137],[x,-166]],4.02,0xd0bba0,.434);
+    azWalk([[-195,-137],[-186.35,-137]],4.43,beige,.432);
+    azWalk([[-151.39,-137],[-134,-137]],4.43,beige,.432)
+   }
+   azWalk([[x-26,-96.4],[x+28,-96.4]],4.92,beige,.41);
+   for(const [v,len] of [[-28.45,49],[39,51]]){
+    withFinish(2,()=>flat(60*k,v,7.4,len,0x91865c,0,.242));
+   }
    for(let i=0;i<10;i++){
     const y=-99-i*6.52;
     for(let side of [-1,1]){
-     bollard(x+side*24,y,.99);
-     for(let j=0;j<5;j++)shrub(x+side*(23+6*rnd()),y-6*rnd(),.32,1.35,.61+rnd()*.47,j%3);
-     if(i%3===0)seat(x+side*20,y,side*pi/2)
+     if(k<0&&side<0&&y< -113&&y> -161)continue;
+     if(Math.abs(y+139)>3.5){
+      bollard(x+side*24,y,.99);
+      if(i%3===0)seat(x+side*20,y,side*pi/2)
+     }
+     for(let j=0;j<5;j++)shrub(x+side*(23+5*rnd()),y-6*rnd(),.32,1.35,.61+rnd()*.47,j%3)
     }
    }
    for(let z of [4.68,8.85,12.54])for(let i=-4;i<=4;i++){
@@ -14661,6 +15114,18 @@ function make(site,room=null){
   // remove billboard vegetation inside the main courtyards.
   for(let i=trees.length-1;i>=0;i--){
    const [x,y]=trees[i],r=Math.abs(x);
+   // Clear the mature trees from the court roofs, entry canopies,
+   // loading aisles and access roads. Keep the planted roundabout.
+   const radius=trees[i][2],island=(x/24)**2+((y-111)/14)**2<1;
+   const atRoof=(r>68&&r<240&&y> -66&&y<1.4)||(r>82&&r<120&&y> -83&&y< -61)||
+    (y< -179&&y> -218&&r<124)||(r>95&&r<258&&y< -94&&y> -210);
+   if(atRoof||(!island&&onWalk(x,y,Math.max(.53,.33*radius)))||
+      (y>404&&y<514&&Math.abs(x+310-.71*(y-464))<19)||
+      (y>86&&y<111&&r>21&&r<57)||
+      (y> -91&&y< -80&&r>223)||(r<22&&y>259&&y<282)||
+      (r>14&&r<35&&y>88&&y<133)||(r>49&&r<112&&y>154&&y<176&&radius>4.5)){
+    trees.splice(i,1);continue
+   }
    const nearObservatory=x> -186&&x< -138&&y> -126&&y< -67;
    const acrossHighBay=y>79&&y<194&&x>8+(220-y)*.49&&x<8+(220-y)*1.12&&trees[i][2]>3.6;
    if(nearObservatory||acrossHighBay||(x>67&&x<191&&y>7&&y<97)||(x< -70&&x> -212&&y>8&&y<82)||(x>14&&x<56&&y>168&&y<248)||(y>83&&y<96&&x< -69&&x> -198)||(y>77&&y<105&&Math.abs(Math.abs(x)-145)<4.2)||(y> -442&&y< -273&&r<270&&trees[i][2]>8.74)||(y>60&&y<158&&r>69&&r<157&&trees[i][2]>4.55)||(y>153&&y<262&&r<26.38)||(y>67&&y<110&&r<5)||
@@ -14671,7 +15136,10 @@ function make(site,room=null){
   }
   for(let i=gardens.length-1;i>=0;i--){
    const [x,y]=gardens[i],r=Math.abs(x);
-   if((x< -73&&x> -218&&y>87&&y<91.2)||(y>80&&y<145&&Math.abs(Math.abs(x)-145)<3.5)||(r>2.81&&r<15.39&&y>145&&y<264)||
+   if((onWalk(x,y,Math.min(.7,gardens[i][3]*.32))&&gardens[i][2]<.61)||
+      (y>404&&y<514&&Math.abs(x+310-.71*(y-464))<14)||
+      (x< -117&&x> -133&&y< -102&&y> -166)||
+      (x< -73&&x> -218&&y>87&&y<91.2)||(y>80&&y<145&&Math.abs(Math.abs(x)-145)<3.5)||(r>2.81&&r<15.39&&y>145&&y<264)||
       (r>20.71&&r<25.2&&y>160&&y<262)||
       (Math.abs(x-146)<7&&y>77&&y<109))gardens.splice(i,1)
   }
@@ -14960,7 +15428,7 @@ function make(site,room=null){
    for(let z of [4.66,9.32,14.68,17.24])azBeam(wing(1,0,z),wing(1,-43.5,z),.44,charcoal);
    link(178*k,-141,178*k,134,11,road,.18);
 
-   azWalk([[179*k,-141],[182*k,-157],[157*k,-167],[0,-167]],11,road,.21);
+   azWalk([[178*k,-141],[182*k,-157],[157*k,-167],[0,-167]],11,road,.21);
    azWalk([[178*k,134],[161*k,159],[110*k,165],[42*k,165]],12,road,.21);
   }
   // Long pools, fountain basins, lawn terraces and paired promenades.
@@ -14979,7 +15447,10 @@ function make(site,room=null){
     let y=-8+j*15;
     slab(k*59,y,9,12,.25,.35,0x728140);
     tree(k*59,y,1.28);
-    tree(k*72,y-3,1.18);
+    if(j>0){
+     withFinish(2,()=>flat(k*69.8,y-3,3.14,5.6,0x728140,0,.284));
+     tree(k*69.8,y-3,1.18)
+    }
     disk(k*48,y,.147,.147,.31,4.31,0x353634,0,bronze,9);
     disk(k*48,y,.25,.25,.32,.8,0x373131,0,bronze,10);
     disk(k*48,y,.24,.24,4.51,.72,0xf7d185,0,trim,10);
@@ -15032,8 +15503,8 @@ function make(site,room=null){
    tri([3.26*k,88.6,13.7],[3.26*k,93.4,13.7],[0,91,29.61],bronze);
   }
   for(let k of [-1,1]){
-   plant(k*189,-134,k*189,138,95,14,1.42);
-   plant(k*10,-182,k*186,-177,72,13,1.18);
+   plant(k*194,-134,k*194,138,95,9,1.42);
+   plant(k*10,-187,k*186,-184,72,9,1.18);
    pocketGarden(k*24,149,47,4,112);
   }
 
@@ -15071,7 +15542,7 @@ function make(site,room=null){
      slab(x+t*16.21,y,.15,34,.77,.12,0x987446);
      slab(x,y+t*17.72,32,.19,.73,.19,0x987446)
     }
-    for(let i=0;i<4;i++)slab(k*39.82,y-14.8+9.6*i,.3,.96,.78,.13,0xffc060);
+    for(let i=0;i<4;i++)slab(k*39.82,y-14.8+9.6*i,.3,.96,.78,.17,0xffc060);
    }
    // Dark stone sculpture and tapered gold edging above the inscription.
    azBeam([k*3.26,93.5,13.71],[0,91.12,29.61],.118,0xc6a968);
@@ -15094,10 +15565,11 @@ function make(site,room=null){
     dome(x,y,.75,1,.76,i%4?0x688041:0x8a7447,0,.16,6,2);
    }
    for(let i=0;i<5;i++){
-    drift(k*164,-151+79*i,22,9,21);
+    drift(k*(i===1?190:150),[-151,-72,7,86,176][i],i===1?5:11,5,21);
    }
-   plant(k*201,-84,k*193,150,84,24,1.44);
-   plant(k*70,164,k*166,163,39,17,1.12);
+   plant(k*204,-84,k*202,150,84,12,1.44);
+   plant(k*80,177,k*129,177,25,5,1.12);
+   plant(k*148,177,k*166,178,14,5,1.12);
   }
   function pocketGarden(x,y,w,d,n,dry=false){
    for(let i=0;i<n;i++){
@@ -15144,7 +15616,10 @@ function make(site,room=null){
    for(let j=0;j<7;j++){
     const x=60*k,y=1+j*16;
     pocketGarden(x,y,5,8,13);
-    if(j<6)tree(66*k,y+3,1.52+.26*rnd());
+    if(j<6){
+     withFinish(2,()=>flat(k*65,y+9,4.61,5.1,0x728140,0,.273));
+     tree(k*65,y+9,1.52+.26*rnd())
+    }
     for(let i=0;i<4;i++){
      const X=53*k,Y=y+i*2.33;
      slab(X,Y,.29,.29,.35,.37,0xb5a287);
@@ -15300,20 +15775,20 @@ function make(site,room=null){
   path([[-42,165],[42,165]],12,.219,road);
   path([[-140,179],[-120,191],[0,191],[120,191],[140,179]],5.43);
   for(let k of [-1,1]){
-   path([[k*178,139],[k*178,222],[k*156,237],[0,237]],10.53,.26,road);
-   path([[k*167,134],[k*157,148],[k*147,156],[k*80,157],[k*53,145],[k*51,108]],4.77);
+   path([[k*178,134],[k*178,222],[k*156,237],[0,237]],10.53,.26,road);
+   path([[k*178,134],[k*167,134],[k*157,148],[k*147,156],[k*80,157],[k*53,145],[k*51,108]],4.77);
    path([[k*157,149],[k*169,86],[k*169,-35],[k*137,-40]],3.7);
    path([[k*74,-47],[k*74,143],[k*67,162],[k*67,191]],3.21);
    path([[k*49,120],[k*84,120],[k*142,120],[k*167,102]],4.03);
    path([[k*83,119],[k*131,53],[k*168,21]],3.39);
    path([[k*75,44],[k*126,44],[k*168,44]],3.16);
    path([[k*93,155],[k*93,165]],2.9);
-   path([[k*85,-100],[k*124,-104],[k*169,-118]],3.41);
-   path([[k*164,-101],[k*164,-135],[k*154,-142],[k*77,-142]],3.46);
-   path([[k*139,156],[k*139,182],[k*139,220],[k*78,220]],2.8);
+   path([[k*85,-92],[k*85,-100],[k*124,-104],[k*164,-118]],3.41);
+   path([[k*178,-101],[k*164,-101],[k*164,-135],[k*154,-142],[k*77,-142],[k*77,-167]],3.46);
+   path([[k*139,156],[k*139,182],[k*139,220],[k*67,220]],2.8);
    for(let i=0;i<10;i++){
-    const x=k*(85+i*8.63);
-    tree(x,-109,.81+.24*rnd());
+    const x=k*(91+i*7.41);
+    tree(x,-121,.81+.24*rnd());
     tree(x,-135,.89+.17*rnd());
     if(i<7)tree(x,131.32,.84+.22*rnd());
     if(i>0&&i<6)tree(x,212.75,.92+.39*rnd());
@@ -15322,7 +15797,9 @@ function make(site,room=null){
     if(i%2===1)seat(x,124,-pi)
    }
    for(let j=0;j<11;j++){
-    const y=-29+j*12.45;
+    // Leave a clear gap where the crosswalk cuts through each row.
+    const y=-29+j*12.45-(j===6?6.7:j===5?1.7:j===4?2.9:0);
+    withFinish(2,()=>flat(k*82,y,5.5,5.88,0x718442,0,.242));
     tree(k*82,y,.86+.49*rnd());
     tree(k*162,y,.81+.38*rnd());
     for(let i=0;i<3;i++){
@@ -15335,11 +15812,12 @@ function make(site,room=null){
     }
    }
    for(let n=0;n<3;n++){
-    const x=k*(107+19*n),y=16+n*27;
+    const x=k*[106,120,147][n],y=[10,27,69][n];
     for(let j=0;j<6;j++)tree(x+5.44*cos(j),y+8.06*sin(j),1.02+.22*rnd())
    }
    for(let j=0;j<21;j++){
     const x=k*(3+j*7.64);
+    if(j<9)withFinish(2,()=>flat(x,211.62,5,4.1,0x6b743a,0,.248));
     tree(x,211.62,.81+.41*rnd());
     if(!(j%2))bollard(x,216.71,.88);
     if(j<8)seat(x,201.88,0)
@@ -15383,7 +15861,6 @@ function make(site,room=null){
    const [x,y]=trees[i];
    if(Math.abs(x)<163&&y< -39&&y> -101)trees.splice(i,1)
   }
-  const startDistrict=trees.length;
   const reserve=[];
   const aerial=(x,y,z=0)=>[(x-1024)*3.125,(y-1024)*3.125,z];
   const channel=[
@@ -15458,6 +15935,10 @@ function make(site,room=null){
   ];
   for(const tract of tracts){
    const raw=tract.map(q=>aerial(...q)),n=raw.length;
+   for(let j=0;j<n;j++){
+    const p=raw[j],q=raw[(j+1)%n];
+    reserve.push([p[0],p[1],q[0],q[1],6.6]);
+   }
    const contour=(w,z,c)=>{
     const section=(j,d)=>{
      const [x,y]=raw[j],prev=raw[(j+n-1)%n],next=raw[(j+1)%n];
@@ -15482,17 +15963,25 @@ function make(site,room=null){
     const [x,y,z]=path[j-1],[u,v,h]=path[j];
     const d=Math.hypot(u-x,v-y),a=Math.atan2(v-y,u-x);
     reserve.push([x,y,u,v,width*.5+.85]);
-    const local=(s,t,b)=>axis(x,y,s,t,a,z+(h-z)*s/d+b);
+    // Match the deck, kerbs and paint along the bisector at every
+    // bend. The shared cross-sections also work on changes of grade.
+    const prev=path[j-2],next=path[j+1];
+    const start=prev?Math.tan((a-Math.atan2(y-prev[1],x-prev[0]))*.5):0;
+    const end=next?Math.tan((Math.atan2(next[1]-v,next[0]-u)-a)*.5):0;
+    const local=(s,t,b)=>{
+     const f=s/d;
+     return axis(x,y,s-t*(start+(end-start)*f),t,a,z+(h-z)*f+b)
+    };
     const paint=(start,end,v,r,b,c,m=7)=>{
      withFinish(m,()=>quad(local(start,v-r/2,b),local(end,v-r/2,b),local(end,v+r/2,b),local(start,v+r/2,b),c))
     };
-    const wall=(p,b,H,c)=>quad(local(-.42,p,b),local(d+.42,p,b),local(d+.42,p,b+H),local(-.42,p,b+H),c);
+    const wall=(p,b,H,c)=>quad(local(0,p,b),local(d,p,b),local(d,p,b+H),local(0,p,b+H),c);
     const girder=Math.min(1.9,Math.max(.13,Math.min(z,h)-.16));
-    paint(-.46,d+.46,0,width,0,c,4);
-    if(girder>.5)paint(-.4,d+.4,0,width,-girder,0x777a79,7);
+    paint(0,d,0,width,0,c,4);
+    if(girder>.5)paint(0,d,0,width,-girder,0x777a79,7);
     for(const k of [-1,1]){
      wall(k*width*.5,-girder,girder+.63,0xb0b0ab);
-     paint(-.44,d+.44,k*(width*.5-.18),.42,.64,0xccccbe);
+     paint(0,d,k*(width*.5-.18),.42,.64,0xccccbe);
      paint(0,d,k*(width*.5-.75),.18,.058,0xeee9d8)
     }
     paint(0,d,0,.43,.085,0xe7b461);
@@ -15555,6 +16044,7 @@ function make(site,room=null){
   const towpath=[[1150,523],[1162,533],[1174,560],[1177,581],[1174,612],[1166,640]];
   for(let i=1;i<towpath.length;i++){
    const a=aerial(...towpath[i-1]),b=aerial(...towpath[i]);
+   reserve.push([a[0],a[1],b[0],b[1],6.3]);
    line(a,b,12.6,.67,0xeedda3,11);
    line(a,b,8.8,.71,0x102459,11)
   }
@@ -15621,6 +16111,8 @@ function make(site,room=null){
   function depot(px,py,w,d,h,a=0,type=0){
    const [x,y]=aerial(px,py);
    w*=3.125;d*=3.125;
+   const dx=.5*w*cos(a),dy=.5*w*sin(a);
+   reserve.push([x-dx,y-dy,x+dx,y+dy,d*.5+1]);
    const wall=[0xbab9ac,0xab8d79,0xbbbbbf,0xb5a691][type],roof=[0xd0d1c8,0x818586,0x9a9c9d,0xbcbcb6][type];
    const box=(u,v,W,D,z,H,c,top=c)=>{
     const [x1,y1]=axis(x,y,u,v,a);
@@ -15701,7 +16193,7 @@ function make(site,room=null){
    }
    return false
   };
-  for(let i=trees.length-1;i>=startDistrict;i--){
+  for(let i=trees.length-1;i>=0;i--){
    const [x,y,r]=trees[i];
    if(outsideLand(x,y,r))trees.splice(i,1)
   }
@@ -15868,8 +16360,15 @@ function make(site,room=null){
    let last;
    for(let i=0,n=nodes.length*7;i<=n;i++){
     const {x,y}=cr.getPoint(i/n),t=cr.getTangent(i/n);
-    const q=d=>[x-d*t.y,y+d*t.x,z], row=[q(-w/2-edge),q(-w/2),q(w/2),q(w/2+edge)];
-    if(last)for(let j=edge?0:1;j<=(edge?2:1);j++)quad(last[j],row[j],row[j+1],last[j+1],j===1?c:border,1,false);
+    // Put the shoulder below the carriageway, including at crossings.
+    // The asphalt then covers both shoulders of a side street where they meet.
+    const q=(d,h=z)=>[x-d*t.y,y+d*t.x,h];
+    const row=[q(-w/2),q(w/2)];
+    if(edge)row.push(q(-w/2-edge,z-.029),q(w/2+edge,z-.029));
+    if(last){
+     quad(last[0],row[0],row[1],last[1],c,1,false);
+     if(edge)quad(last[2],row[2],row[3],last[3],border,1,false)
+    }
     last=row
    }
   }
@@ -15923,13 +16422,14 @@ function make(site,room=null){
      reserve((x+X)/2,(y+Y)/2,Math.hypot(X-x,Y-y),w+1.3,Math.atan2(Y-y,X-x))
     }
     const draw=smooth?curve:path;
+    const grade=main?.229:.215;
     if(smooth){
-     draw(nodes,w,main?0x585a59:0x686964,.221,main?1.49:.82,4,0xc5b9a4);
-     if(main)draw(nodes,.19,0xf1cd7c,.236,0,9)
+     draw(nodes,w,main?0x585a59:0x686964,grade,main?1.49:.82,4,0xc5b9a4);
+     if(main)draw(nodes,.19,0xf1cd7c,.25,0,9)
     }else{
-     draw(nodes,w+(main?4.7:2.1),0xc8bca9,.202,3);
-     draw(nodes,w,main?0x585a59:0x686964,.221,4);
-     if(main)draw(nodes,.18,0xf1cd7c,.236,9)
+     draw(nodes,w+(main?4.7:2.1),0xc8bca9,grade-.031,3);
+     draw(nodes,w,main?0x585a59:0x686964,grade,4);
+     if(main)draw(nodes,.18,0xf1cd7c,.25,9)
     }
    }
    function row(start,end,n,r=1,jitter=0){
@@ -16148,13 +16648,18 @@ function make(site,room=null){
    const a=-pi/2+.045, brick=0x9c5038, red=0xaf5133, cream=0xeee3cd;
    const post=mainPost(-68,0,a);
    const {box,walk,xy,lamp,bench,bed}=post;
+   // Continuous green on the two parade blocks covers the underlying
+   // historic parking rows between the modelled lanes and sidewalks.
+   box(0,60,395,204,.094,0,0x7c944d,2);
+   box(-6,192,381,73,.099,0,0x83954e,2);
    box(36,65.5,313,53,.13,0,0x71954e,2);
    for(let j=0;j<15;j++)box(-115+j*21+5,65.5,10,53,.131,0,j%2?0x789954:0x71914b,2);
    walk(8,29,391,10,.24,0x8f877b);
-   box(8,29,392,7.8,.256,0,0x626569,4);
+   box(2,29,404,7.8,.256,0,0x626569,4);
    walk(36,36.35,316,5.2,.262);walk(36,95.65,316,6.7);
    for(let k of [-120,-1,127,193])walk(k,66,3.9,77,.27);
-   for(let k of [-198,189])walk(k,62,8,281);
+   walk(-198,40,8,245,.264);
+   walk(189,61,8,240,.264);
    // Montgomery Street, Buildings 101 through 105. The Presidio Trust
    // survey gives the 63 ft middle and paired 43 by 114 ft wings. The
    // two later buildings have different roof outlines at the ends of the row.
@@ -16224,7 +16729,7 @@ function make(site,room=null){
     }
     for(const u of stepAt){
      const stairs=Math.round((base-.22)/.17),tread=.312;
-     for(let j=0;j<stairs;j++)box(u,front+.02+j*tread,2.46,tread+.022,.17,(base-.17)*(1-j/stairs),0xc9bdad,15);
+     for(let j=0;j<stairs;j++)box(u,front+.02+j*tread,2.46,tread+.022,.17,(base-.17)*(1-j/stairs)-(j===0?.01:0),0xc9bdad,15);
      for(let k of [-1,1]){
       const x=u+k*1.18;
       for(let j of [0,stairs])box(x,front+j*tread,.063,.064,j?.21:base,.96,iron,7);
@@ -16293,7 +16798,7 @@ function make(site,room=null){
      walk(k*(half+1.84),-4,2.61,48,.24);
      walk(k*12,15.39,23.93,2.19,.258);
      tree(...f.xy(k*21.8,17.28),.67+rnd()*.22);
-     tree(...f.xy(k*20,-36.9),1.19+rnd()*.34);
+     tree(...f.xy(k*20,-31.8),1.19+rnd()*.34);
      withFinish(8,()=>quad(p(-.22,k*6.75-.45,ee+.01),p(.22,k*6.75-.45,ee+.01),p(.22,-.45,ee+4.38),p(-.22,-.45,ee+4.38),0xa34e38))
     }
     for(let t=-20;t<=20;t++)box(t*1.093,front-.2,.13,1.67,ee-.47,.24,cream,9);
@@ -16344,13 +16849,17 @@ function make(site,room=null){
    post.flag(-114,65,22);
    for(let t of [-68,57,142]){
     parking(...xy(t,112.61),t===142?48:94,19.44,a);
-    walk(t+23,125,3.18,47,.224)
+    walk(t+23,136,3.18,30,.224)
    }
-   for(let t of [-146,76])walk(t,143,4.31,82,.252);
+   walk(29,149,271,3.16,.236);
+   walk(166,150,3.16,49,.239);
+   walk(177.5,174,25,3.16,.239);
+   walk(-20,110,9.12,25,.242);
+   walk(7,121,52,3.18,.248);
    box(0,141,219,17,.12,0,0x8c945e,2);
    box(16,191,210,28,.12,0,0x8c945e,2);
    for(let t of [-150,-91,-29,33,95,157]){
-    walk(t,191,3.4,84,.245);
+    if(t!==-150)walk(t,184,3.4,70,.245);
     walk(t+19,-28,2.78,23,.238)
    }
    for(let i=0;i<6;i++){
@@ -16375,20 +16884,34 @@ function make(site,room=null){
    const route=(path,width=7)=>campusPath(path,width,0x646769,.219,.88,0xb9b29e);
    walk(8,-37,405,9);
    route([[-226,-188],[-110,-184],[-80,-184],[-42,-186],[1,-201],[116,-212],[234,-224],[385,-224]],8);
-   route([[111,-212],[103,-31],[96,100],[87,268]]);
+   // Curve around the ends of the historic row. No carriageway crosses
+   // the parade lawn, the north block or the pair of long hipped wings.
+   route([[83,-209],[82,-174],[78,-124],[80,-100],[98,-72],[103,-31],[96,100],[87,268]]);
    route([[204,-219],[205,-42],[199,112],[191,273]]);
    route([[274,-221],[270,-53],[261,113],[250,288]]);
    route([[-155,261],[-37,263],[89,271],[192,275],[251,277]]);
-   route([[-4,101],[96,103],[201,107],[262,109]],5);
-   for(let x of [116,154,219,255]){
-    link(x+4,-92,x-12,266,2.56,paver,.244);
+   route([[54,102],[96,103],[132,105],[153,105]],5);
+   link(152,105,160.5,106,2.74,paver,.259);
+   route([[193,107],[201,107],[262,109]],5);
+   route([[65,-192],[60,-78],[55,1],[53,104]],5.6);
+   link(53,104,44.5,157,3.6,paver,.277);
+   for(let x of [116,154,219,259]){
+    link(x+4,-92,x-(x===116?9.2:12),x===116?104:266,2.56,paver,.244);
     for(let t=-78;t<268;t+=24){
      if(Math.abs(t-105)<7)continue;
-     tree(x-4-t*.044,t,.76+rnd()*.4)
+     tree((x===116&&t>104?146:x===259?276:x-4)-t*.044,t,.76+rnd()*.4)
     }
    }
    flat(133,3,34,182,0x849952,avenue,.161);
-   for(let y of [-94,0,95])link(98-y*.044,y,162-y*.044,y+2.74,2.66,paver,.254);
+   for(let y of [-94,0,95]){
+    link(98-y*.044,y,154-y*.044,y+2.74,2.66,paver,.254);
+    link(55-y*.044,y,98-y*.044,y,2.65,paver,.258)
+   }
+   link(131,-111,131,-92,2.66,paver,.253);
+   link(158,-91,158,-111,2.66,paver,.253);
+   link(205,-98,270,-96,2.66,paver,.253);
+   link(219,-98,220,-90,2.66,paver,.253);
+   link(263,-96,263,-90,2.66,paver,.253);
    for(let y of [-4,116]){
     const x=181-y*.045;
     const b=row(x,y,86,13.9,8.04,a,0xe7c299);
@@ -16396,7 +16919,7 @@ function make(site,room=null){
      row(...b.xy(38*k,0),24,12,8.42,avenue,0xe3c09a);
      for(let u of [8,23])b.box(u*k,0,1.08,1.12,8,5,brick,8);
      b.walk(0,11*k,63,2.6);
-     b.walk(0,13*k,3.3,11)
+     b.walk(0,k*(k<0?19:15),3.3,k<0?20:15)
     }
    }
    row(99,-138,76,12,8.6,a);
@@ -16427,8 +16950,8 @@ function make(site,room=null){
    parking(122,151,37,77,avenue);parking(120,230,37,62,avenue);
    row(168,224,42,12,6.72);row(166,248,43,11.5,6.58);
    flat(64,204,42,119,0x88945a,avenue,.164);
-   for(let x of [42,89])link(x+3,147,x-2,264,3.6,paver,.25);
-   for(let y of [157,218,259])link(42,y,88,y+2,3.26,paver,.254);
+   link(44.5,157,40,264,3.6,paver,.25);
+   for(let y of [157,218,259])link(50.9-y*.042,y,99-y*.044,y+2,3.26,paver,.254);
    const squarePost=mainPost(63,219);
    disk(63,219,7.4,7.4,.23,.065,paver);
    squarePost.box(0,0,3.6,3.6,.27,.56,0xb4afa0,15);
@@ -16451,7 +16974,7 @@ function make(site,room=null){
    row(195,-296,52,15,7.43,a,0xdebb8e);
    row(159,-264,27,11.55,5.2);
    parking(153,-305,33,61,avenue);
-   route([[103,-210],[106,-316],[134,-346],[199,-349],[238,-227]],6);
+   route([[109,-211],[110,-310],[134,-346],[199,-349],[239,-224]],6);
    const transfer=mainPost(74,-252,avenue);
    transfer.walk(0,0,12,61);
    for(let k of [-1,1]){
@@ -16501,8 +17024,9 @@ function make(site,room=null){
     for(let k of [-1,1])q.box(0,k*1.08,3.87,.43,.17,.5,0xb88a5b,19)
    }
    route([[-125,-176],[-129,-41],[-132,83],[-136,194],[-124,237],[-113,261]]);
-   route([[-222,72],[-164,111],[-120,120],[-44,123]],5.3);
-   campusPath([[-222,72],[-197,21],[-181,-11],[-124,-47]],3.21,paver,.24);
+   route([[-222,72],[-164,111],[-132,118]],5.3);
+   campusPath([[-222,72],[-197,21],[-181,-11],[-147,-19],[-128,-15]],3.21,paver,.24);
+   campusPath([[-136,193],[-149,186],[-163,175],[-161,124],[-164,111]],3.19,paver,.244);
    campusPath([[-118,109],[-154,171],[-153,244],[-189,300]],3.22,paver,.243);
    campusPath([[151,277],[138,302],[149,311],[166,312],[205,287]],3.31,paver,.242);
    plant(-182,-108,-212,-47,44,36,1.43);
@@ -16524,10 +17048,10 @@ function make(site,room=null){
     }
    }
    campusPath(coast.map(([u,v],i)=>[u+Math.max(1,1.18*(i-4)),v+Math.max(1,10-.96*(i-4))]),3.2,paver,.24,.46);
-   campusPath([[-329,224],[-219,196],[-157,165],[-97,119],[-38,14],[22,-65],[44,-113],[122,-150],[155,-162],[241,-203]],8.55,road,.28,1.16);
-   campusPath([[-188,166],[-101,103],[-46,6],[15,-72],[39,-121],[117,-158],[151,-169],[231,-209]],2.8,paver,.265);
-   campusPath([[28,-43],[52,-22],[129,3],[159,12],[164,36],[113,182]],7,road,.258,1.1);
-   campusPath([[160,-136],[181,-90],[249,-63],[235,15],[203,118],[192,219]],6.5,road,.261,1.1);
+   campusPath([[-329,224],[-244,185],[-165,163],[-97,115],[-38,14],[22,-65],[44,-113],[122,-150],[155,-162],[241,-203]],8.55,road,.28,1.16);
+   campusPath([[-188,169],[-101,103],[-46,6],[15,-72],[39,-121],[117,-158],[151,-169],[241,-209]],2.8,paver,.265);
+   campusPath([[12,-51],[52,-22],[129,3],[159,12],[164,36],[113,182],[146,209],[193,211],[222,240]],7,road,.258,1.1);
+   campusPath([[162,-165],[178,-127],[192,-93],[249,-63],[235,15],[203,118],[192,211]],6.5,road,.261,1.1);
    // State register sketch map and descriptions, buildings 12, 162, 259–264 and 270.
    // On the creek side the two-storey gable and its shed stand apart from low brick offices.
    const a=pi-.49;
@@ -16548,7 +17072,7 @@ function make(site,room=null){
     const side=mainPost(...hall.xy(k*14.94,0),-.49-k*pi/2);
     for(let j=-3;j<=3;j++)for(let f=k>0?1:0;f<2;f++)side.pane(j*4.33,.065,2.16,1.15+f*4.25,2.31,timber)
    }
-   hall.walk(0,37.5,4.41,36);
+   hall.walk(0,49.4,4.41,60);
    hall.walk(0,25.8,63.9,2.8);
    hall.bed(-10.5,19.25,8,1.37,20,.18,.68);hall.bed(10.5,19.25,8,1.37,20,.18,.68);
    hall.lamp(7.4,23.9,.23,true);hall.bench(-11,24.1);
@@ -16584,7 +17108,7 @@ function make(site,room=null){
     q.eave(0,2.8,13.9,5.56,4.86,1.23,buff,0x83705a,timber,2.86)
    }
    const shore=mainPost(61,-79,a);
-   shore.walk(0,38,120,3.2,.265);
+   shore.walk(0,38,120,3.2,.288);
    for(let s of [-55,-28,38]){
     shore.walk(s,53,2.8,31,.258);shore.walk(s,27,2.8,24,.266);
     shore.lamp(s-2.5,43,.22,true)
@@ -16609,10 +17133,10 @@ function make(site,room=null){
    campusPath([[-115,58],[-76,19],[-22,-57],[83,-159]],3.4,paver,.238);
    campusPath([[-12,0],[-63,-28],[-126,-53],[-180,-84]],3.6,paver,.242);
    campusPath([[90,-114],[98,-139],[128,-168],[204,-205]],2.8,paver,.234);
-   campusPath([[170,-42],[155,-8],[128,38],[115,110]],3.22,paver,.231);
+   campusPath([[170,-42],[155,-8],[128,38],[115,110],[132,126]],3.22,paver,.231);
    campusPath([[183,-105],[150,-96],[125,-85],[95,-75]],3,paver,.241);
-   campusPath([[190,-84],[166,-25],[134,106],[106,161]],3.14,paver,.238);
-   link(48,23,30,58,3.01,paver,.261);
+   campusPath([[190,-84],[166,-25],[134,106],[106,161],[116,175]],3.14,paver,.238);
+   campusPath([[52,-22],[51,15],[48,23],[40,39],[30,58],[36,80],[72,85],[103,86],[125,85]],3.01,paver,.261);
    for(let j=0;j<3;j++)link(159-j*14,62+j*40,144-j*14,57+j*40,3.33,paver,.267);
    plant(12,87,92,131,19,16,1.32);
    plant(136,93,174,-8,13,9,1.19);
@@ -16660,7 +17184,7 @@ function make(site,room=null){
    }
    for(let i=0;i<172;i++)pier.box(.375+i*.75,0,.034,4,.757,.019,0x745032,9);
    for(let i=0;i<4;i++)pier.box(-1.11+i*.32,0,.32,4.17,.146,.17+.137*i,stone,15);
-   campusPath([[162,-358],[165,-346],[159,-313],[163,-276],[224,-254],[241,-203],[268,-151],[278,-64],[274,74],[217,262],[128,418],[83,554],[20,674]],7.16,road,.24,1.2);
+   campusPath([[162,-358],[165,-346],[159,-313],[163,-276],[224,-254],[241,-203],[268,-151],[278,-64],[274,74],[217,262],[158,423],[112,545],[20,674]],7.16,road,.24,1.2);
    campusPath([[181,-371],[206,-445],[256,-548],[319,-712]],7.61,road,.258,1.3);
    campusPath([[161,-359],[263,-361],[340,-308],[421,-261]],6.94,road,.259,1.12);
    campusPath([[236,-207],[319,-231],[384,-206],[398,-165]],6.26,road,.279,1.18);
@@ -16726,7 +17250,7 @@ function make(site,room=null){
     const d=1+cos(a-b);
     return (s,z)=>[x-s*(sin(a)+sin(b))/d,y+s*(cos(a)+cos(b))/d,z]
    });
-   const profile=[[-22,.145],[-18,.55],[-17,.15],[16,.15],[16.5,2.56],[19,2.64],[25,4.84],[31,5],[42,.146]];
+   const profile=[[-22,.145],[-18,.55],[-17,.181],[16,.181],[16.5,2.56],[19,2.64],[25,4.84],[31,5],[42,.146]];
    const finishes=[[2,0x81964c],[15,0xbdaa8d],[5,0x457988],[15,0xb69c78],[15,0xcebb96],[2,0x839851],[2,0x768c4a],[2,0x7c9852]];
    for(let i=0;i<moat.length;i++){
     const q=edge[i],p=edge[(i+1)%edge.length];
@@ -16734,20 +17258,28 @@ function make(site,room=null){
      const [m,c]=finishes[j-1],u=profile[j-1],v=profile[j];
      withFinish(m,()=>quad(q(...u),p(...u),p(...v),q(...v),c,1,j>3))
     }
-    const l=q(28,5.077),r=p(28,5.077);
-    link(l[0],l[1],r[0],r[1],2.86,paver,5.07)
+    withFinish(3,()=>quad(q(26.57,5.07),p(26.57,5.07),p(29.43,5.07),q(29.43,5.07),paver))
    }
    // Bridge crossings and footways by the public green.
    for(const [x,y,a] of [[-235,219,1.21],[-412,453,.128],[70,488,pi+.435]]){
     const m=mainPost(x,y,a);
-    m.box(-1,0,44,8.4,.16,.52,0xa99577,15,0xc7b598);
-    m.walk(-1,0,44,5.9,.696,road);
-    for(let s of [-1,1]){
-     m.box(0,4*s,44,.24,.68,1.02,0xcdb99d,15);
-     for(let j=-4;j<=4;j++)m.box(j*5,4*s,.69,.72,.67,1.29,0xb6a186,15)
+    // Follow the rise in the moat bank. The deck, kerbs and road
+    // meet at identical cross sections on both approaches.
+    const grade=[[-34,.267],[-23,.728],[0,.728],[13,2.95],[19,3.87],[24,5.25],[33,5.31],[38,4.52],[51,.267]];
+    for(let i=1;i<grade.length;i++){
+     const [u,z]=grade[i-1],[v,Z]=grade[i];
+     const strip=(a,b,d,h,c,f)=>withFinish(f,()=>quad(m.p(u,a,z+d),m.p(v,a,Z+d),m.p(v,b,Z+h),m.p(u,b,z+h),c));
+     strip(-3,3,0,0,road,4);
+     for(let k of [-1,1]){
+      strip(k*3,k*4.2,.012,.012,0xc7b598,3);
+      strip(k*4.2,k*4.2,.012,-.46,0xad9176,15);
+      const rail=(i===1||i===grade.length-1) ? .05 : .66;
+      strip(k*3.86,k*3.86,.012,rail,0xb99d7c,15);
+      strip(k*4.16,k*4.16,.012,rail,0xb99d7c,15);
+      strip(k*3.86,k*4.16,rail,rail,0xd2c4a6,15);
+      if(i>1)m.box(u,k*4.01,.69,.69,z,.91,0xb6a186,15)
+     }
     }
-    for(const [u,v,z,Z]of [[19,28,.69,5.1],[28,48,5.1,.21],[-22,-39,.69,.22]])
-     withFinish(3,()=>quad(m.p(u,-4,z),m.p(v,-4,Z),m.p(v,4,Z),m.p(u,4,z),0xb7a891))
    }
    // The existing parade lawn and the civic buildings surrounding it.
    const parade=mainPost(-187,451,-.335);
@@ -16756,20 +17288,22 @@ function make(site,room=null){
    const loop=[[-304,437],[-282,417],[-213,389],[-119,356],[-88,359],[-57,413],[-44,454],[-95,488],[-192,521],[-270,544],[-304,501],[-315,456],[-304,437]];
    drive(loop);
    campusPath(loop,2.33,paver,.286);
-   drive([[-319,459],[-371,454],[-443,447],[-554,432],[-580,478],[-559,616],[-482,688]]);
-   drive([[-234,189],[-220,251],[-200,284],[-172,326],[-150,366]]);
-   drive([[110,506],[44,478],[-17,453],[-48,442]]);
-   drive([[-145,252],[-201,279],[-329,317],[-369,410],[-348,527],[-279,584],[-193,602],[-125,563],[-26,505],[-6,449],[-39,385],[-97,335],[-145,252]]);
+   drive([[-315,456],[-361.8,459.4]]);
+   drive([[-445.7,448.7],[-554,432],[-580,478],[-559,616],[-482,688]]);
+   drive([[-217.1,266.6],[-200,284],[-172,326],[-150,366]]);
+   drive([[130,515],[100.5,502.3]]);
+   drive([[24,466.5],[-17,453],[-48,442]]);
+   drive([[-145,252],[-201,279],[-329,317],[-362,410],[-345,515],[-285,564],[-250,564],[-205,555],[-158,552],[-125,549],[-26,505],[-6,449],[-39,385],[-97,335],[-145,252]]);
    for(let i=0;i<6;i++){
     const x=-316+i*34,y=391-i*12;
     place(x,y,25.8,15.1,10.8,-.335,i%2?brick:0xb47153,slate);
-    link(x,y+3,x+9,y+27,3.11,paver,.271);
+    link(x,y+3,x+12,y+(i===0?47:34),3.11,paver,.271);
     tree(x+17,y+21,1.58);tree(x-14,y-12,1.47)
    }
    for(let i=0;i<5;i++){
     const [x,y]=parade.xy(-68+i*33,78);
     place(x,y,21.3,13.6,8.34,pi-.335,i%2?buff:brick,slate);
-    link(x,y,x-9,y-28,3.32,paver,.273);
+    link(x,y,x-6.5,y-18,3.32,paver,.273);
     tree(x-15,y-15,1.31)
    }
    for(let k of [-1,1]){
@@ -16781,7 +17315,7 @@ function make(site,room=null){
    }
    parade.flag(-5,-45,19.5);
    disk(...parade.xy(-5,-45),5.3,5.3,.168,.069,0xcebc96);
-   parade.walk(-5,-51,3.1,8,.253);
+   parade.walk(-5,-56,3.1,22,.253);
    // White board-and-batten Gothic chapel at the edge of the lawn.
    const chapel=mainPost(-306,523,-2.38);
    chapel.box(0,0,10.06,20.32,.19,6.1,timber,9);
@@ -16814,7 +17348,7 @@ function make(site,room=null){
    // Existing visitor buildings and neighborhood blocks on the west bank.
    drive([[-690,-132],[-596,-118],[-495,-83],[-452,14],[-432,141],[-408,213],[-329,224]]);
    drive([[-618,-119],[-593,67],[-551,210],[-538,332],[-550,436]]);
-   drive([[-685,256],[-533,232],[-405,203],[-334,211],[-219,196]]);
+   drive([[-685,256],[-533,232],[-405,203],[-334,211],[-244,185]]);
    drive([[-558,-105],[-442,-75],[-356,-28],[-294,53],[-278,115],[-281,204]]);
    for(let j=0;j<3;j++)place(-454+j*48,170-j*13,67,21,10.56,1.31,brick,slate);
    for(let j=0;j<5;j++){
@@ -16837,17 +17371,28 @@ function make(site,room=null){
    const G=siteWorks(),{path,curve,row,street,wing}=G;
    // Established lawns form a continuous surface through the campus,
    // following the woods and the long bend in the South Fork.
-   G.polygon([[-108,177],[-100,5],[-75,-155],[-25,-222],[69,-243],[97,-333],[174,-343],[230,-324],[326,-475],[405,-487],[496,-452],[533,-335],[499,-223],[387,-59],[338,-37],[268,-48],[253,-5],[337,27],[525,-125],[571,-122],[581,-93],[343,94],[320,215],[186,277],[64,233],[-15,188]],0x748846,.096,2);
+   G.polygon([[-139,178],[-128,151],[-123,65],[-105,-29],[-83,-151],[-39,-226],[16,-279],[68,-305],[94,-324],[127,-345],[176,-359],[224,-385],[291,-435],[339,-481],[406,-498],[481,-473],[513,-432],[529,-352],[507,-232],[396,-57],[359,-29],[329,-24],[327,5],[356,11],[525,-125],[571,-122],[581,-93],[401,73],[330,197],[318,222],[247,255],[186,277],[94,265],[-15,211],[-131,217]],0x748846,.096,2);
    G.polygon([[-131,218],[-22,213],[56,260],[50,351],[-18,377],[-122,357]],0x728347,.101,2);
    G.polygon([[43,57],[118,65],[151,77],[171,147],[147,186],[72,150]],0x82934e,.116,2);
    G.polygon([[232,-265],[311,-412],[410,-485],[463,-413],[460,-314],[423,-271],[290,-214]],0x7f964d,.117,2);
    G.polygon([[252,113],[356,15],[484,-78],[555,-117],[581,-99],[500,-35],[410,36],[359,80],[291,188]],0x7d904d,.122,2);
-   const brook=[[-634,588],[-499,416],[-354,266],[-219,226],[-153,183],[-126,86],[-117,-41],[-88,-168],[-49,-244],[41,-302],[166,-344],[253,-407],[365,-496],[463,-536],[657,-543],[858,-668]];
-   curve(brook,15.7,0x416e6d,.15,3.29,5,0x88785c);
-   for(let i=1;i<brook.length;i++)for(let k of [-1,1]){
-    const [x,y]=brook[i-1],[X,Y]=brook[i];
-    G.grove([x+k*23,y+k*19],[X+k*23,Y+k*19],51,24,1.63);
-    G.grove([x+k*12,y+k*10],[X+k*12,Y+k*10],19,7,.77)
+   // Keep the creek beyond the cabin porches and the three tanks. Sample
+   // one centreline for the water, dry banks and both strips of trees.
+   const brook=[[-634,588],[-499,416],[-354,266],[-219,226],[-170,185],[-142,131],[-126,47],[-117,-41],[-99,-168],[-58,-247],[31,-307],[92,-337],[124,-352],[170,-377],[253,-425],[365,-523],[463,-551],[657,-543],[858,-668]];
+   const channel=new T.CatmullRomCurve3(brook.map(([x,y])=>new T.Vector3(x,y,0)));
+   curve(brook,22.28,0x88785c,.139,0,6);
+   curve(brook,15.7,0x416e6d,.163,0,5);
+   const samples=channel.getPoints(brook.length*7);
+   for(let i=1;i<samples.length;i++){
+    const p=samples[i-1],q=samples[i];
+    G.reserve((p.x+q.x)/2,(p.y+q.y)/2,p.distanceTo(q),17,Math.atan2(q.y-p.y,q.x-p.x))
+   }
+   for(let i=0;i<15;i++)for(let k of [-1,1])for(const [n,spread,radius] of [[51,21,1.63],[19,6,.77]]){
+    for(let j=0;j<n;j++){
+     const t=(i+rnd())/15,p=channel.getPointAt(t),tangent=channel.getTangentAt(t);
+     const offset=k*(11.8+rnd()*spread),drift=(rnd()-.5)*2;
+     tree(p.x-tangent.y*offset+tangent.x*drift,p.y+tangent.x*offset+tangent.y*drift,radius*(.67+rnd()*.64))
+    }
    }
    for(const [s,t,n,w,r] of [
     [[-191,158],[-131,-198],180,66,1.71],[[-48,-194],[72,-276],83,38,1.64],
@@ -16867,11 +17412,12 @@ function make(site,room=null){
    street([[3,69],[-41,51],[-65,37],[-93,37],[-91,43],[-66,60],[-8,120]],6.46,false,true);
    street([[0,66],[58,84],[123,82],[177,110],[228,113]],6.86,false,true);
    street([[104,-117],[134,-81],[162,-18],[243,-32],[280,-14],[313,14],[341,43],[418,-15],[481,-60],[563,-124],[574,-124]],6.66,false,true);
-   street([[112,-130],[151,-145],[170,-180],[183,-222],[225,-198],[239,-182],[313,-262],[366,-282],[410,-290],[457,-290],[477,-292],[494,-321],[474,-432]],6.89,false,true);
+   street([[112,-130],[151,-145],[170,-180],[183,-222],[225,-198],[239,-182],[313,-262],[366,-282],[410,-285],[457,-285],[477,-292],[494,-321],[474,-432]],6.89,false,true);
+   withFinish(4,()=>disk(474,-432,7.08,7.08,.229,0,road));
    street([[185,-222],[155,-252],[128,-263],[119,-280],[128,-305],[152,-316],[173,-313],[178,-300],[159,-278],[128,-263],[107,-257]],5.87,false,true);
    street([[-318,242],[-313,277],[-287,295],[-242,269],[-192,223]],6.32,false,true);
    street([[-306,285],[-326,317],[-319,344],[-293,356]],5.83,false,true);
-   street([[230,155],[254,170],[281,186]],5.64,false,true);
+   street([[230,155],[254,170],[281,186],[311,206],[326,227]],5.64,false,true);
    street([[150,-50],[231,-69]],6.54);
    parking(-23,91,29,42,.224);parking(196,-64,69,23,-.065);
    parking(109,-65,41,15,.67);
@@ -16938,19 +17484,22 @@ function make(site,room=null){
     walk(-19.55,16.38,7.16,7.44,.329);
     walk(-19.55,29.17,23.69,4.62,.293);
     walk(-5.1,31.55,76.2,2.84,.278);
-    walk(-19.55,34.11,4.66,6.44,.291);
+    // The stripes span Hedrick Drive, with both landings on the entrance axis.
+    walk(-19.55,32.96,4.66,3.44,.291);
+    walk(-19.55,46.38,4.66,9.28,.291);
+    link(...xy(-19.55,48),44,22,3.23,paver,.289);
     walk(-3.12,16.68,2.6,27.2,.29);
     walk(8.67,10.56,43,2.56,.29);
     walk(28.86,19.54,2.57,21,.29);
-    for(let i=0;i<8;i++)walk(-19.55,37.82+1.06*i,4.12,.47,.317,0xe4ddd0);
+    for(let i=0;i<7;i++)walk(-19.55,35.01+1.04*i,4.12,.47,.317,0xe4ddd0);
     for(const u of [-35,-8,20]){
      base.lamp(u,28.1);base.bench(u,24.94,.25);
      tree(...xy(u-2.5,20.98),.95+.2*rnd())
     }
     base.flag(-7.66,22.34,13.2);
     base.marker(-29.56,28.69,'HEDRICK DRIVE',4.7,0x31454a);
-    motorcar(...xy(19,35.12),.29,a-pi*.5,0x384c60);
-    motorcar(...xy(-32,44.65),.29,a+pi*.5,0xdfd9ce,true)
+    motorcar(...xy(19,38.21),.29,a-pi*.5,0x384c60);
+    motorcar(...xy(-32,40.18),.29,a+pi*.5,0xdfd9ce,true)
    }
    // Bachelor quarters. Both wings bend into a single shallow central link.
    // Each roof half shares its mitred end vertices with the following run.
@@ -16998,7 +17547,7 @@ function make(site,room=null){
     for(let j=-2;j<=2;j++)for(let m=0;m<2;m++)back.pane(j*4.39,-8.69,2.42,1.38+3.52*m,1.92,trim,-1,1);
     for(let j=-1;j<=1;j++)back.box(j*3.12,3.96,1.38,1.76,9.49,1.27,0xa7a9a5,7);
     roofline(214,-92.17,.078,13,4.16,'RESIDENCE HALL');
-    path([[153,-75],[186,-88],[231,-85]],2.86);
+    path([[145,-72],[186,-88],[231,-85],[231,-69]],2.86);
     path([[188,-93],[193,-87],[195,-73]],4.13);
     row([162,-74],[228,-82],6,.78,2)
    }
@@ -17068,14 +17617,14 @@ function make(site,room=null){
      q.box(0,7.47*k,26,.06,1.39,.08,0x53565a,7);
      for(let j=-3;j<=3;j++)q.post(4.3*j,7.47*k,.082,.21,1.27,0x53565a,5)
     }
-    path([[32,13],[44,22],[71,30],q.xy(-11,-7)],3.23)
+    path([[44,22],[71,30],q.xy(-11,-7)],3.23)
    }
-   path([[43,11],[55,19],[109,39],[142,44],[170,29]],3.17);
-   curve([[63,-49],[87,-77],[135,-77],[162,-49],[208,-40]],3.02);
-   path([[113,24],[115,68],[97,82]],3.94);
+   path([[42.1,12.6],[55,19],[109,39],[142,44],[170,29],[175,22]],3.17);
+   curve([[65,-48],[82,-81],[117,-87],[143,-66],[162,-49],[208,-40],[216,-29]],3.02);
+   path([[113,22],[115,68],[97,82]],3.94);
    path([[-2,67],[-32,57],[-47,70],[-47,79]],4.34);
-   path([[9,111],[14,111],[17,146]],4.31);
-   for(const [u,v,X,Y] of [[25,33,42,17],[129,29,131,65],[138,39,151,87],[4,121,17,136]])row([u,v],[X,Y],4,.86,4);
+   path([[-2,111],[14,111],[17,146],[31,148]],4.31);
+   for(const [u,v,X,Y] of [[26,29,42,24],[129,29,131,65],[138,39,151,87],[4,121,17,136]])row([u,v],[X,Y],4,.86,4);
    G.shed(202.6,-183,28.52,16.45,-.901,5.81,2.38,0xb99e85,0xd3d4cc);
    // Fire service, clinic and emergency garage. Large glazed bay doors,
    // projecting parapets and paved aprons distinguish them from residences.
@@ -17214,12 +17763,12 @@ function make(site,room=null){
    street([[86,199],[119,179]],5.76);
    street([[229,155],[228,97],[228,75],[247,41]],5.83,false,true);
    parking(220.5,62.01,22.91,11.32,-1.018);
-   path([[203,57],[226,76],[239,56],[249,36],[264,45]],3.4);
-   path([[257,50],[242,81],[228,97]],2.68);
+   path([[199,53],[226,76],[239,56],[249,36],[264,45]],3.4);
+   path([[264,45],[257,50],[242,81],[228,97]],2.68);
    path([[247,135],[287,96],[324,64]],2.9);
-   path([[31,148],[63,159],[86,195],[112,173],[135,149]],2.48);
-   path([[105,225],[155,207],[217,176],[237,147]],2.71);
-   path([[327,14],[350,39],[385,13],[466,-46],[534,-98]],2.31);
+   path([[31,148],[63,159],[86,195],[112,183],[135,149],[135,101]],2.48);
+   path([[108,227],[155,207],[217,176],[237,147],[247,135]],2.71);
+   path([[313,14],[337,32],[350,39],[385,13],[466,-46],[534,-98],[554,-116]],2.31);
    // Ten individual cabins and smaller end pavilions from the loop aerial.
    const cabins=[
     [98.4,-267.7,1.56,10.18,9.07],[100.5,-289.9,-1.08+pi,10.81,9.13],
@@ -17228,7 +17777,7 @@ function make(site,room=null){
     [153,-298.3,-.01,10.37,9.04],[138.9,-290.2,-.76,10.52,9.29],[172.5,-274.5,-.769,10.51,4.31]
    ];
    for(const [i,[x,y,a,w,d]] of cabins.entries()){
-    const q=G.shed(x,y,w,d,a,3.78,2.43,0x94694c,i<7?0x635e58:0x846958),v=d/2;
+    const q=G.shed(x,y,w,d,i===2?-.72:i<7||i===9?a+pi:a,3.78,2.43,0x94694c,i<7?0x635e58:0x846958),v=d/2;
     for(const k of [-1,1]){
      q.pane(k*w*.276,v+.06,1.52,1.18,1.86,trim,1,1);
      q.post(k*w*.32,v+1.87,.112,.38,2.62,0x70462f,6)
@@ -17239,12 +17788,22 @@ function make(site,room=null){
     q.walk(0,v+3.84,1.84,3.49,.24);
     tree(...q.xy(w*.54,-3.66),.81)
    }
+   // Keep the cabin loop on the dry side of the creek. Link the two
+   // paths through the lawn to the doorways and the loop drive.
+   curve([[108,-257],[109,-283],[116,-302],[129,-311],[151,-318],[165,-317],[174,-308]],1.95);
+   for(const [u,v,y] of [[119,-323,-305],[135,-328,-313],[149,-332,-317],[164,-337,-317]])path([[u,v],[u,y]],1.78);
+   path([[98,-268],[109,-268]],1.89);
+   path([[100,-290],[111,-290]],1.89);
+   path([[108.4,-316.2],[113.7,-310],[116,-302]],1.89);
+   path([[153,-288],[153,-280],[157,-278]],1.8);
+   path([[145,-284],[153,-280]],1.61);
+   path([[172,-274],[163,-282]],1.8);
    // The existing oval, a proposed training field with spectator stands,
    // courts and support buildings on the northern recreation grounds.
    G.track(352,-398,.617,1.01,true);
    G.courts(428,-306,.02,2);
-   curve([[237,-272],[268,-327],[314,-316],[364,-344],[394,-313],[431,-285]],3.67);
-   curve([[262,-347],[293,-416],[365,-501],[424,-485],[447,-422],[391,-332]],3.38);
+   curve([[237,-272],[268,-321],[311,-311],[340,-316],[370,-339],[394,-313],[431,-285]],3.67);
+   curve([[268,-321],[267,-355],[300,-412],[365,-486],[418,-476],[432,-441],[423,-401],[391,-332],[394,-313]],3.38);
    wing(451,-387,73,25,2,pi*.5,'FITNESS',0x9c6248,true);
    path([[436,-387],[411,-390],[389,-338],[407,-306]],4.11);
    row([468,-431],[471,-347],9,1.11,7);
@@ -17288,10 +17847,10 @@ function make(site,room=null){
    wing(342,136,57,22,2,-.674,'LEADERSHIP',0x98604f,true);
    path([[-61,-132],[-24,-152],[12,-153],[65,-149],[94,-162]],4.42);
    path([[12,-181],[16,-122],[13,-93],[18,-67],[26,-57]],4.31);
-   path([[197,-271],[185,-249],[166,-240],[131,-236]],4.12);
-   path([[242,-312],[224,-291],[225,-267],[212,-206]],3.67);
-   path([[248,-49],[254,-24],[237,7],[216,14]],3.29);
-   path([[343,149],[331,164],[291,178],[268,169]],4.36);
+   path([[204,-267],[185,-249],[166,-240],[131,-236],[99,-254]],4.12);
+   path([[244,-308],[239,-291],[241,-260],[212,-204]],3.67);
+   path([[254,-49],[254,-24],[237,7],[218,17],[209,31]],3.29);
+   path([[351,146],[331,164],[291,178],[268,169],[244,165]],4.36);
    row([-12,-139],[37,-146],7,.93,4);
    row([170,-201],[208,-219],5,.83,5);
    // Formation lawn with low ceremonial steps and flagstaffs.
@@ -17321,7 +17880,7 @@ function make(site,room=null){
    row([68,107],[136,93],8,1.05,7);
    row([72,275],[109,294],5,.92,7);
    row([314,217],[420,124],16,.93,7);
-   path([[58,84],[63,120],[63,162],[88,185]],2.51);
+   path([[58,84],[63,120],[65,135],[61,159],[88,185]],2.51);
    // Grove plantings separate the student walks, family courts and lawn.
    for(const [x,y,u,v,n] of [
     [69,99,123,105,6],[90,138,138,151,7],[109,186,165,168,6],
@@ -17330,9 +17889,9 @@ function make(site,room=null){
     [413,20,530,-64,16],[379,63,472,-2,13],[315,179,359,173,5],
     [298,-226,376,-261,8],[209,-229,263,-266,7],[257,-327,289,-375,5]
    ])row([x,y],[u,v],n,.91,4.7);
-   curve([[45,107],[88,92],[151,106],[168,148],[166,184],[140,207]],2.53);
-   curve([[239,173],[273,190],[315,197],[380,153],[392,100],[481,30]],2.87);
-   curve([[143,12],[176,-13],[222,-13],[267,-4],[302,18],[327,58]],2.85);
+   curve([[15,111],[56,99],[88,92],[151,106],[168,148],[166,184],[140,207],[129,219]],2.53);
+   curve([[232,163],[273,190],[315,197],[380,153],[402,90],[476,19],[541,-41],[583,-18]],2.87);
+   curve([[138,16],[164,-9],[222,-13],[267,-4],[302,18],[327,58]],2.85);
    G.reserve(337,-161,98,154,.594);
    G.reserve(18,-139,45,52,-.13);
    G.reserve(144,-305,92,56,0);
@@ -17344,25 +17903,47 @@ function make(site,room=null){
    // Trace the lake's two banks individually. The north end bends west
    // into the open grassland, with a narrow neck at the wetland edge.
    const edge=[[-35.6,-63.3,37.7],[-75,-59,41],[-106,-58,41],[-129,-58,39],[-142,-57,37],[-146,-57,27],[-155,-57,19],[-169,-58,16],[-190,-60,17],[-208,-63,28],[-225,-68,32],[-242,-73,32],[-259,-81,28],[-278,-98,22],[-292,-106,18],[-308,-107,10],[-335,-94,5],[-360,-82,1],[-377,-74,-8],[-384,-66,-38],[-386,-60,-52]];
+   // A single continuous rim carries the water, the planted shelf and
+   // the two low retaining walls. Sharing normals closes the wedge gaps
+   // between consecutive bank segments at the wetland end.
+   const landward=[...edge.map(([y,l,r])=>[r,y]),[-56,-387],...edge.map(([y,l])=>[l,y]).reverse()];
+   const shore=new T.CatmullRomCurve3(landward.map(([x,y])=>new T.Vector3(x,y,.13)));
+   const border=[],n=landward.length-1;
+   function bank(t,d,z){
+    const c=shore.getPoint(t),v=shore.getTangent(t);
+    return [c.x-v.y*d,c.y+v.x*d,z]
+   }
+   for(let i=0;i<=n*5;i++){
+    const t=i/(n*5),next=bank(t,0,.13);
+    border.push(next);
+    if(i===0)continue;
+    const u=(i-1)/(n*5),formal=i<=30||i>n*5-30;
+    const strip=(d,h,D,H,c,m)=>withFinish(m,()=>quad(bank(u,d,h),bank(t,d,h),bank(t,D,H),bank(u,D,H),c));
+    strip(-.13,.137,5.3,.19,0x667847,2);
+    strip(5.3,.19,11,.092,0x71834a,2);
+    if(formal){
+     strip(-.58,.086,-.58,.345,0x8d9382,15);
+     strip(-.58,.345,.58,.345,0xaba18e,15);
+     strip(.58,.345,.58,.129,0x8d9382,15)
+    }
+   }
+   const faces=T.ShapeUtils.triangulateShape(border.map(([x,y])=>new T.Vector2(x,y)),[]);
+   withFinish(5,()=>{for(const [i,j,k] of faces)tri(border[i],border[j],border[k],0x376777)});
    for(let j=1;j<edge.length;j++){
     const [Y,L,R]=edge[j],[y,l,r]=edge[j-1];
-    withFinish(5,()=>quad([l,y,.13],[r,y,.13],[R,Y,.13],[L,Y,.13],0x376777));
     for(let k of [-1,1]){
-     const x=k>0?r:l,X=k>0?R:L,len=Math.hypot(X-x,Y-y),a=Math.atan2(Y-y,X-x);
-     const bank=(u,v,z)=>axis(x,y,u,k*v,a,z);
-     if(j<7)slab((x+X)*.5,(y+Y)*.5,len+.23,1.14,.085,.26,0x8d9382,a,0xaba18e);
-     else withFinish(2,()=>quad(bank(0,-.24,.14),bank(len,-.24,.14),bank(len,5.3,.25),bank(0,5.3,.25),0x667847));
-     for(let t=.41;t<len;t+=.86){
-      const [U,V]=bank(t,j<7?1.27+rnd()*1.37:4.3*rnd(),.16);
-      shrub(U,V,.17,1.1+rnd(),.56+.91*rnd(),0);
-      if(j>6&&t%4<1){
-       const [A,B]=bank(t,-.46,.14);
-       shrub(A,B,.14,.91,.84+rnd()*.61,1)
+     const len=Math.hypot(k>0?R-r:L-l,Y-y);
+     for(let d=.41;d<len;d+=.86){
+      const t=(j-1+d/len)/n,u=k>0?t:1-t;
+      const [x,y]=bank(u,j<7?1.27+rnd()*1.37:4.3*rnd(),.16);
+      shrub(x,y,.17,1.1+rnd(),.56+.91*rnd(),0);
+      if(j>6&&d%4<1){
+       const [a,b]=bank(u,-.46,.14);
+       shrub(a,b,.14,.91,.84+rnd()*.61,1,true)
       }
      }
     }
    }
-   withFinish(5,()=>tri([-60,-386,.13],[-52,-386,.13],[-56,-387,.13],0x376777));
    const frame=mainPost(center,2.9),{box,xy,wall,p,walk,post,bed}=frame;
    const ivy=(u,v,w,z,k,rich=true)=>{
     box(u,v,w,1.38,z-.55,.92,board,3,0x485135);
@@ -17420,7 +18001,7 @@ function make(site,room=null){
      if(j>=3)continue;
      const end=width[j+1]/2,e=end-far;
      // Stepped soil and cheek walls supporting the broader storey above.
-     box(k*(far+e/2),0,e+.04,2*v-1.51,.17,z+rise-.17,board,15,0x576b37);
+     box(k*(far+e/2),0,e,2*v-1.51,.17,z+rise-.17,board,15,0x576b37);
      for(let t of [-1,1]){
       const b=t*(v-.73);
       ivy(k*(far+e/2),b,e,z+rise,t,false);
@@ -17475,7 +18056,7 @@ function make(site,room=null){
      for(let i=0;i<=16;i++)q.walk(t*(.81+i*.75),13.4,.032,26.6,deck+.042,0xafa392)
     }
     for(let i=1;i<19;i++)q.walk(0,i*1.44,26,.034,deck+.044,0xaca08f);
-    q.box(0,1.84,33.15,3.69,top,.64,board,15,0x63763c);
+    q.box(0,1.84,33.15,3.69,top,.664,board,15,0x63763c);
     q.walk(0,1.84,33.15,3.69,top-.003,pale);
     q.face(-.95,3.704,7.13,top+.014,.576,0x4d514a,7);
     signage('WOODBRIDGE',...q.p(-.95,3.75,top+.32),5.21,.39,-k*pi/2);
@@ -17485,8 +18066,11 @@ function make(site,room=null){
     const length=run-26;
     q.box(offset,26+length*.5,12.3,length,.14,deck-.15,board,15,0x658043);
     q.walk(offset,26+length*.5,6.7,length,deck+.035,0xccc2ae);
-    q.box(offset,run/2,7.51,run,top+.005,.635,board,15,0x9d9d85);
-    q.walk(offset,run/2,7.51,run,top-.002,pale);
+    // The link starts at the outside edge of the entrance canopy.
+    // Abutting spans avoid a second, coplanar roof over each doorway.
+    const start=1.84+3.69/2;
+    q.box(offset,(run+start)/2,7.51,run-start,top,.64,board,15,0x9d9d85);
+    q.walk(offset,(run+start)/2,7.51,run-start,top-.003,pale);
     for(let i=0;i<16;i++){
      const t=run*(i+.54)/16;
      for(let l of [-1,1]){
@@ -17507,7 +18091,20 @@ function make(site,room=null){
       }
      }
     }
-    withFinish(2,()=>quad(q.p(offset-6.16,run,deck),q.p(offset+6.16,run,deck),q.p(offset+11,run+16,.2),q.p(offset-11,run+16,.2),0x73874d))
+    // Continue the passage down the bank. The turf and stone cheek
+    // walls span the change in grade at either end of the colonnade.
+    for(let side of [-1,1]){
+     const p=(x,d,z)=>q.p(offset+x*side,run+d,z);
+     withFinish(2,()=>{
+      quad(p(3.35,0,deck),p(6.16,0,deck),p(11,20,.2),p(3.35,20,.2),0x73874d);
+      tri(p(6.16,0,deck),p(19.15,0,.2),p(11,20,.2),0x728448)
+     })
+    }
+    const steps=72,step=20/steps;
+    for(let j=0;j<steps;j++){
+     const z=.208+(deck-.173)*(1-j/steps);
+     q.box(offset,run+(j+.5)*step,6.7,step,.18,z-.18,board,15,0xc6bca8)
+    }
    }
    // Water edge, meadow and wooded parking courts.
    walk(0,-37.13,101.1,2.65,.36);walk(0,37.73,104,4.11,.36);
@@ -17516,6 +18113,10 @@ function make(site,room=null){
     box(b,-38.51,.066,.066,.36,.94,frames,7);
     box(b+4.6,-38.51,9.2,.056,1.17,.07,frames,7)
    }
+   // Connect the planted medians to a continuous lawn. Previously
+   // narrow gaps between lots exposed a second row of aerial cars.
+   flat(130,-105,158,158,0x667c43,0,.122);
+   flat(-145,105,162,158,0x667c43,0,.122);
    for(let j=0;j<3;j++){
     parking(82+j*49,-102,36,136);parking(-96-j*50,102,36,136);
     plant(57+j*49,-39,57+j*49,-175,21,7,1.24);
@@ -17546,11 +18147,14 @@ function make(site,room=null){
    // access to the west through the woods and to the east via the roundabout.
    const approach=(path,w=7.43)=>campusPath(path,w,0x545858,.205,.68,0xada991);
    approach([[-113,-439],[-127,-403],[-122,-361],[-149,-268],[-183,-170],[-217,-113],[-246,-35],[-241,65],[-238,196]]);
-   approach([[-240,2],[-173,1],[-158,0]]);
-   approach([[199,1],[222,-1],[226,-61],[226,-141],[243,-194],[280,-226],[288,-229]]);
-   approach([[257,-482],[258,-346],[263,-282],[287,-229],[343,-186],[402,-165],[456,-146]],12);
-   approach([[482,-103],[491,-37],[474,96],[454,239],[439,360],[411,516]],12);
-   approach([[476,-146],[546,-201],[587,-222]],8);
+   campusPath([[-244,9],[-238,9],[-236.5,9]],6.7,paver,.271);
+   campusPath([[211,-3.2],[218,-3.2],[223,-2.5]],6.7,paver,.271);
+   approach([[-242,30],[-196,28],[-146,29],[-96,29]]);
+   approach([[82,-29],[131,-29],[180,-29],[224,-29]]);
+   approach([[223,-1],[226,-61],[226,-141],[243,-194],[280,-226],[288,-229]]);
+   approach([[257,-482],[258,-346],[263,-282],[287,-229],[343,-186],[402,-165],[456,-141]],12);
+   approach([[478,-107],[491,-37],[474,96],[454,239],[439,360],[411,516]],12);
+   approach([[476,-141],[546,-201],[587,-222]],8);
    disk(466,-124,24.9,24.9,.22,0,0xaba697,0,0xaba697,40);
    disk(466,-124,23.8,23.8,.223,0,road,0,road,40);
    disk(466,-124,12.4,12.4,.225,.36,0xb6b29e,0,0x6d854b,32);
@@ -17559,7 +18163,7 @@ function make(site,room=null){
     const x=82+j*49,X=-96-j*50;
     for(let k of [-1,1]){
      const u=k>0?x:X;
-     link(u,k*-11,u,k*-35,7.25,road,.247);
+     link(u,k*-29,u,k*-35,7.25,road,.247);
      const v=-k*181;
      link(u,k*-168,u,v,7.24,road,.234);
      for(let i=0;i<3;i++)frame.lamp(u+27,k*(-44-i*58),.23)
@@ -17567,8 +18171,9 @@ function make(site,room=null){
    }
    approach([[81,-181],[130,-181],[178,-184],[225,-193],[245,-195]]);
    approach([[-96,181],[-144,182],[-196,187],[-240,190]]);
-   approach([[163,0],[181,-.4],[207,0]]);
-   approach([[123,455],[111,411],[94,375],[129,307],[159,239]],5.86);
+   campusPath([[-237,9],[-236,18],[-225,26],[-199,26]],2.77,paver,.281);
+   campusPath([[212,-3.2],[213,-11],[211,-20],[197,-25],[180,-26]],2.77,paver,.281);
+   approach([[123,455],[111,411],[94,375],[125,316],[139,248],[195,205],[266,207],[334,222],[454,239]],5.86);
    const shed=(x,y,w,d,a)=>{
     const f=mainPost(x,y,a);
     f.walk(0,1,w+13,d+18,.18,0x747775);
@@ -17578,7 +18183,7 @@ function make(site,room=null){
     for(let k of [-1,1])f.box(w*.24*k,d*.5,w*.33,.36,.2,4.13,0x586467,7);
    };
    shed(123,462,41,24,.16);shed(210,-322,18,36,.086);
-   approach([[217,-300],[255,-301]],5.2);
+   approach([[217,-300],[263,-301]],5.2);
    // Set the firs back from open water, parking lanes and both main drives.
    const grove=(x,y,X,Y,n,w,s)=>plant(x,y,X,Y,n,w,s);
    grove(-103,-49,-126,-210,211,60,1.98);grove(-173,-41,-174,-156,137,39,2.15);
@@ -17586,8 +18191,8 @@ function make(site,room=null){
    grove(-290,22,-313,-230,223,91,2.14);grove(-251,-161,-210,-334,163,78,2.32);
    grove(-114,225,-160,315,99,77,2.01);grove(-189,218,-207,225,52,33,1.77);
    grove(-264,31,-301,240,121,47,2.13);grove(-121,436,-147,532,113,64,2.15);
-   grove(116,48,156,230,153,71,2.13);grove(88,44,180,41,64,19,1.71);
-   grove(84,69,88,286,128,39,1.95);grove(214,43,293,315,257,131,2.21);
+   grove(116,48,156,198,153,71,2.13);grove(88,52,180,50,64,19,1.71);
+   grove(84,69,88,286,128,39,1.95);grove(235,52,287,181,125,92,2.21);grove(214,253,293,315,132,58,2.21);
    grove(211,-40,209,-179,37,9,1.46);grove(256,-37,287,-143,71,37,1.94);
    grove(54,-217,193,-239,129,52,1.84);grove(37,-292,51,-454,123,48,2.06);
    grove(105,-314,173,-399,137,76,1.84);grove(241,414,407,174,145,91,2.21);
@@ -17601,7 +18206,7 @@ function make(site,room=null){
     const polys=T.ShapeUtils.triangulateShape(points.map(v=>new T.Vector2(...v)),[]);
     const a=b=>points.map(([x,y])=>[x,y,b]);
     withFinish(metal?7:8,()=>connect(a(z),a(h),c));
-    withFinish(15,()=>connect(a(h-.01),a(h+.31),metal?trim:band));
+    withFinish(15,()=>connect(a(h),a(h+.31),metal?trim:band));
     const ridge=a(h+.31);
     withFinish(0,()=>{for(const [i,j,k] of polys)tri(ridge[i],ridge[j],ridge[k],roof)});
     for(let i=0;i<points.length;i++){
@@ -17632,6 +18237,11 @@ function make(site,room=null){
    };
    // D2 north spine, two projecting teaching wings and recessed public door.
    // The library roof is a floor below the top classrooms.
+   // Continuous verges between the new building outlines, pedestrian
+   // network and car parks conceal the older footprint in the aerial.
+   const edgePath=[[-255,76],[-236,-25],[-168,-39],[28,-52],[139,-50],[228,-42],[252,-29],[266,61],[308,74],[310,146],[-233,146]];
+   const lawn=T.ShapeUtils.triangulateShape(edgePath.map(p=>new T.Vector2(...p)),[]);
+   withFinish(2,()=>{for(const [i,j,k]of lawn)tri([...edgePath[i],.106],[...edgePath[j],.106],[...edgePath[k],.106],0x808548)});
    const west=mainPost(0,0),tile=0x935240;
    volume([[-110,1],[-31,1],[-31,47.5],[-51.8,47.5],[-51.8,26],[-63.25,26],[-63.25,47.5],[-84.2,47.5],[-84.2,32.2],[-110,32.2]],.18,13.58,tile,roofDark);
    volume(outline(west,-59,-11.9,28,13.1),.19,9.39,tile,roofDark);
@@ -17731,7 +18341,7 @@ function make(site,room=null){
    box(0,1.48,18.48,18.83,15.37,.73,0xbab8ac,7,0xd8d9d5);
    for(let k of [-1,1]){
     box(k*11.42,-4,5.69,28.93,.23,14.66,red,8);
-    for(let j of [1.14,4.41,8.89,13.37,14.72])box(k*11.42,-4,5.99,29.16,j,.23,band,15);
+    for(let j of [1.14,4.41,8.89,13.37,14.70])box(k*11.42,-4,5.99,29.16,j,.23,band,15);
     box(k*11.42,-4,5.94,29.37,14.89,.47,band,15);
     box(k*8.5,9.56,.47,2.61,.23,15.38,0xa6a29a,7);
     box(k*8.5,10.9,.23,.09,.36,14.7,0xcebd93,7);
@@ -17750,7 +18360,10 @@ function make(site,room=null){
    walk(0,13,17.72,6.24,4.236,0xb09877);
    face(0,16.17,15.66,4.27,.71,0x414046);
    signage('STEWART CENTER',...p(0,16.25,4.61),7.68,.55,a);
-   walk(0,16.21,21.6,13.47,.313);walk(0,27.5,7.32,12.8,.306);for(let t=0;t<=8;t++)walk(0,34.93+1.19*t,6.26,.57,.308,0xe1ddd2);
+   walk(0,16.21,21.6,13.47,.313);
+   walk(0,29.72,7.32,15.84,.306);
+   for(let t=0;t<7;t++)walk(0,38.29+1.1*t,6.26,.55,.319,0xe1ddd2);
+   walk(0,47.62,7.32,5.75,.301);
    box(0,19.11,18.3,.87,.319,0,0x9f7059,15);
    for(let k of [-1,1]){
     walk(k*25.4,23,35.71,3.51,.284);
@@ -17773,15 +18386,20 @@ function make(site,room=null){
    center.marker(15.63,32,'WEBER STATE DAVIS',6.21,purple);
    for(let i=0;i<6;i++)walk(0,18.18+3.66*i,7.25,.061,.322,0x948778);
    campusPath([[-321,76],[-189,74],[6,73],[102,74],[213,73],[259,51]],7.3,road,.249,.87);
-   campusPath([[-201,66],[44,66],[98,68],[169,59],[201,63],[251,44]],3.42,paver,.275);
-   campusPath([[-28,-272],[26,-132],[62,-61],[142,-56],[290,-55]],8.1,road,.25,1.42);
-   campusPath([[-114,-34],[-18,-29],[58,-28],[141,-27],[156,-44]],6.3,paver,.28,.27);
+   campusPath([[-201,66],[44,66],[98,68],[169,63],[201,63],[251,44]],3.42,paver,.275);
+   campusPath([[-14,-243],[26,-132],[62,-61],[142,-56],[290,-55]],8.1,road,.25,1.42);
+   campusPath([[-124,-28],[-18,-29],[58,-28],[131,-27],[137,-42],[138,-56]],6.3,paver,.28,.27);
+   link(...northLobby.xy(0,7.91),52,-28,4.79,paver,.288);
+   link(-124,9.9,-112.9,9.9,3.98,paver,.285);
+   link(-31.71,9.9,-10,9.9,3.98,paver,.285);
+   link(-11,41,7,45.3,4.2,paver,.288);
    for(let u of [-124,-11,138])link(u,-28,u+1,69,4.62,paver,.26);
    for(let u of [-185,-73,153,259])parking(u,114,102,63);
    parking(40,114,101,63);
    plant(-218,-58,-43,-57,40,13,1.05);plant(25,-40,179,-42,26,8,1.17);
    for(let j=-7;j<7;j++){
-    tree(-10+j*16,-19,.87);if(j<4||j>6)tree(-10+j*16,59,.96);
+    if(j!==0&&j!==4)tree(-10+j*16,-19,.87);
+    if(j<2&&j!==0)tree(-10+j*16,59,.96);
 
    }
    for(let u of [-128.7,-16,96.5]){
@@ -17792,14 +18410,17 @@ function make(site,room=null){
     }
    }
    link(-232,148,218,148,5.71,road,.217);
+   link(-128.7,81,-124,77,4.74,paver,.281);
+   link(138,77,138,83,4.56,paver,.281);
+   link(-16,69,-11,65,4.72,paver,.281);
    link(113,-145,114,-53,3.8,paver,.246);
-   link(29,-137,89,-153,3.71,paver,.246);
-   link(103,41,102,60,3.7,paver,.289);link(129,45,139,48,3.11,paver,.289);
+   link(24,-138,55,-145,3.71,paver,.246);
+   link(103,52,102,67,3.7,paver,.289);link(118.8,45,139,48,3.11,paver,.289);
    link(-57.55,42,-57.55,66,3.82,paver,.289);link(9,46,9,66,3.39,paver,.289);
    for(let j=0;j<5;j++){
     tree(130.64,7+j*9.78,.92+rnd()*.26);tree(-18.8,6+j*9.7,.89+.39*rnd());
     tree(109.4,-71-j*12,.84+.22*rnd());
-    tree(111+j*5.67,55,.79+.31*rnd())
+    tree(112+j*4.61,53.82+(j<2?5:0),.79+.31*rnd())
    }
    motorcar(33,75,.27,pi/2,0xa8a8a6);motorcar(106,71,.27,-pi/2,0x47332d);
    // Existing Davis campus context. Approximate footprints use Weber's
@@ -17809,7 +18430,7 @@ function make(site,room=null){
    accessWay([[-381,94],[-335,77],[-304,67],[-283,74],[-231,75]],13);
    accessWay([[-326,74],[-301,133],[-280,155],[-203,167],[-65,182],[-28,173],[43,151],[149,149],[231,149],[308,147],[318,125],[321,11],[320,-46],[290,-55]]);
    accessWay([[-311,77],[-284,125],[-261,148],[-230,148]]);
-   accessWay([[-27,-269],[-63,-376],[-94,-452]],8.41);
+   accessWay([[-20,-257],[-63,-376],[-94,-452]],8.41);
    accessWay([[-688,-219],[-505,-291],[-307,-368],[-93,-451],[53,-509]],17);
    disk(-16,-250,9.72,9.72,.248,0,road);
    disk(-16,-250,4.4,4.4,.256,.24,0xb2aa9c,0,0x80944d);
@@ -17838,7 +18459,8 @@ function make(site,room=null){
    accessWay([[-622,-180],[-582,-192],[-555,-200],[-542,-199]],5.19);
    accessWay([[-567,-79],[-553,-96],[-512,-80],[-506,-54]],4.72);
    campusPath([[-544,-220],[-524,-193],[-514,-146],[-529,-106],[-505,-69],[-437,-37],[-386,29],[-365,70],[-322,58],[-269,65],[-121,65]],3.46,paver,.27);
-   campusPath([[-259,-9],[-219,-21],[-177,-25],[-124,-28]],2.91,paver,.266);
+   campusPath([[-250,65],[-250,23],[-238,-14],[-219,-21],[-177,-28],[-124,-28]],2.91,paver,.266);
+   campusPath([[-161.8,-1],[-155,15],[-134,18],[-124,19]],2.91,paver,.269);
    plant(-493,-144,-471,-67,19,25,1.12);plant(-531,-211,-512,-162,13,14,1.02);
    plant(-442,-57,-405,-3,18,16,1.19);plant(-351,123,-337,187,20,16,1.08);
    // Greenhouse west of D2, campus service walk and the Institute wing.
@@ -17853,7 +18475,7 @@ function make(site,room=null){
    }
    house.walk(0,13,5,9);house.bed(-5,11,3,10,19,.26,.87,0);
    smallBlock(65.8,-143.7,21.5,37.1,5.79,-.341,0xa2886a,0x5a605e);
-   link(51,-172,79,-181,6.8,road,.263);
+   link(10,-172,66,-174,6.8,road,.263);
    link(63,-121,112,-129,2.9,paver,.264);
    // East engineering bays open to a separate parking apron.
    parking(282,14,64,102);
@@ -17882,9 +18504,10 @@ function make(site,room=null){
    };
    stop(-364,102,pi/2-.36);stop(-403,57,-pi/2-.36);
    stop(-88,64,0);
-   for(let x of [-124,-16,138]){
-    for(let j=0;j<7;j++)flat(x,69+j*1.49,4.32,.56,0xe7e4d9,0,.31);
-    flat(x,66,5.17,1.08,0xd8bb62,0,.321)
+   for(let [x,y] of [[-124,73.56],[-16,73],[138,74.4]]){
+    for(let j=-3;j<=3;j++)flat(x,y+j*1.05,4.32,.52,0xe7e4d9,0,.311);
+    flat(x,y-5.18,5.17,1.08,0xd8bb62,0,.321);
+    link(x,y+3.91,x,82.75,4.71,paver,.278)
    }
    for(let u of [29,37,45,53]){
     const e=mainPost(u,81);
@@ -18037,22 +18660,32 @@ function make(site,room=null){
    for(let j=0;j<18;j++)walk(0,55.88+j*2.21,9.62,.06,.319,0x92866f);
    flat(13,-17,105,232,0x79904c,0,.102);
    const cx=25,cy=23;
-   link(-199,-139,138,-139,7.45,paver,.241);
-   link(-51,-139,-51,-75,3.46,paver,.244);
-   link(87,-139,87,148,4.47,paver,.243);
-   link(-43,-31,-43,128,3.85,paver,.243);
-   link(-182,103,-17,103,4.72,paver,.236);
-   link(-182,-21,-45,-21,3.9,paver,.236);
-   link(77,118,178,118,4.11,paver,.247);
-   link(-45,104,-45,219,6.94,road,.249);
+   // The three main walks pass the compass rose. Feed each spoke
+   // into the next path, terrace or door instead of stopping in the lawn.
+   link(-200,-139,114,-139,7.45,paver,.274);
+   link(-200,-139,-200,-21,3,paver,.244);
+   link(-101,-139,-101,-69,3.46,paver,.244);
+   link(-51,-50,-43,-50,3.46,paver,.244);
+   link(87,-139,87,118,4.47,paver,.243);
+   link(-43,-139,-43,128,3.85,paver,.243);
+   link(-200,103,-16,103,4.72,paver,.236);
+   link(-200,-21,-43,-21,3.9,paver,.236);
+   link(-169,-21,-169,103,3.11,paver,.239);
+   link(-178,50,-168,50,3.37,paver,.238);
+   link(-119.9,66.76,-111,66.76,3.37,paver,.238);
+   campusPath([[-111,66.76],[-111,40],[-128,36],[-169,36]],3.37,paver,.239);
+   link(87,-54,100,-54,3.86,paver,.243);
+   link(87,118,179,118,4.11,paver,.247);
+   link(-45,104,-45,186,6.94,road,.249);
    for(let t=0;t<5;t++)link(-147+t*21,-22,-147+t*21,-30,3.1,paver,.229);
+   for(const [v,left,right] of [[-111,-101,111],[-81,-101,150],[-35,-43,87],[-22,-43,87],[-6,-43,87],[cy,-43,123],[74,-43,146]]){
+    link(left,v,right,v,v===cy?4.87:3.17,paver,.249)
+   }
+   link(150,-89,150,-81,4.06,paver,.248);
+   link(123,23,123,51,3.23,paver,.247);
    for(let k of [-1,1]){
     link(cx+k*34,-140,cx+k*34,103,3.21,0xd4cab8,.215);
-    for(let t of [-111,-81,-22,-6,cy,74]){
-     link(t>-24?-54:-101,t,125,t,t===cy?4.87:3.17,paver,.249);
-
-    }
-    for(let s of [-1,1])link(cx,cy,cx+58*s,cy+(k<0?-60:51),3.41,paver,.242);
+    for(let s of [-1,1])link(cx,cy,cx+62*s,cy+(k<0?-58:51),3.41,paver,.242);
     for(let i=0;i<9;i++){
      const b=mainPost(cx+k*31.9,-122+18*i,k*pi/2);
      b.bench(0,0);b.bed(0,.93,3.7,.7,14,.18,.55,0);
@@ -18064,21 +18697,21 @@ function make(site,room=null){
      tree(cx+k*42,30+11.4*i,1.39);
      tree(cx+k*50,2+14*i,1.51)
     }
-    plant(65*k+cx,-16,65*k+cx,89,31,10,1.29)
+    plant(55*k+cx,-16,55*k+cx,89,31,10,1.29)
    }
    link(cx,-138,cx,74,6.24,0xd0c6b4,.259);
    disk(cx,cy,14.33,14.33,.278,0,0xbaa78f,0,paver,60);
    for(let i=0;i<16;i++){
     const t=i*pi/8,v=(i%2?10.72:6.68);
     const at=(r,a)=>[cx+r*cos(a),cy+r*sin(a),.306];
-    withFinish(15,()=>tri(at(1.93,t-.24),at(v,t),at(1.93,t+.24),i%2?0x526c76:0x985334));
+    withFinish(15,()=>tri(at(1.93,t-pi/16),at(v,t),at(1.93,t+pi/16),i%2?0x526c76:0x985334));
     if(i%2===0){
      const b=mainPost(cx+13*cos(t+.32),cy+13*sin(t+.32),t+pi/2+.32);
      b.bench(0,0,.28);
     }
    }
    arc(cx,cy,11.75,.37,.317,0,0x8f7454);arc(cx,cy,4,.17,.321,0,0xb79b75);
-   disk(cx,cy,1.98,1.98,.328,0,0x586e77);
+   withFinish(7,()=>disk(cx,cy,1.98,1.98,.328,0,0x586e77));
    // Trace outer walls and real light courts separately. The campus map is
    // a perspective drawing. Its building keys and the USGS roofs together
    // distinguish the courts from low penthouses and the two-storey links.
@@ -18157,20 +18790,21 @@ function make(site,room=null){
    back.box(0,1,20,33.25,13.06,1.09,0xa19c8c,7,0xc6c4b9);
    lakeBlock([[123,40],[135,29],[158,29],[158,48],[179,48],[179,113],[159,113],[159,63],[123,63]],2,0xa45f44,[],0xbcb4a3);
    lakeDoor(123,51,pi/2,7.73);
-   link(99,51,123,51,3.8,paver,.262);
-   link(146,70,146,118,3.24,paver,.264);
+   link(87,51,123,51,3.8,paver,.262);
+   link(146,63,146,118,3.24,paver,.264);
    parking(44,-206,119,97);
-   plant(-182,-101,-183,-4,39,25,1.47);plant(112,29,115,178,62,35,1.26);
-   plant(-94,-132,-112,-92,36,24,1.41);plant(-111,133,-104,180,32,76,1.33);
+   plant(-193,-101,-192,-4,39,10,1.47);plant(110,29,115,178,62,13,1.26);
+   plant(-112,-132,-122,-92,36,16,1.41);plant(-111,133,-104,180,32,44,1.33);
 
 
    // Existing lakefront, drives, canal and outer campus. The Academy precinct
    // below illustrates the program in the bid without asserting a selected parcel.
-   const lake=[[-711,-443],[-493,-451],[-405,-517],[-335,-503],[-163,-465],[-15,-478],[111,-471],[224,-414],[318,-371],[416,-452],[538,-362],[693,-322]];
+   const lake=[[-711,-443],[-565,-448.36],[-504,-450.6],[-493,-451],[-405,-517],[-335,-503],[-163,-465],[-15,-478],[111,-471],[224,-414],[318,-371],[416,-452],[538,-362],[693,-322]];
    for(let i=1;i<lake.length;i++){
     const [x,y]=lake[i-1],[u,v]=lake[i];
     withFinish(5,()=>quad([x,-708,.136],[x,y,.136],[u,v,.136],[u,-708,.136],0x4e7e8a,1,false));
     withFinish(2,()=>quad([x,y,.084],[x,513,.084],[u,513,.084],[u,v,.084],0x829353,1,false));
+    if(x===-565)continue; // The seawall ends at either side of the canal mouth.
     const a=Math.atan2(v-y,u-x),l=Math.hypot(v-y,u-x);
     slab((x+u)/2,(y+v)/2,l+.68,2.3,.118,.56,0x9d927c,a,0xccc4a9);
     for(let j=0;j<l;j+=4.2){
@@ -18178,33 +18812,73 @@ function make(site,room=null){
      dome(X,Y,1.05+rnd(),.97+rnd(),.76*rnd(),0x998875,a,.16,6,2)
     }
    }
-   campusPath(lake.map(([x,y])=>[x,y+8.2]),4.1,0xc7baa2,.239,.52);
-   const canal=[[-535,-447],[-533,-325],[-544,-213],[-580,-99],[-532,36],[-482,104],[-463,223],[-437,344],[-442,492],[-466,631]];
-   campusPath(canal,61,0x527d81,.141,7.2,0x6b8647);
-   for(let s of [-1,1])campusPath(canal.map(([x,y])=>[x+43*s,y]),3.32,paver,.221);
+   // Follow each straight section of the quay without cutting across
+   // the inside corners. The northern bridge includes the promenade.
+   for(let i=1;i<lake.length;i++){
+    let [x,y]=lake[i-1],[u,v]=lake[i];
+    if(x===-565)continue;
+    if(u===-565){u=-570;v=-449}
+    if(x===-504){x=-498;y=-449}
+    link(x,y+8.2,u,v+8.2,4.1,paver,.239);
+    disk(u,v+8.2,2.05,2.05,.239,0,paver,0,paver,18)
+   }
+   // Generate both banks, water and paths from the same normal. A
+   // horizontal offset would submerge the path on the sharp bend.
+   const canal=[[-535,-451],[-533,-325],[-544,-213],[-580,-99],[-532,36],[-482,104],[-463,223],[-437,344],[-442,492],[-466,631]];
+   const channel=new T.CatmullRomCurve3(canal.map(([x,y])=>new T.Vector3(x,y,0)));
+   let previous;
+   for(let i=0;i<=144;i++){
+    const t=i/144,{x,y}=channel.getPointAt(t),n=channel.getTangentAt(t);
+    const pt=(d,h)=>[x+n.y*d,y-n.x*d,h];
+    // Transition to the photo only at the far edge of the scene.
+    const level=.136+.039*Math.max(0,Math.min(1,(y+451)/15,(603-y)/58));
+    const row=[pt(-47,.106),pt(-39,.198),pt(-30.5,level),pt(30.5,level),pt(39,.198),pt(47,.106)];
+    row.push(pt(-44.66,.234),pt(-41.34,.234),pt(41.34,.234),pt(44.66,.234));
+    if(previous){
+     for(let j=0;j<5;j++){
+      const water=j===2;
+      withFinish(water?5:2,()=>quad(previous[j],row[j],row[j+1],previous[j+1],water?0x527d81:0x6b8647,1,false))
+     }
+     if(i>=2)for(let j of [6,8])withFinish(3,()=>quad(previous[j],row[j],row[j+1],previous[j+1],paver))
+    }
+    previous=row
+   }
    const avenue=(points,w=7.52,h=.262)=>campusPath(points,w,road,h,1.19,0xbdb596);
    avenue([[-699,-432],[-509,-433],[-303,-428],[-138,-433],[4,-450],[126,-439],[209,-395],[253,-329],[277,-245],[316,-156],[413,-109],[575,-97],[708,-36]],13.2);
-   avenue([[-463,-419],[-458,-262],[-397,-119],[-379,53],[-347,227],[-321,403],[-308,531]],7.13,.267);
+   avenue([[-463,-433],[-458,-262],[-397,-119],[-379,53],[-347,227],[-321,403],[-308,531]],7.13,.267);
    avenue([[-692,505],[-466,508],[-291,523],[-135,549],[48,567],[207,549],[347,528],[542,538],[697,579]],16.79,.245);
    avenue([[36,-450],[45,-372],[70,-318],[152,-295],[241,-237],[240,-81],[233,46],[263,151],[254,258],[277,416],[311,534]],7.73,.24);
    avenue([[275,-246],[330,-139],[419,-103],[488,-66],[541,-19],[552,62],[499,261],[473,403],[435,534]],10.4,.24);
-   avenue([[-455,-392],[-354,-357],[-284,-343],[-257,-288],[-147,-292],[-38,-286],[139,-292]],7.5,.251);
+   avenue([[-462,-392],[-354,-357],[-284,-343],[-257,-288],[-147,-292],[-38,-286],[139,-292]],7.5,.251);
    avenue([[-256,-288],[-260,-176],[-236,2],[-235,167],[-234,330],[-228,528]],8.15,.247);
-   avenue([[-237,-154],[-166,-148],[-61,-149],[67,-147],[139,-156],[239,-156]],6.5,.241);
-   avenue([[-346,117],[-231,117],[-140,118],[-46,118]],7.89,.228);
+   avenue([[-256,-154],[-166,-148],[-61,-149],[67,-147],[139,-156],[239,-156]],6.5,.241);
+   avenue([[-368,117],[-231,117],[-140,118],[-46,118]],7.89,.228);
    avenue([[-40,-153],[-43,-251],[-29,-286]],6.81,.231);
-   avenue([[88,118],[86,180],[72,210],[-22,217],[-31,197],[-62,186]],6.47,.224);
+   avenue([[84,118],[84,174],[72,209],[-22,217],[-31,197],[-45,186]],6.47,.224);
    avenue([[264,178],[384,167],[519,174]],7.31,.235);
-   avenue([[-312,500],[-178,504],[-37,481],[65,477],[189,482],[253,499],[309,527]],8.4,.268);
-   avenue([[71,479],[66,511],[59,561]],7.21,.242);
-   for(const [x,y,l]of [[-538,-433,99],[-448,508,88]]){
-    slab(x,y,l,15,.158,.46,0xb0a289,0,road);
-    for(let k of [-1,1])slab(x,y+7.29*k,l,.37,.59,.89,shell)
+   avenue([[-312,500],[-178,504],[-37,481],[65,472],[126,471],[189,482],[253,499],[309,527]],8.4,.268);
+   avenue([[71,472],[66,511],[59,568]],7.21,.242);
+   // Both road decks and the pedestrian bridge slope down to the same
+   // grade as the approach. Keep the sidewalks free of rail crossings.
+   function crossing(x,y,a,span,width,z,walk=false,promenade=false){
+    const deck=mainPost(x,y,a),h=walk?.87:.64,curb=width*.5;
+    deck.box(0,0,span,width,.181,h-.181,0xa29988,15,walk?0xb6ac97:road);
+    if(promenade)deck.walk(0,-7.68,span,3.79,h+.019,paver);
+    for(const s of [-1,1]){
+     const u=s*(span*.5),v=u+s*4;
+     const p=(U,T,H)=>deck.p(U,T,H);
+     withFinish(walk?3:4,()=>quad(p(u,-curb,h),p(v,-curb,z),p(v,curb,z),p(u,curb,h),walk?paver:road));
+     if(promenade)withFinish(3,()=>quad(p(u,-9.58,h+.019),p(v,-9.58,z+.019),p(v,-5.79,z+.019),p(u,-5.79,h+.019),paver));
+     deck.box(0,s*(curb-.21),span,.28,h-.01,.92,walk?0x717376:shell,15);
+     deck.box(s*(span*.5-1),0,1.86,width,.11,h-.15,0x958872,15);
+     for(const t of [-curb,curb])withFinish(15,()=>quad(p(u,t,.1),p(u,t,h),p(v,t,z),p(v,t,.1),0xa29988))
+    }
    }
-   // The western canal crossing, wooded levee and lake promenade.
-   slab(-537,-31,149,6.2,.18,.75,0xb6ac97,-.113);
-   for(let k of [-1,1])slab(-537,-31+2.86*k,149,.16,.93,1.1,0x717376,-.113);
-   campusPath([[-462,-40],[-394,-50],[-356,-53]],5.18,paver,.21);
+   crossing(-535,-433,.004,72,20.4,.262,false,true);
+   crossing(-444,509,.027,73,18.35,.245);
+   crossing(-555,-31,-.113,75,6.2,.232,true);
+   campusPath([[-515,-35.5],[-462,-40],[-394,-50],[-381,-51]],5.18,paver,.23);
+   link(-595,-26.5,-605,-25,5.18,paver,.233);
    plant(-607,-264,-636,-53,73,42,1.32);plant(-626,-12,-531,458,108,39,1.59);
    plant(-451,-97,-399,144,37,19,1.34);plant(-385,168,-377,445,49,16,1.49);
    plant(-317,-444,-98,-446,26,8,1.37);plant(78,-416,208,-364,26,14,1.25);
@@ -18341,7 +19015,7 @@ function make(site,room=null){
    for(let i=-1;i<=1;i++)for(let k of [-1,1]){
     patio.bench(13+i*8,49+8.23*k,.27,-k);tree(...patio.xy(12+k*26,43+4*i),.92)
    }
-   campusPath([[-246,-285],[-283,-287],[-308,-257],[-322,-231],[-348,-213],[-433,-218]],3.87,paver,.259);
+   campusPath([[-257,-285],[-285,-278],[-293,-249],[-313,-225],[-348,-213],[-439,-218]],3.87,paver,.259);
    plant(-442,-353,-442,-246,26,8,1.35);plant(-401,-367,-278,-362,33,8,1.24);
    // The proposal calls for a formation ground, its own housing and
    // academic space linked to the existing facilities.
@@ -18406,9 +19080,18 @@ function make(site,room=null){
     if(j%2)school.bench(j*8.14+2.8,30,.284)
    }
    for(const v of [259,311,352,397,437])link(-44,v,44,v,4.23,paver,.254);
-   link(97,259,96,114,6.34,paver,.264);link(45,260,45,197,5.19,paver,.266);
-   link(152,259,151,228,4.43,paver,.275);link(99,454,98,479,6.1,paver,.284);
-   link(-217,318,-47,318,3.67,paver,.255);link(-218,342,-89,342,3.7,paver,.255);
+   link(97,259,96,118,6.34,paver,.264);link(45,260,45,197,5.19,paver,.266);
+   link(157,221,157,179,4.43,paver,.275);
+   link(97,179,264,179,4.48,paver,.271);
+   link(99,454,98,479,6.1,paver,.284);
+   link(-236,318,-75,318,3.67,paver,.255);link(-236,342,-79,342,3.7,paver,.255);
+   link(-89,342,-89,392,3.65,paver,.252);
+   link(-125,390,-79,390,3.65,paver,.253);
+   link(-152,435,-152,444,3.65,paver,.254);
+   link(-122,451,-44,437,3.65,paver,.253);
+   link(-113,197,-113,181,3.66,paver,.256);
+   link(-196,181,-45,181,3.68,paver,.253);
+   link(-196,181,-196,118,3.68,paver,.254);
    // Open practice fields east of the campus precinct.
    for(let j=0;j<2;j++){
     const t=mainPost(397,258+j*118,.092);
@@ -18426,9 +19109,9 @@ function make(site,room=null){
    }
    for(let k of [-1,1]){
     plant(347+96*(k+1)/2,202,337+97*(k+1)/2,438,25,7,1.3);
-    plant(-228+4*k,36,-228+4*k,264,26,12,1.25)
+    plant(-236+14*k,36,-237+14*k,264,26,6,1.25)
    }
-   plant(-226,375,-211,490,29,11,1.28);plant(-30,257,-17,270,8,12,1.2);
+   plant(-219,375,-211,490,29,11,1.28);plant(-30,257,-17,270,8,12,1.2);
    plant(315,482,465,483,25,13,1.23);plant(177,463,239,458,18,7,1.27);
    plant(212,-125,208,123,42,13,1.36);plant(297,137,472,119,23,10,1.37);
    plant(-117,-403,51,-404,34,12,1.27);plant(-211,-347,-203,-284,24,12,1.14);
@@ -18520,15 +19203,38 @@ function make(site,room=null){
    const lawnPatch=(u,v,w,d,z=.086)=>withFinish(2,()=>disk(u,v,w,d,z,0,grass,0,grass,68));
    lawnPatch(4,-2,252,170);lawnPatch(-103,126,157,123,.089);
    lawnPatch(145,45,114,139,.085);lawnPatch(-155,-5,77,99,.08);
-   const approach=(list,w=7.6,z=.267)=>campusPath(list,w,0x54555b,z,1.12,0xd0c4aa);
-   approach([[-266,303],[-222,207],[-212,134],[-183,59],[-157,-34],[-91,-93],[28,-129],[132,-128],[201,-115],[232,-45],[243,54],[225,43]]);
-   approach([[-178,48],[-147,61],[-94,67],[-57,73],[8,85],[67,68],[66,-38],[49,-75]],7.88,.261);
-   approach([[-42,77],[-11,69],[12,69],[41,69],[66,65],[105,93],[192,75],[225,43]],7.27,.259);
-   campusPath([[-56,73],[-9,63],[24,62],[54,57],[59,25]],3.22,paver,.284);
+   // Draw all curb aprons below the asphalt network. A joining lane can
+   // cross a curb without leaving a bright stripe or a pointed spur.
+   function approach(list,w=7.6,z=.267){
+    withFinish(3,()=>campusPath(list,w+2.24,0xd0c4aa,.251));
+    withFinish(4,()=>campusPath(list,w,0x54555b,z));
+   }
+   approach([[-266,303],[-222,207],[-212,134],[-183,59],[-157,-34],[-91,-93],[28,-129],[132,-128],[201,-115],[232,-45],[237,10],[225,43]]);
+   approach([[-180,51],[-147,61],[-94,67],[-57,73],[8,85],[61,69],[66,28],[66,-38],[53,-73]],7.88,.261);
+   approach([[-42,76],[-11,69],[12,69],[41,69],[61,66]],7.27,.259);
+   approach([[63,64],[105,93],[172,81],[211,57],[225,43]],7.27,.259);
+   campusPath([[-94,59],[-63,58],[-25,60],[-5,59],[24,59],[45,58],[55,50],[55,39]],3.22,paver,.284);
    for(let i=0;i<7;i++)walk(0,32+.99*i,6.1,.39,.34,0xeee5cd);
-   motorcar(45,67.14,.28,pi/2,0xe3e2db);motorcar(-26.4,73.44,.287,-pi/2-.14,0x555e67);
-   parking(147,29,118,74,-.224);parking(12,-66,81,33,-.26);
-   parking(73,-96,58,36,.018);parking(-94,-64,87,31,-.33);
+   motorcar(45,67.94,.28,pi/2,0xe3e2db);motorcar(-26.4,72.44,.287,-pi/2-.14,0x555e67);
+   // Leave a continuous drive aisle through each row. Access paths meet
+   // the aisle or the perimeter paving without crossing a parked car.
+   function court(x,y,w,d,a=0,offset=0){
+    const f=mainPost(x,y,a);
+    flat(x,y,w,d,0x515456,a,.233);
+    for(const k of [-1,1]){
+     const span=w/2-k*offset-4;
+     if(span>=9)parking(...f.xy(offset+k*(4+span/2),0),span,d,a)
+    }
+    return f
+   }
+   const east=court(147,29,118,70,-.224,23);
+   const rear=court(8,-65,76,29,-.26,29);
+   const north=court(77,-98,54,32,.018,-18);
+   const west=court(-84,-64,65,23,-.33,6);
+   approach([[-74,-100],west.xy(6,-8)],6.15,.255);
+   approach([[35,-129],[47,-118],north.xy(-18,-12)],6.28,.259);
+   approach([north.xy(-18,13),[53,-73],rear.xy(29,0)],6.28,.258);
+   approach([[176,79],east.xy(23,31)],6.11,.257);
    // Four gables meet along diagonal valleys. The inset corner glazing and
    // open recesses beside it continue upward into the eave of each wing.
    function residence(x,y,angle=0,fore=false){
@@ -18637,9 +19343,9 @@ function make(site,room=null){
     const f=t=>[4.47*cos(t)*cos(i*pi/3)-3.52*sin(t)*sin(i*pi/3),4.47*cos(t)*sin(i*pi/3)+3.52*sin(t)*cos(i*pi/3),4.22+3.38*sin(t)];
     withFinish(7,()=>rings.beam(f(tau*j/42),f(tau*(j+1)/42),.201,0xc89043,8))
    }
-   campusPath([[-182,193],[-158,183],[-135,176],[-122,161],[-114,138]],3.01,paver,.227);
+   campusPath([[-193,191],[-174,190],[-158,183],[-135,176],[-122,161],[-114,139]],3.01,paver,.277);
    campusPath([[-140,139],[-147,152],[-150,168],[-157,175]],2.42,paver,.228);
-   campusPath([[-128,112],[-121,134],[-119,148],[-111,155]],2.9,paver,.224);
+   campusPath([[-128,112],[-121,134],[-119,148],[-111,155]],2.9,paver,.241);
    // Curved tensile canopy, timber picnic deck and shaded seats.
    const picnic=mainPost(-120,144);
    picnic.walk(0,0,15,11,.29,0xb3855a);
@@ -18653,15 +19359,20 @@ function make(site,room=null){
     withFinish(9,()=>quad(f(i,j),f(i+1,j),f(i+1,j+1),f(i,j+1),0xf1e8d9))
    }
    approach([[-148,62],[-187,74],[-193,114],[-193,178],[-173,213],[-121,217],[-47,216],[-29,183],[-35,128],[-52,72]],7.5,.255);
-   for(let i=0;i<29;i++){
-    const y=86+3.28*i,x=-186;
+   flat(-186.16,140.4,6.06,80.1,0x515456,0,.253);
+   for(let i=0;i<24;i++){
+    const y=101.65+3.28*i,x=-186.16;
     flat(x,y,5.1,.12,pearl,0,.294);
-    if(i%7===0){tree(x,y+1.52,.69);continue}
+    if(i%7===0||i===15){
+     if(i!==15){flat(x,y+1.52,5.28,2.91,grass,0,.302);tree(x,y+1.52,.69)}
+     continue
+    }
     if(i%3!==1)motorcar(x,y+1.53,.31,pi/2,[0xe2dac9,0x536574,0x43424a][i%3])
    }
-   parking(-104,230,111,14);
+   court(-104,230,111,14,0,18);
    for(const k of [-1,1])for(let i=0;i<6;i++){
-    const x=-177+i*20,y=k<0?76:211;
+    const x=(k<0?-169:-158)+i*18,y=k<0?76:209;
+    if(Math.abs(x+93)<5||k<0&&i===0)continue;
     tree(x,y,.75+rnd()*.24);mainPost(x,y).bed(0,0,6,1.97,17,.25,.73,2)
    }
    for(let j=0;j<10;j++)flat(-193+(j-4.5)*.78,150, .39,3.2,pearl,0,.332);
@@ -18696,6 +19407,7 @@ function make(site,room=null){
      q.box(k*(u-.51),0,.39,d+.54,h+.11,.42,zinc,7);
      q.box(0,k*(v-.32),w+.32,.34,h+.11,.42,zinc,7)
     }
+    q.walk(0,v+4.65,w+12.64,3.42,.251);
     return q
    }
    const centre=workshop(-98,3,-.108,41,74,12.03,true);
@@ -18770,10 +19482,11 @@ function make(site,room=null){
     q.walk(-1.68,21.44,20.74,8.59,.272);
     q.walk(-1.1,29.72,4.68,9.42,.285)
    }
-   campusPath([[-96,47],[-93,68],[-87,89]],4.57,paver,.272);
-   campusPath([[154,-52],[153,-33],[166,-20]],3.87,paver,.284);
-   for(let j=0;j<16;j++){
-    const x=-168+j*6.18,y=54+3*sin(j*.6);
+   campusPath([[-93.4,44],[-93,68],[-87,86]],4.57,paver,.291);
+   campusPath([[169,-52],[172,-37],[166,-20],east.xy(23,-31)],3.87,paver,.284);
+   for(let j=0;j<15;j++){
+    const x=-158+j*6.18,y=49+2.55*sin(j*.6);
+    if(Math.abs(x+93)<10)continue;
     mainPost(x,y).bed(0,0,6,3.15,23,.24,1.18,j%2?2:0);
     if(j%3===0||j%5===0)tree(x,y,.94)
    }
@@ -18795,43 +19508,47 @@ function make(site,room=null){
     q.walk(0,15.58,46.2,7.59,.301);
     q.bed(0,19.85,42,1.29,66,.24,.63,2)
    }
-   approach([[-34,113],[18,112],[77,110],[128,98],[166,82]],7.4);
-   campusPath([[-82,86],[-58,90],[-19,120],[41,122],[86,121],[148,104]],3.77,paver,.262);
-   campusPath([[12,68],[12,91],[20,112],[21,123]],4.36,paver,.28);
+   approach([[-39,113],[18,112],[77,110],[128,98],[166,82]],7.4);
+   campusPath([[-82,85],[-58,90],[-19,120],[41,122],[86,121],[142,108]],3.77,paver,.281);
+   campusPath([[12,69],[12,91],[20,112],[21,123]],4.36,paver,.28);
+   campusPath([[-172.8,188],[-177,200],[-170,214]],3.24,paver,.282);
+   campusPath([[12,93],[22,93],[29,93],[26,88],[26,83]],3.21,paver,.283);
    const stop=mainPost(29,93,pi);
    stop.box(0,0,12,4,.17,.15,0xcabba3,15);
    stop.box(0,0,11,3.6,3.22,.34,navy,7);stop.bench(2,-.54,.32);
    for(let k of [-1,1])stop.box(4.91*k,0,.2,1.6,.28,2.98,steel,7);
    stop.box(0,1.72,11,.14,3.54,1.09,navy,7);
    signage('SHUTTLE TO SOUTHFIELD',...stop.p(0,1.807,4.05),9.6,.59,pi);
-   motorcar(31,79,.28,pi/2-.19,0xe1e6e8,true);
-   parking(207,-19,28,24);
-   campusPath([[41,40],[52,40],[79,25],[97,7]],3.46,paver,.264);
-   campusPath([[44,35],[47,12],[47,-36],[49,-76]],2.76,paver,.262);
-   campusPath([[66,-36],[137,-30],[191,-41],[232,-40]],7.1,road,.255,1.14);
-   plant(-213,28,-120,-139,159,32,1.57);
-   plant(-131,-147,115,-188,286,65,1.58);
-   plant(151,-177,296,-106,208,51,1.63);
-   plant(-100,265,177,216,293,47,1.48);
-   plant(239,176,286,-76,204,51,1.64);
-   plant(-252,199,-233,33,98,32,1.23);
-   plant(-74,10,-70,-34,9,4,.9);
-   plant(-40,144,-39,188,15,8,1.14);
-   plant(52,29,51,-42,13,6,.93);
+   motorcar(31,80.2,.28,pi/2-.19,0xe1e6e8,true);
+   const loading=court(214,-20,29,22,0,-1);
+   campusPath([[41,40],[52,40],[79,29],east.xy(-58,-14)],3.46,paver,.299);
+   campusPath([[43,40],[47,12],[47,-36],rear.xy(29,6)],2.76,paver,.292);
+   approach([[66,-36],[137,-30],[191,-41],[232,-40]],7.1,.257);
+   approach([[213,-40],loading.xy(-1,-7)],6.8,.258);
+   plant(-223,21,-151,-142,159,23,1.57);
+   plant(-131,-165,115,-188,286,65,1.58);
+   plant(151,-177,296,-131,208,47,1.63);
+   plant(-100,282,177,216,293,47,1.48);
+   plant(258,176,287,-76,204,41,1.64);
+   plant(-260,199,-233,33,98,32,1.23);
+   plant(-58,10,-67,-31,9,3.8,.9);
+   plant(-43,130,-42,177,15,5,1.14);
+   plant(54,29,53,-42,13,6,.93);
    for(let n=0;n<4;n++)plant(-390,-232-68*n,330,-286-55*n,220,96,1.68);
    for(let k of [-1,1])for(let j=0;j<7;j++)tree(12+k*(13+j*5.19),100+4.79*rnd(),.82+.25*rnd());
 
-   plant(-205,106,-204,193,23,4.88,1.08);
-   plant(-194,-13,-165,34,32,13,1.19);
-   plant(-192,-64,-134,-122,56,18,1.36);
-   plant(-26,142,-23,194,19,6.83,1.26);
+   plant(-219,112,-226,169,23,4.88,1.08);
+   plant(-194,-13,-194,34,32,10,1.19);
+   plant(-192,-64,-142,-130,56,18,1.36);
+   plant(-22,142,-18,194,19,5.8,1.26);
    plant(12,211,149,175,118,16,1.39);
    for(let k of [-1,1])for(let j=0;j<4;j++){
     const u=k*20.6,v=-16.62+j*10;
+    if((k<0&&j===3)||(k>0&&j===1))continue;
     tree(...lawn.xy(u,v),.53+.29*rnd());
     lawn.bed(u,v,4.11,6.33,36,.21,.68,j%3)
    }
-   for(let j=0;j<8;j++)tree(-179+j*11.6,69,.73+.41*rnd());
+   for(let j=0;j<6;j++)tree(-162+j*11,71,.73+.41*rnd());
    // Play terrace in the residence illustration. A smaller second sail
    // covers a ladder, climbing net, enclosed deck, slide and two swings.
    const play=mainPost(-137,148,.262),fp=atelier(-137,148,.262);
@@ -18876,7 +19593,7 @@ function make(site,room=null){
      shrub(-157-r*cos(a),179+r*sin(a),.225,1.63,.55+.38*rnd(),j%3)
     }
    }
-   for(let i=0;i<9;i++){
+   for(let i=1;i<9;i++){
     const x=-176+i*12.76,y=203.4;
     mainPost(x,y).bed(0,0,8.78,2.27,31,.2,.93,i%4);
     if(i%2===0)mainPost(x-3,y).lamp(0,0,.22)
@@ -18902,27 +19619,25 @@ function make(site,room=null){
      if(i%2===0)tree(...t.xy(1.54*k,1.4),.78)
     }
    }
-   approach([[-176,82],[-188,104],[-190,147],[-183,181],[-168,198],[-141,215]],4.2,.258);
-   approach([[-193,108],[-208,112],[-218,128]],5.84,.264);
+   // Keep both rows of parking on opposite sides of a single loop.
+   // The bay paint and trees now follow the same edge as the drive.
+   approach([[-193,112],[-201,112],[-209,119],[-214,128]],5.84,.264);
    approach([[-172,213],[-197,235],[-215,264],[-227,294]],7.74,.257);
-   approach([[-193,180],[-205,181],[-218,190]],6.72,.261);
-   approach([[-92,217],[-86,230]],6.3,.256);
-   approach([[-84,-93],[-85,-76]],6.15,.253);
-   approach([[17,-126],[38,-113],[51,-108]],6.28,.24);
-   approach([[181,75],[172,55]],6.11,.257);
-   approach([[207,-38],[210,-22]],6.8,.254);
-   for(const [x,y,w,d,a] of [[-203,147,11,67,.05],[-170,211,14,22,-.58],[-218,271,49,12,-1.029]]){
-    parking(x,y,w,d,a)
-   }
+   approach([[-192,179],[-204,182],[-219,184]],6.72,.261);
+   approach([[-86,217],[-86,230]],6.3,.256);
+   flat(-199.7,141.1,6.23,70,0x515456,0,.253);
+   parking(-218,271,49,12,-1.029);
    for(let i=0;i<20;i++){
-    const x=-200.1-.25*i,y=108+3.54*i;
+    const x=-199.7,y=106+3.54*i;
+    if(i===1||i===2||i===12)continue;
     flat(x,y,5.81,.13,0xfff2d4,.075,.312);
     if(i%6===1){
      const p=mainPost(x,y);
-     p.box(0,0,5.71,3.21,.271,.13,pearl,15);p.bed(0,0,5.22,2.74,28,.41,1.27,2);
-     tree(x,y,.96)
+     p.box(0,1.61,5.71,3.21,.271,.13,pearl,15);p.bed(0,1.61,5.22,2.74,28,.41,1.27,2);
+     flat(x,y+1.61,5.3,2.86,grass,0,.412);
+     tree(x,y+1.61,.96)
     }else if(i%3!==2)motorcar(x,y+1.61,.32,pi/2+.073,[0x51667a,0xc4c4ba,0xa55e4c,0x303236][i%4]);
-    if(i%5===2)mainPost(-187,y).lamp(0,0,.27)
+    if(i%5===2)mainPost(-182.6,y).lamp(0,0,.27)
    }
    for(const [x,y,a]of [[-171,214,.32],[-154,216,.16],[-42,205,-.91],[-192,119,-1.57],[-94,67,0],[-8,112,0],[-34,115,1.31]]){
     const q=mainPost(x,y,a);
@@ -18940,14 +19655,34 @@ function make(site,room=null){
    const [originX,originY]=axis(0,0,east,south,-north*deg);
    const {p,xy,box,pad,fixture,bush,bed,doors,banner,beam,bollard,seat,cycle,stone:rock}=atelier(originX,originY,angle);
    const label=(str,u,v,h,w,H,c=0xf8f5e8,b=0)=>signage(str,...p(u,v,h),w,H,angle+b,c);
-   const lane=(u,v,U,V,w,c,z=.251)=>link(...xy(u,v),...xy(U,V),w,c,z);
+   // Work in the same local frame as the walks, even on rotated sites. A
+   // planting pass can precede a road or a roof, so check the final footprints.
+   const clearances=[];
+   function reserve(u,v,w,d,b=0,structure=false){
+    const [x,y]=xy(u,v);
+    clearances.push([x,y,w*.5,d*.5,cos(angle+b),sin(angle+b),structure]);
+   }
+   function lane(u,v,U,V,w,c,z=.251){
+    if(w>=2.5)reserve((u+U)/2,(v+V)/2,Math.hypot(U-u,V-v),w,Math.atan2(V-v,U-u));
+    link(...xy(u,v),...xy(U,V),w,c,z)
+   }
    const plate=(u,v,w,d,z,h,c,a=0,t=c)=>slab(...xy(u,v),w,d,z,h,c,angle+a,t);
    const circle=(u,v,r,R,z,h,c,t=c,n=36)=>disk(...xy(u,v),r,R,z,h,c,angle,t,n);
    const grove=(u,v,U,V,n,W,H=1.19)=>plant(...xy(u,v),...xy(U,V),n,W,H);
    const sprout=(u,v,h=1)=>tree(...xy(u,v),h);
-   const building=(u,v,w,d,f=3,c=0xd5cdbe,b=0,r=0xbdc2be)=>block(...xy(u,v),w,d,f,angle+b,c,r);
-   const park=(u,v,w,d,b=0)=>parking(...xy(u,v),w,d,angle+b);
-   const car=(u,v,t=0,c=0xe0e1de,van=false)=>motorcar(...xy(u,v),.31,angle+t,c,van);
+   function building(u,v,w,d,f=3,c=0xd5cdbe,b=0,r=0xbdc2be){
+    reserve(u,v,w+1.65,d+1.65,b,true);
+    block(...xy(u,v),w,d,f,angle+b,c,r)
+   }
+   // Leave a continuous aisle through the stalls to meet the driveway.
+   function park(u,v,w,d,aisle=u){
+    reserve(u,v,w,d);
+    pad(u,v,w,d,.238,0x515456);
+    for(const [x,X]of[[u-w/2,aisle-3.65],[aisle+3.65,u+w/2]]){
+     if(X-x>8)parking(...xy((x+X)/2,v),X-x,d,angle)
+    }
+   }
+   const car=(u,v,t=0,c=0xe0e1de,van=false,z=.26)=>motorcar(...xy(u,v),z,angle+t,c,van);
    const fog=0xb7b9b7,black=0x2a3036,clear=0x526e80,steel=0x45515a,alloy=0xe8e8e3,brick=0xa76047,
     blue=0x163b62,trim=0xe2b879,ochre=0xb69160,pale=0xd6ccbb,light=0xffc060,asphalt=0x525257;
    function polyline(list,w,c=pale,z=.29){
@@ -18965,6 +19700,7 @@ function make(site,room=null){
     }
    }
    function cycleCourt(u,v,n=4){
+    reserve(u,v,n*2.35+2.66,4.31);
     pad(u,v,n*2.35+2.66,4.31,.35,pale);
     for(let i=0;i<n;i++){
      let x=u+(i-(n-1)/2)*2.42;
@@ -18975,9 +19711,20 @@ function make(site,room=null){
      cycle(x,v+.13,.353,[0x224964,0xbb644f,0x539487,0xbb8b4c][i%4])
     }
    }
+   const turns=new Map();
    function drive(u,v,U,V,w=9){
-    lane(u,v,U,V,w+.92,0xb5b1a1,.249);
+    link(...xy(u,v),...xy(U,V),w+.92,0xb5b1a1,.249);
     withFinish(4,()=>lane(u,v,U,V,w,asphalt,.26));
+    // Round the outside of shared corners so the two ribbons meet on turns.
+    for(const [x,y]of[[u,v],[U,V]]){
+     const key=x+','+y;
+     if(turns.has(key)){
+      const r=.5*Math.max(w,turns.get(key));
+      circle(x,y,r+.46,r+.46,.251,0,0xb5b1a1);
+      circle(x,y,r,r,.269,0,asphalt)
+     }
+     turns.set(key,w)
+    }
     const L=Math.hypot(U-u,V-v),nx=(U-u)/L,ny=(V-v)/L;
     for(let k of [-1,1]){
      const X=ny*k*(w*.5-.61),Y=-nx*k*(w*.5-.61);
@@ -18987,7 +19734,13 @@ function make(site,room=null){
    }
    function solarStrip(x,y,w,d,z=1.2,n=16){
     const P=(u,v)=>p(x+u,y+v,z+.08*(d*.5-v));
-    for(let k of [-1,1])box(x,y+k*d*.34,w-.5,.16,z-.52,.56,steel);
+    // Rails follow the panel rake. Short piers carry the raised edges to the roof.
+    for(let k of [-1,1]){
+     const Y=y+k*d*.34,h=z+.08*d*(.5-k*.34);
+     box(x,Y,w-.5,.16,h-.17,.19,steel);
+     const count=Math.ceil(w/6);
+     for(let i=0;i<=count;i++)box(x+(i/count-.5)*(w-1),Y,.16,.19,z-.91,h-z+.79,steel)
+    }
     for(let i=0;i<n;i++){
      let u=w*(i/n-.5),U=u+w/n-.08;
      withFinish(13,()=>quad(P(u,-d*.5),P(u,d*.5),P(U,d*.5),P(U,-d*.5),0x293948));
@@ -19042,17 +19795,18 @@ function make(site,room=null){
     for(let j=0;j<5;j++)box(x+(j-2)*span*.18,y+depth-.62,.34,.34,z+h-.104,.09,light)
    }
    function roofPlant(u,v,w,d,z,n=2){
-    box(u,v,w,d,z,.39,0x717175);
+    box(u,v,w,d,z-.12,.51,0x717175);
     for(let j=0;j<n;j++){
      let x=u+w*((j+.5)/n-.5);
      box(x,v,w/n-.5,d-1,z+.39,1.28,0x989a96,0xcccac3);
      for(let t=0;t<6;t++)box(x,v+d*.5-.42,w/n-.89,.112,z+.58+t*.147,.073,0x51575b);
-     for(let k of [-1,1])circle(x,v+k*d*.23,1.12,1.12,z+1.69,.14,0x898989,0x42464c,14);
+     for(let k of [-1,1])circle(x,v+k*d*.23,1.12,1.12,z+1.66,.17,0x898989,0x42464c,14);
     }
    }
 
    // A public courtyard exhibit, with a gold thermal blanket and paired photovoltaic wings.
    function scienceExhibit(x,y,s){
+    reserve(x,y,12.87*s,5.8*s,0,true);
     marks.push([...xy(x,y),4.13*s,3.46*s,.74,angle]);
     const q=(X,Y,Z)=>[x+X*s,y+Y*s,Z*s+.32];
     const rod=(P,Q,r,c,n=6)=>beam(q(...P),q(...Q),s*r,c,n);
@@ -19089,13 +19843,14 @@ function make(site,room=null){
     shell(0,0,7.31,.25,.24,.17,rail)
    }
    function vehicleBay(u,v,n,flip=false,z=.218){
+    reserve(u,v,n*3.19+5,8.11);
     pad(u,v,n*3.19+5,8.11,z,asphalt);
     for(let i=0;i<=n;i++){
      let x=u+3.19*(i-n*.5);
      pad(x,v,.073,6.57,z+.021,0xe9e1c7);
      if(i<n&&i%6!==3){
       let c=[0x818d98,0x444a50,0xd8d5d0,0x374d6c,0x4b5357,0x884333,0x273747][(i+Math.floor(Math.abs(u)))%7];
-      motorcar(...xy(x+1.6,v-.33*cos(i)),z+.027,angle+(flip?pi:0)+(i%5===2?pi:0),c,i%9===0)
+      motorcar(...xy(x+1.6,v-.33*cos(i)),z,angle+(flip?pi:0)+(i%5===2?pi:0),c,i%9===0)
      }
     }
    }
@@ -19164,6 +19919,7 @@ function make(site,room=null){
    // A column-free teaching high bay. The roof is lofted over visible trusses,
    // with a glazed top light, a folded parapet and masonry or metal returns.
    function highBay(x,y,w,d,h,wall,frame,rise=3.4){
+    reserve(x,y-d*.5,w+1.6,d+2,0,true);
     const crown=u=>h+rise*(1-Math.pow(2*u/w,2));
     const v=y-d;
     box(x,y-d*.5,w,d,.18,.15,0xa19d96,0xc4c3ba);
@@ -19223,11 +19979,12 @@ function make(site,room=null){
     })
    }
    function wing(x,y,w,d,h,wall,edge,levels=2){
+    reserve(x,y-d/2,w+1,d+1,0,true);
     box(x,y-d/2,w,d,.21,h-.21,wall);
     box(x,y-d/2,w+.41,d+.43,h,.44,edge,0xc8c6ba);
     box(x,y-d/2,w+.28,d+.28,.24,.6,fog);
     for(let j=0;j<levels;j++){
-     const z=1.23+j*h/levels,H=h/levels-.85;
+     const z=1.23+j*h/levels,H=h/levels-1.51;
      for(let k of [-1,1]){
       const X=x+k*w/2;
       withFinish(14,()=>box(X,y-d/2,.28,d-5,z,H,clear));
@@ -19294,8 +20051,8 @@ function make(site,room=null){
     // based on Langley's Integrated Engineering Services Building.
     const clay=0xac634b,stonework=0xcac4b3,metal=0x68777b;
     pad(0,-12,301,223,.14,0x748453);
-    drive(-151,80,152,80,10);drive(-109,-62,-109,75,11);
-    park(-24,-106,102,32);park(122,-3,42,106);
+    drive(-151,80,152,80,10);drive(-109,-62,-109,80,11);
+    park(-24,-106,102,32,-57);park(122,-3,42,106,125);
     car(-56,82,pi*.5,0xdce1e1);car(89,77,-pi*.5,0x44606a);
     // Existing roofs around the court. The long wing turns with the
     // campus street, beside a second L-shaped building and small annex.
@@ -19307,7 +20064,7 @@ function make(site,room=null){
     building(-215,-180,41,32,2,stonework,-.47,0xe3e3dc);
     building(-151,33,21,39,2,clay,-.2);
     for(let k of [-1,1]){
-     grove(k*145,45,k*145,121,31,17,1.44);
+     grove(k*151,55,k*151,121,31,12,1.44);
      grove(k*83,101,k*143,101,19,21,1.21)
     }
     grove(-178,-176,-38,-181,42,18,1.43);
@@ -19337,7 +20094,7 @@ function make(site,room=null){
     });
     pad(-31,-13.2,48,29.68,14.2,0xd5d6ce);
     roofPlant(-29,-13,20,11,14.21,3);
-    solarStrip(15,-16,42,7,12.6,20);
+    solarStrip(15,-20,42,7,12.6,20);
     for(let i=0;i<4;i++)box(-3+i*16,-14,1.63,25,12.05,.4,rail,0x617588);
     glassFront(7,2.74,66,.38,14.73,25,metal,3);
     withFinish(14,()=>box(6,-4.21,66,13.82,.38,14.7,clear));
@@ -19381,10 +20138,10 @@ function make(site,room=null){
     for(let z of [1.33,7.13])glassFront(51.56,.67,8.41,z,3.21,4,metal,1);
     // Forecourt crossed by a gently bending campus walk.
     pad(3,14,80,22,.31,pale);
-    polyline([[5,20],[5,31],[-1,42],[-12,64],[-12,80]],7.6,0xd7cdbb,.34);
-    polyline([[-107,48],[-49,39],[-24,37],[11,39],[92,55],[107,49]],4.1,pale,.326);
-    polyline([[-97,26],[-77,19],[-20,19],[73,22],[109,36]],5.6,pale,.338);
-    polyline([[-95,73],[55,72],[133,72]],3.9,pale,.315);
+    polyline([[5,20],[5,31],[-1,42],[-7,55],[-12,64],[-12,75]],7.6,0xd7cdbb,.34);
+    polyline([[-104,48],[-49,39],[-24,37],[11,39],[92,55],[101,49]],4.1,pale,.326);
+    polyline([[-104,26],[-77,19],[-20,19],[73,22],[101,36]],5.6,pale,.338);
+    polyline([[-104,72],[55,72],[125,72]],3.9,pale,.315);
     for(let k of [-1,1]){
      for(let j=0;j<6;j++){
       let x=5+k*(14+j*7.6);
@@ -19393,8 +20150,8 @@ function make(site,room=null){
       shrubs(x,27,3.85,1.27,23);
       if(j>0&&(k>0||x< -37))sprout(x,27.8,.62+rnd()*.48)
      }
-     for(let j=0;j<9;j++){let x=k*(48+6.2*j);sprout(x,53+rnd()*12,.85+rnd()*.72);shrubs(x,53,4.4,5.2,17)}
-     for(let j=0;j<7;j++)bollard(-12.2+k*4.22+j*.16,67+j*(-3.1));
+     for(let j=0;j<9;j++){let x=k*(48+6.2*j);sprout(x,50+rnd()*9,.85+rnd()*.72);shrubs(x,53,4.4,5.2,17)}
+     for(let j=0;j<7;j++)bollard(-12+k*4.22+Math.max(0,j-1)*1.68,67-j*3.1);
     }
     banner(-15.1,23.7,16.22,'US');researchFlag(-8.1,23.7,14.52);
     cycleCourt(37,15,6);
@@ -19411,7 +20168,9 @@ function make(site,room=null){
     }
 
     vehicleBay(73,65,10);vehicleBay(-68,65,12,true);
-    for(let [u,v,w] of [[33,50,10],[-55,48,8],[-15,60,4]]){
+    lane(55,60,92,60,6.57,asphalt,.23);
+    lane(-88,60,-45,60,6.57,asphalt,.23);
+    for(let [u,v,w] of [[33,50,10],[-55,48,8],[-21,60,4]]){
      shrubs(u,v,w,2.9,38,.22);
      circle(u,v,w+1,3.81,.182,0,0x645a41);
     }
@@ -19430,20 +20189,19 @@ function make(site,room=null){
      for(let j=0;j<3;j++)solarStrip(7+i*13.2,-34+j*2.1,11.9,1.96,12.71,11)
     }
     // The west walk links the existing ashlar buildings and rear car park.
-    lane(-91,-58,-90,71,3.69,pale,.27);
+    lane(-91,-58,-90,72,3.69,pale,.27);
     drive(-109,-62,-84,-62,8);drive(-84,-62,-84,-124,8);
-    lane(-84,-106,-55,-106,9,asphalt,.281);
-    lane(108,44,138,44,8.1,asphalt,.273);
-    lane(125,36,125,76,9.15,asphalt,.297);
-    lane(54,65,54,80,6.67,asphalt,.287);
-    lane(-45,65,-45,76,5.55,asphalt,.28);
+    lane(-84,-107,-75,-107,9,asphalt,.281);
+    lane(125,49,125,76,9.15,asphalt,.297);
+    lane(51,60,51,76,6.67,asphalt,.287);lane(51,60,55,60,6.67,asphalt,.287);
+    lane(-45,60,-45,76,5.55,asphalt,.28);
     for(let j=0;j<12;j++)lampPool(...xy(-55+j*10.48,5.38),4.23,.62);
     for(let j=0;j<18;j++)lampPool(...xy(20.75+8.7*cos(tau*j/18),57+8.7*sin(tau*j/18)),2.18,.43);
     verges(19,102,74,105,9,1.3);
     verges(-105,-147,-51,-146,7,1.36);
     verges(-197,-68,-194,143,18,1.7);
     verges(164,-26,161,62,13,1.38);
-    for(let j=0;j<22;j++)pad(-150+j*13.16,71.9,11.82,.22,.27,0xeee2d8);
+
     for(let j=0;j<5;j++){
      const x=6.6+3.53*j;
      withFinish(7,()=>{
@@ -19456,15 +20214,15 @@ function make(site,room=null){
     // Virginia assigns the flight and engineering work to Langley. Fold a
     // second row into the service blocks south of the engineering court.
     pad(-5,154,260,107,.132,0x788354);
-    drive(103,80,103,195,9);drive(-108,80,-108,195,9);drive(-109,195,106,195,9);
+    drive(103,80,103,195,9);drive(-109,80,-109,195,9);drive(-109,195,103,195,9);
     pavedCourt(-2,169,150,36);
-    lane(-72,88,-72,174,4.57,pale,.314);
-    polyline([[0,87],[0,100],[-72,100],[-72,171]],4.08,pale,.341);
-    polyline([[24,154],[24,169],[67,169],[67,93],[0,93]],4.36,pale,.32);
+    lane(-12,85,-12,98,7.6,pale,.314);
+    polyline([[-72,85],[-72,98],[67,98],[67,85]],4.08,pale,.341);
+    for(let x of [-72,67])lane(x,98,x,152,4.36,pale,.32);
     for(let k of [-1,1]){
      lane(k*104,170,k*77,170,8.86,asphalt,.311);
-     park(k*88,135,22,54);
-     lane(k*91,161,k*91,170,7.72,asphalt,.31);
+     park(k*88,135,22,54,k*95);
+     lane(k*95,161,k*95,170,7.72,asphalt,.31);
      lampRow(k*70,110,k*70,159,4);
      for(let j=0;j<4;j++)sprout(k*61,113+j*11,.87);
      shrubs(k*63,138,2.43,23,58);
@@ -19541,11 +20299,11 @@ function make(site,room=null){
     // Paired curving exoskeletons and angled photovoltaic shelves at NASA Ames.
     const pearl=0xe3e8e6,shadow=0x535f69;
     pad(6,-21,371,226,.144,0x928b61);
-    drive(-213,63,190,63,11);drive(-208,-152,-208,62,10);drive(105,-132,105,63,10);
-    park(-12,-119,180,24);
+    drive(-208,63,132,63,11);drive(-208,-152,-208,63,10);drive(105,-132,105,63,10);
+    park(-12,-119,180,24,-86);
     car(-54,65,pi*.5,0x233845);car(-91,60,-pi*.5,0xe1e2de);
-    vehicleBay(-91,52,9);vehicleBay(118,52,8,true);
-    grove(-194,-108,-193,44,31,6,1.09);
+    vehicleBay(-92,52,9);vehicleBay(122,52,7,true);
+    grove(-198,-108,-198,44,31,4,1.09);
     grove(156,25,130,31,9,4,.83);
     grove(97,99,61,102,11,8,1.02);
     // The light roofs on the west follow the street grid. The eastern
@@ -19587,7 +20345,7 @@ function make(site,room=null){
       }
       quad(q(u,-12,11.1),q(u,12,11.1),q(U,12,11.1),q(U,-12,11.1),pearl);
       quad(q(u,-13,12.28),q(u,13,12.28),q(U,13,12.28),q(U,-13,12.28),0xe3e1d9);
-      for(let k of [-1,1])quad(q(u,k*12,10.84),q(u,k*12,12.34),q(U,k*12,12.34),q(U,k*12,10.84),alloy);
+      for(let k of [-1,1])quad(q(u,k*12.035,10.84),q(u,k*12.035,12.34),q(U,k*12.035,12.34),q(U,k*12.035,10.84),alloy);
      }
      for(let k of [-1,1]){
       let x=k*70.49;
@@ -19602,6 +20360,7 @@ function make(site,room=null){
     }
     bow(0,-13,0,1);bow(0,-79,.12,-.53);
     // A transparent link above the garden and shaded entry court.
+    reserve(32,-44,14.62,51.06,0,true);
     withFinish(14,()=>box(32,-44,13,51,4.76,5.87,clear));
     for(let z of [4.73,10.63])box(32,-44,14.62,51.06,z,.45,pearl);
     for(let y=-66;y< -21;y+=4.5)for(let k of [-1,1])box(32+k*6.77,y,.28,.28,4.88,5.9,pearl);
@@ -19609,9 +20368,9 @@ function make(site,room=null){
     withFinish(7,()=>box(0,4.93,24,1.04,8.41,1.45,blue));
     doors(0,5.24,6,.36,3.62);porch(0,4.89,.36,20,8,5.07,pearl,0x8f6e4f);
     label('APPLIED RESEARCH',0,5.54,9.14,17.4,.88);
-    pad(0,14,33,22,.312,pale);pad(0,47,6.45,56,.32,pale);
-    polyline([[-144,40],[-81,33],[-35,24],[0,18],[49,30],[87,31],[158,20]],4.91,pale,.328);
-    polyline([[-84,69],[-59,44],[-18,43],[0,36],[19,39],[50,46],[83,70]],4.58,pale,.332);
+    pad(0,14,33,22,.312,pale);pad(0,38,6.45,40,.32,pale);
+    polyline([[-142,37.65],[-103,40],[-81,38],[-35,24],[0,18],[49,30],[87,31],[146,21]],4.91,pale,.328);
+    polyline([[-68,58],[-59,44],[-18,43],[0,36],[19,39],[50,46],[66,58]],4.58,pale,.332);
     for(let k of [-1,1]){
      for(let j=0;j<8;j++){
       let x=k*(13+j*7.81),y=11+.00371*x*x;
@@ -19619,13 +20378,13 @@ function make(site,room=null){
       if(j>1&&j%2===0)sprout(x,y,.89+rnd()*.41);
       fixture(x,y+5.4,1.23);
       shrubs(x,29+.42*j,5,2.6,31,.24,true);
-      if(j>3)sprout(x,54+rnd()*6,.94+rnd()*.41)
+      if(j>3)sprout(x,49+rnd()*6,.94+rnd()*.41)
      }
-     for(let j=0;j<10;j++)bollard(k*3.57,25+j*4.25);
+     for(let j=0;j<8;j++)bollard(k*3.57,25+j*4.25);
      grove(k*86,-45,k*83,27,11,7,.84);
-     grove(k*12,-53,k*28,-45,9,9,.78);
+     grove(k*9,-56,k*20,-51,9,6,.78);
      shrubs(k*49,-37,18,13,77);
-     lane(79*k,k<0?-105:-45,79*k,37,5,pale,.271)
+     lane(79*k,k<0?-107:-45,79*k,37,5,pale,.271)
     }
     cycleCourt(-39,36,6);
     banner(-17,20,16.4,'US');researchFlag(-10.4,19,14);
@@ -19742,12 +20501,12 @@ function make(site,room=null){
     for(let j=0;j<5;j++)seat(15+j*2.61,33,.31);
     shrubs(4,47,3,4,37,.31,true);
     shrubs(29,36,5,2.82,19,.31,true);
-    polyline([[1,63],[15,43],[23,31]],3.17,pale,.361);
+    polyline([[1,57],[15,43],[29,25]],3.17,pale,.361);
 
     for(let k of [-1,1]){
      if(k<0)verges(-48,104,-79,102,5,1.07,true);
      else verges(128,28,177,16,6,1.11);
-     lane(k*74,-119,k<0?-208:105,-119,9.86,asphalt,.291);
+     lane(k<0?-102:78,-117,k<0?-208:105,-117,9.86,asphalt,.291);
      for(let j=0;j<9;j++)lampPool(...xy(k*3.57,25+j*4.25),1.82,.55);
      for(let j=0;j<6;j++)lampPool(...xy(k*(14+8.2*j),4+j*1.68),4.34,.58)
     }
@@ -19755,26 +20514,30 @@ function make(site,room=null){
     grove(-124,299,241,287,83,49,1.21);
     grove(250,265,343,416,58,39,1.29);
     grove(219,-122,334,-68,33,14,1.04);
-    drive(182,63,319,9,9.16);
-    drive(195,220,347,162,9.52);
-    polyline([[-80,-41],[-65,-39],[-26,-43],[7,-50],[43,-47],[89,-48]],4.7,pale,.29);
+    // Turn north of the two recessed hangar sheds before joining the apron.
+    drive(132,63,188,42,10);drive(188,42,201,23,9.16);
+    drive(201,23,291,8,9.16);drive(291,8,306,-24,9.16);
+    drive(306,-24,391,-51,9.16);
+    drive(195,220,343,162,9.52);
+    polyline([[-80,-41],[-65,-39],[-26,-43],[7,-50],[43,-47],[89,-45.37]],4.7,pale,.29);
     for(let j=0;j<7;j++)seat(-33+j*6,-47,.31);
     for(let j=0;j<6;j++)bush(11.5+j*2,32.15,.68,.27,2);
     pad(20.2,33.41,15.75,1.7,.29,0xd1c5af);
     // California describes two Moffett locations. Give mission operations a
     // separate court from applied research, with a shaded cross-campus walk.
     pad(-5,177,272,166,.131,0x9c945e);
-    drive(-93,63,-93,103,9);drive(-93,103,-137,103,9);drive(-137,103,-137,246,9);drive(-137,245,139,245,9);drive(139,245,195,220,9);
-    drive(78,63,78,119,9);drive(78,119,110,135,9);drive(110,135,110,245,9);
+    drive(-93,63,-93,103,9);drive(-93,103,-137,103,9);drive(-137,103,-137,245,9);drive(-137,245,139,245,9);drive(139,245,195,220,9);
+    drive(78,63,78,138,9);drive(78,138,110,138,9);drive(110,138,110,245,9);
     crossing(0,63,11);crossing(-69,245);
-    polyline([[0,80],[0,107],[-69,107],[-69,201],[69,201],[69,106],[0,106]],5.08,pale,.31);
+    lane(0,68,0,107,6.45,pale,.32);
+    polyline([[-69,107],[-69,201],[69,201],[69,107],[-69,107]],5.08,pale,.31);
     polyline([[-69,201],[-68,232],[31,232],[68,218],[68,201]],4.08,pale,.315);
     pavedCourt(0,198,118,31);
     lane(-68,245,-68,231,4.2,pale,.336);
     lampRow(-63,123,-63,199,5);lampRow(63,123,63,198,5);
     lampRow(-55,211,55,211,7);
-    park(-104,160,48,96);park(88,162,24,53);
-    for(let y of [143,175])for(let k of [-1,1])lane(k<0?-134:108,y,k<0?-126:97,y,8.44,asphalt,.28);
+    park(-104,160,48,96,-122);park(88,167,24,45,96);
+    for(let y of [153,185])for(let k of [-1,1])lane(k<0?-134:108,y,k<0?-122:96,y,7.24,asphalt,.28);
     for(let k of [-1,1]){
      for(let j=0;j<6;j++)sprout(k*74,122+j*12,.86);
      grove(k*14,124,k*55,127,16,6,.86);
@@ -19840,12 +20603,12 @@ function make(site,room=null){
      }
     });
     for(let k of [-1,1]){
-     circle(k*37,218,11,4,.222,.02,0x826346);
+     withFinish(2,()=>circle(k*37,218,11,4,.222,.02,0x826346));
      shrubs(k*37,218,10,3.69,65,.28,true);
      for(let j=0;j<3;j++)sprout(k*(30+j*6),218,.87)
     }
     // Tie the outlying laboratory sheds and the hangar's apron to the campus.
-    drive(342,164,389,144,9.52);
+    drive(343,162,389,144,9.52);
     drive(343,162,380,252,9.52);
     lane(-205,-9,-78,-9,9,asphalt,.251);
     grove(-223,-89,-223,112,29,8,.93)
@@ -19855,9 +20618,9 @@ function make(site,room=null){
     // low concrete galleries, a pine-lined arrival and a public Earth science theater.
     const cream=0xe9dfc3,navy=0x123875;
     pad(0,-7,268,214,.16,0x82865a);
-    drive(-179,81,141,81,10);drive(-178,-133,-178,74,10);
-    park(88,4,33,96);park(-59,-85,54,42);
-    vehicleBay(81,65,16);vehicleBay(-81,65,16,true);vehicleBay(-59,-68,6);
+    drive(-174,81,141,81,10);drive(-174,-133,-174,81,10);
+    park(88,4,33,96,99);park(-59,-85,54,42,-79);
+    vehicleBay(70,65,12);vehicleBay(-81,65,16,true);
     // The narrow light roofs in the aerial form two groups. Keep the
     // cross street and the open ground behind the public gallery clear.
     for(const [x,y,w,d]of[[-193,-81,20,48],[-209,-41,55,14],[-231,-23,13,23],
@@ -19918,9 +20681,11 @@ function make(site,room=null){
     circle(X,Y,31,31,.254,0,pale);
     // Open court, public exhibit and a cast-concrete site marker.
     pad(-2.5,15.4,109,24,.298,pale);
-    polyline([[-3.5,24],[-3.5,43],[2.9,61],[2.9,79]],8,pale,.339);
-    polyline([[-101,43],[-83,34],[-54,23],[38,22],[101,31]],5.8,pale,.322);
-    polyline([[-98,22],[-77,39],[-40,51],[-2,45],[52,42],[97,51]],4.1,pale,.359);
+    // Inset planting strips beside the theater and the main entrance.
+    for(let k of [-1,1])withFinish(2,()=>pad(k*35,13,35,4.4,.312,0x6c774c));
+    polyline([[-3.5,24],[-3.5,43],[2.9,61],[2.9,76]],8,pale,.339);
+    polyline([[-99.42,43],[-83,34],[-54,23],[38,22],[72,31]],5.8,pale,.322);
+    polyline([[-98,22],[-77,39],[-40,51],[-2,45],[52,46],[72,49]],4.1,pale,.359);
     circle(-29,34,11.8,11.8,.28,.04,pale);
     scienceExhibit(-29,34,1.16);
     for(let i=0;i<18;i++)bollard(-29+10.1*cos(tau*i/18),34+10.1*sin(tau*i/18),.325);
@@ -19934,11 +20699,11 @@ function make(site,room=null){
      }
      for(let j=0;j<6;j++){
       const x=k*(18+j*7.16);
-      if(j>2)sprout(x,13,.63+rnd()*.69);
+      if(j>2&&j<5)sprout(x,13,.63+rnd()*.69);
       shrubs(x,13,4.2,1.8,23,.315);seat(x,18.8,.331);
       bollard(x,19.7,.34)
      }
-     for(let j=0;j<5;j++)sprout(k*41+rnd()*4,30+j*3.81,1.09);
+     for(let j=0;j<4;j++)sprout(k*(46+rnd()*3),29+j*3.81,.97);
     }
     withFinish(15,()=>box(31.7,40,11.86,.91,.22,2.59,0xd2c9b6));
     box(31.7,40,12.18,1.14,2.81,.26,cream);
@@ -19956,9 +20721,11 @@ function make(site,room=null){
     }
 
     lane(-175,-84,-81,-84,7.74,asphalt,.272);
-    lane(96,49,96,79,8.4,asphalt,.276);
+    lane(99,49,99,77,7.3,asphalt,.276);
     for(let k of [-1,1]){
-     lane(k*68,65,k*68,81,7.04,asphalt,.28);
+     const inlet=k<0?-50:45;
+     lane(inlet,60,inlet,77,7.04,asphalt,.28);
+     lane(inlet,60,k<0?-107:89,60,5.94,asphalt,.215);
      verges(k*17,106,k*124,112,11,1.41);
      if(k<0)verges(-244,-121,-253,42,13,1.43);
      for(let j=0;j<8;j++){
@@ -19979,16 +20746,18 @@ function make(site,room=null){
     pad(209,-17,141,191,.139,0x889360);
     drive(141,81,270,81,10);drive(270,81,270,-133,9);drive(270,-133,165,-133,9);
     pavedCourt(210,42,109,34);
-    polyline([[84,57],[96,57],[105,59],[131,59],[157,49],[211,49],[211,74]],4.7,pale,.312);
+    polyline([[72,49],[84,55],[105,55],[131,59],[157,49],[211,49],[211,76]],4.7,pale,.312);
+    lane(145,53,145,76,4.7,pale,.316);
     crossing(211,81,10);crossing(145,81,10);
     lampRow(157,56,192,56,3);lampRow(225,56,254,56,3);
-    park(228,-80,51,58);lane(249,-85,267,-85,8.55,asphalt,.29);
+    park(228,-80,51,58,248);lane(248,-85,267,-85,7.24,asphalt,.29);
     lane(224,-39,267,-39,9,asphalt,.298);
     for(let i=0;i<4;i++){
      let x=168+i*20;
-     if(x>200)sprout(x,-41,.91);
+     if(x>200)sprout(x,-47,.91);
      if(i!==2)sprout(x-7,67,.83);
-     if(i!==2)seat(x-4,52,.32);shrubs(x-2,65,5.6,2.48,24);
+     if(i!==2)seat(x-4,52,.32);
+     shrubs(x-2,65,5.6,2.48,24);
     }
     highBay(188,26,45,55,12.76,cream,navy,1.7);
     for(let k of [-1,1]){
@@ -20091,8 +20860,8 @@ function make(site,room=null){
     const red=0xc63b2f,iron=0x343a3f,gray=0x696d70,tan=0xb59c75;
     pad(0,-24,326,254,.18,0xb3a279);
     drive(-159,84,159,84,13);
-    drive(-108,-161,-108,79,11);drive(105,-156,105,77,11);
-    park(0,-143,174,37);
+    drive(-114,-161,-114,84,11);drive(105,-156,105,84,11);
+    park(0,-143,174,37,16);
     // Only two outlying light roofs are visible here. The open strips
     // either side of the main office are clear of parallel office blocks.
     building(-75,-103,52,26,1,0xafa991,0,0xdce0db);
@@ -20125,7 +20894,7 @@ function make(site,room=null){
      }
     }
     roofPlant(-37,-36,31,12,16.68,5);roofPlant(44,-21,15,9,15.66,2);
-    solarStrip(7,-36,39,8,12.73,16);solarStrip(7,-25,39,8,12.73,16);
+    solarStrip(7,-36,39,8,12.73,16);solarStrip(-3,-25,25,8,12.73,12);
     // Projecting graphite window reveals and two-storey entrance glazing.
     withFinish(7,()=>{
      for(let i=0;i<17;i++){
@@ -20168,16 +20937,16 @@ function make(site,room=null){
      }
     });
     pad(-1,13,137,21,.29,0xc6bdad);
-    pad(-4,51,7.66,63,.34,pale);
-    polyline([[-98,36],[-64,36],[-29,26],[26,26],[64,35],[103,35]],5.6,pale,.33);
-    polyline([[-112,67],[-38,67],[-4,59],[33,67],[109,67]],4.8,pale,.35);
+    pad(-4,48.5,7.66,59,.34,pale);
+    polyline([[-109,36],[-64,36],[-29,26],[26,26],[64,35],[100,35]],5.6,pale,.33);
+    polyline([[-109,67],[-38,67],[-4,59],[33,67],[100,67]],4.8,pale,.35);
     for(let k of [-1,1]){
      for(let j=0;j<8;j++){
       let x=-3+k*(16+j*6);
       shrubs(x,7.01,3.46,3.12,31,.34,true);
       shrubs(x,31.6,4.3,2.11,26,.29,true);
       if(j%2===1){seat(x,20,.32);if(k<0||j>4)fixture(x,22,4.88)}
-      if(j>2&&k<0)sprout(x,28,.76+rnd()*.46)
+      if(j>2&&k<0)sprout(x,32.6,.76+rnd()*.46)
      }
      for(let i=0;i<10;i++)bollard(-4+4.28*k,29+i*4.63);
      for(let j=0;j<4;j++){
@@ -20199,7 +20968,8 @@ function make(site,room=null){
      box(10.62,-1.69,3.4,8.57,.28,14.71,0xaeb5b8);
      box(10.63,2.64,.86,.43,.38,14.66,red)
     });
-    pad(10.18,42,6.76,34.2,.37,pale);
+    pad(10.18,44,6.76,40,.37,pale);
+    reserve(10.18,44,6.76,40);reserve(8.09,41,18,6.61);
     pad(8.09,41,18,6.61,.378,pale);
     shrubs(4.33,46.2,3.51,6.36,38,.22,true);
     shrubs(17.13,42.66,3.42,4.33,23,.24,true);
@@ -20210,28 +20980,29 @@ function make(site,room=null){
      verges(k*131,75,k*128,14,7,1.2,true);
      lane(k*75,50,k*103,50,7.84,asphalt,.28);
      lane(k*75,50,k*48,50,7.84,asphalt,.28);
-     lane(k*46,37,k*46,65,8.53,asphalt,.28);
+     lane(k*46,38,k*46,65,8.53,asphalt,.28);
      for(let j=0;j<9;j++)lampPool(...xy(-4+4.28*k,29+j*4.63),2.17,.56);
     }
     for(let j=0;j<8;j++)lampPool(...xy(15+j*5.67,3.17),3.38,.79);
-    lane(-107,-122,107,-122,7.6,asphalt,.264);
+    lane(-114,-122,107,-122,7.6,asphalt,.264);
     grove(-236,-149,-143,-226,54,25,.84);
     grove(162,-186,249,-204,28,22,1.23);
     // The proposal connects the Utah academic sites with engineering,
     // research and manufacturing at Falcon Hill. A separate prototyping
     // floor and design wing occupy the industrial side of the office park.
     pad(12,-222,259,123,.14,0xa69166);
-    drive(-108,-161,-108,-261,11);drive(-108,-178,105,-178,10);
+    drive(-114,-161,-114,-263,11);drive(-114,-178,105,-178,10);
     drive(105,-156,105,-178,11);drive(105,-178,145,-178,10);
     drive(145,-178,145,-285,10);
-    drive(-108,-263,-59,-263,9);
-    pavedCourt(19,-194,187,19);
+    drive(-114,-263,-93,-263,9);
+    pavedCourt(9,-194,207,19);
     crossing(16,-178,10);crossing(-94,-178,10);
     lane(16,-200,16,-107,4.77,pale,.319);
-    lane(-94,-198,-94,-102,4.3,pale,.32);
+    lane(-94,-198,-94,-120,4.3,pale,.32);
+    lane(-105,-120,-94,-120,4.3,pale,.32);
     lampRow(-78,-187,121,-187,11);
-    park(-79,-234,35,52);
-    lane(-107,-246,-94,-246,7.67,asphalt,.31);
+    park(-79,-234,35,52,-91);
+    lane(-114,-246,-91,-246,7.23,asphalt,.31);
     for(let j=0;j<4;j++){
      const x=-73+36*j;
      shrubs(x,-171,12,1.14,48,.26,true);
@@ -20288,7 +21059,7 @@ function make(site,room=null){
     label('PROTOTYPING',67,-203.42,9.91,19.69,1.24);
     for(let X of [29.59,48.88,68.21,87.56,106.84,126.32]){
      box(X,-204,1.16,1.76,.37,8.21,gray);
-     box(X,-203.1,.26,.44,.38,8.2,red)
+     box(X,-203.1,.26,.44,.38,8.18,red)
     }
     for(let j=0;j<4;j++){
      let x=39.2+19.31*j;
@@ -20327,19 +21098,17 @@ function make(site,room=null){
     box(116.45,-204.14,18.8,.67,.38,8.26,gray);
     for(let i=0;i<19;i++)box(116.45,-203.74,16.92,.14,.52+i*.42,.12,steel);
     lane(116.46,-203,116.46,-179,10.4,asphalt,.31);
-    car(116.72,-195,0,0xe6e7e8,true);
+    car(116.72,-195,0,0xe6e7e8,true,.31);
     for(let j=0;j<6;j++){
      bollard(29+j*14,-200.86,.32);
      shrubs(33+j*13.27,-189,3.81,1.32,26,.31,true)
     }
     cycleCourt(-26,-191,4);
     lane(-46,-110,104,-110,5.77,pale,.351);
-    lane(-98,-84,-98,31,4.48,pale,.351);
+    polyline([[-98,36],[-98,-81],[-105,-81],[-105,-120]],4.48,pale,.351);
     lane(-98,-81,-52,-81,4.48,pale,.351);
-    lane(-52,-81,-52,-96,4.48,pale,.351);
-    lane(-52,-96,-43,-96,4.48,pale,.351);
-    lane(-43,-96,-43,-110,4.48,pale,.351);
-    lane(98,-110,98,31,4.48,pale,.351);
+    lane(-52,-81,-52,-89.6,4.48,pale,.351);
+    lane(98,-110,98,35,4.48,pale,.351);
     lampRow(95,-93,95,3,6);lampRow(-95,-82,-95,3,6);
     for(let j=0;j<15;j++){
      const X=-62+j*8,Y=X>-49&&X<21?-90.75:-73.25;
@@ -20368,10 +21137,10 @@ function make(site,room=null){
     // back between projecting corners. The training entrance stays illustrative.
     pad(36,-103,447,306,.144,0x8d937a);
     pad(36,-108,442,284,.2,0x72706c);
-    drive(-188,46,253,46,12);drive(-174,-237,-174,45,12);drive(248,-237,248,45,12);
+    drive(-185,46,248,46,12);drive(-174,-232,-174,46,12);drive(248,-232,248,46,12);
     drive(-174,-232,248,-232,11);
     for(let k of [-1,1]){
-     for(let j=0;j<3;j++)vehicleBay(k*(67+44*j),33,11,j%2===0);
+     for(let j=0;j<3;j++)vehicleBay(k*(72+42*j),33,10,j%2===0);
      grove(k*151,64,k*23,64,23,8,1.06);
     }
     grove(-226,-175,-225,28,29,9,1.28);
@@ -20488,6 +21257,7 @@ function make(site,room=null){
     pad(0,33,21,19,.344,pale);
     for(let j=0;j<13;j++)pad(-8+j*1.34,46,.76,10.68,.38,0xe5d9c9);
     for(let k of [-1,1]){
+     withFinish(2,()=>pad(k*33,28.2,42,3.2,.264,0x6e7b4d));
      for(let j=0;j<8;j++){
       let x=k*(15+j*5.24);
       shrubs(x,28,2.82,1.55,27,.22);
@@ -20500,19 +21270,20 @@ function make(site,room=null){
     for(let j=0;j<8;j++)bollard(-9.39+2.68*j,38.91,.35);
     cycleCourt(-37,17,6);banner(27,21,16.78,'US');
 
-    for(let [u,v] of [[-103,7],[138,8],[79,11],[-145,14]])car(u,v,0,0xf1efdf,true)
+    for(let [u,v] of [[-103,7],[138,8],[79,11],[-145,14]])car(u,v,0,0xf1efdf,true,.2)
 
     // Narrow rain gardens shade loading aprons and preserve the clear crosswalk.
     for(let k of [-1,1]){
      for(let i=0;i<7;i++){
       let x=k*(13.6+i*6.04);
-      box(x,35.43,5.81,4.64,.21,.21,0xcfc3af,0x806e53);
+      box(x,35.43,5.81,4.64,.21,.21,0xcfc3af);
+      withFinish(2,()=>pad(x,35.43,5.55,4.42,.432,0x806e53));
       shrubs(x,35.43,2.81,2.12,21,.41);
       if(i>2&&i%3===0)sprout(x,35.43,.61);
      }
      for(let i=0;i<9;i++)lampPool(...xy(k*(2.66+i*2.67),15.2),3.68,.67);
      for(let i=0;i<6;i++)lampPool(...xy(k*(70+21.23*i),1.7),3.45,.48);
-     lane(k*186,24,k*186,48,10.51,asphalt,.24);
+     lane(k<0?-174:186,24,k<0?-174:186,41,10.51,asphalt,.24);
      if(k>0)verges(182,198,45,173,16,1.02)
     }
     verges(-206,-190,-206,20,23,1.11);
@@ -20524,7 +21295,7 @@ function make(site,room=null){
      for(let k of [-1,1])box(x,y+k*d*.5,w,.45,11.45,.66,alloy);
      for(let i=0;i<17;i++)box(x+(i-8)*w/17,y,.14,d,11.65,.03,0xc7c8c3)
     }
-    lane(-114,54,54,54,4.2,pale,.27);
+    lane(-185,54,196,54,4.2,pale,.27);
     for(let j=0;j<12;j++)pad(-10+j*1.81,40.65,1.69,.19,.31,0xe2c04a);
     for(let j=0;j<15;j++)pad(-118+j*6.7,39.81,5.03,.16,.29,0xdfbf4b);
     // Keep the industrial expansion illustrative. A lower test hall and
@@ -20534,12 +21305,12 @@ function make(site,room=null){
     pad(-58,85,104,51,.138,0x848e65);
     drive(206,46,206,171,10);drive(206,171,83,171,10);
     drive(-185,46,-185,79,8);drive(-185,79,-44,79,8);
-    park(13,104,84,39);park(-92,93,71,18);
-    lane(-85,79,-85,86,8.16,asphalt,.31);
+    park(13,104,84,39,-22);park(-92,93,71,18,-85);
+    lane(-85,79,-85,86,7.3,asphalt,.31);
     lane(-44,79,-44,108,8.17,asphalt,.31);lane(-44,108,-28,108,8.17,asphalt,.31);
     polyline([[0,51],[0,72],[66,72],[66,149],[154,149],[154,171]],5.3,pale,.322);
-    lane(67,72,187,72,4.21,pale,.322);
-    crossing(0,46,12);crossing(154,171,10);
+    lane(66,72,193,72,4.21,pale,.322);
+    crossing(154,171,10);
     pavedCourt(122,144,138,29);
     lampRow(70,157,188,157,8);lampRow(-124,72,-2,72,7);
     lampRow(69,75,69,132,4);
@@ -20611,7 +21382,7 @@ function make(site,room=null){
     }
     lane(186,145,206,145,7.8,asphalt,.343);
     lane(196,47,196,145,6.64,asphalt,.331);
-    for(let i=0;i<4;i++)car(193.66,76+i*12,0,i%2===0?0x9eaaa9:0x3b4348,i%2===0);
+    for(let i=0;i<4;i++)car(194.36,78+i*12,0,i%2===0?0x9eaaa9:0x3b4348,i%2===0,.331);
     for(let i=0;i<2;i++){
      const y=159.1+i*4;
      lane(-257,y-56,254,y+145,3.93,0x7b766a,.204);
@@ -20639,7 +21410,8 @@ function make(site,room=null){
     }
     for(let i=0;i<4;i++){
      let X=82+i*14;
-     box(X,152,9.46,2.28,.33,.45,neutral,0x7e6a50);
+     box(X,152,9.46,2.28,.28,.5,neutral);
+     withFinish(2,()=>pad(X,152,9.2,2.02,.79,0x7e6a50));
      shrubs(X,152,4.41,.97,17,.78);
      if(i%2===0)sprout(X,152,.71)
     }
@@ -20654,9 +21426,11 @@ function make(site,room=null){
     const cedar=0x8f5e42,pine=0xb28155,zinc=0x8b9697,leaf=0x61794a;
     pad(32,-3,345,245,.136,0x889651);
     drive(-118,-134,-118,196,9);drive(-118,-119,196,-119,9);
-    park(-84,-52,40,62);
+    park(-84,-52,40,62,-79);
     vehicleBay(-72,-11,8);vehicleBay(-93,-95,8,true);
     car(-119,59,0,0x35444f);
+    lane(-99,-22,-99,-11,6.4,asphalt,.257);
+    lane(-99,-11,-87,-11,6.4,asphalt,.26);
     // Three agricultural roofs lie at the angle of the farm road. Use
     // their visible ridges and unequal spans, leaving the houses beyond it clear.
     for(const [x,y,w,d]of[[-8,-80,22,40],[24,-70,14.4,36],[-54,-94,8,30]]){
@@ -20677,6 +21451,7 @@ function make(site,room=null){
      grove(k*26,106,k*89,105,18,13,1.02)
     }
     // Timber base, window walls and deep glulam roof members.
+    reserve(0,-10,62,30,0,true);
     box(0,-10,61,29,.22,6.26,0x8c8b83);
     glassFront(0,4.69,57,.94,5.61,23,cedar,1);
     for(let k of [-1,1]){
@@ -20694,7 +21469,7 @@ function make(site,room=null){
       box(k*30.88,y,.18,.19,.92,11.24,0x757f7d)
      }
      for(let i=0;i<36;i++){
-      const x=i,X=i+1.015;
+      const x=i,X=i+1;
       withFinish(9,()=>quad(p(k*x,-28,H(x)),p(k*X,-28,H(X)),p(k*X,12.57,H(X)),p(k*x,12.57,H(x)),i%2?pine:0xbd885d));
       withFinish(7,()=>quad(p(k*x,-28,H(x)+.58),p(k*X,-28,H(X)+.58),p(k*X,12.57,H(X)+.58),p(k*x,12.57,H(x)+.58),0x6c787b));
       quad(p(k*x,12.57,H(x)),p(k*X,12.57,H(X)),p(k*X,12.57,H(X)+.58),p(k*x,12.57,H(x)+.58),0x614d3f);
@@ -20702,6 +21477,10 @@ function make(site,room=null){
      }
      beam([0,12.71,7.43],[k*36,12.71,13.57],.059,light,5);
      box(k*36,-7.73,.28,40.58,H(36),.58,zinc);
+     for(let i=0;i<36;i++){
+      const a=k*i,b=k*(i+1);
+      withFinish(7,()=>quad(p(a,-28,H(i)),p(b,-28,H(i+1)),p(b,-28,H(i+1)+.58),p(a,-28,H(i)+.58),zinc))
+     }
      for(let i of [7.72,16.1,25.31]){
       withFinish(9,()=>box(k*i,8.26,.55,.56,.91,H(i)-1.2,cedar));
       box(k*i,8.26,.76,.77,.93,.72,0x434541);
@@ -20723,11 +21502,25 @@ function make(site,room=null){
     withFinish(9,()=>box(20.29,8.79,7.71,.46,5.03,2.03,0x123454));
     label('RESEARCH',20.29,9.09,6.49,6.76,.61);
     label('GARDENS',20.29,9.09,5.58,6.43,.59);
-    // Rainwater garden, wetlands and timber footbridge.
-    circle(-.72,45,61,39,.21,.23,0x8a7c5e,0x526e6b,68);
-    withFinish(5,()=>circle(-.72,45,58,36.9,.461,0,0x3c6671,0x3c6671,72));
+    // Both signs hang from the roof. One connected bank meets the same
+    // water mesh around the entire pond, without a second reflecting plane.
+    for(const u of [-7,7,17.3,23.26]){
+     const v=u>10?8.79:8.56;
+     beam([u,v,6.13],[u,v,7.43+.172*Math.abs(u)],.064,steel)
+    }
+    const shore=(r,s,h)=>Array.from({length:96},(_,i)=>p(-.72+r*cos(tau*i/96),45+s*sin(tau*i/96),h));
+    const water=shore(58,36.9,.24),edge=shore(59.1,37.65,.33),bank=shore(61,39,.134);
+    withFinish(5,()=>{for(let i=0;i<water.length;i++)tri(p(-.72,45,.24),water[i],water[(i+1)%water.length],0x3c6671)});
+    withFinish(6,()=>connect(water,edge,0x8a7c5e));
+    withFinish(2,()=>connect(edge,bank,0x768146));
     withFinish(9,()=>{
      box(0,12,73,16,.32,.47,cedar);
+     // Side stairs continue to the two farm walks, with support posts at the bank.
+     for(const k of [-1,1]){
+      for(let j=0;j<5;j++)box(k*(36.78+j*.58),10.4,.59,6.51,.128,.684-j*.13,cedar);
+      for(let j=0;j<8;j++)box(k*(3.4+4.46*j),19.61,.36,.37,.13,.45,cedar);
+      for(let j=0;j<8;j++)box(k*2.32,22+8*j,.39,.42,.09,.51,cedar)
+     }
      for(let i=0;i<53;i++)box(0,4.12+i*.301,73,.291,.79,.13,i%3?0xb48766:0x987258);
      box(0,50,5.32,62,.44,.38,cedar);
      for(let j=0;j<205;j++)box(0,19.9+j*.30,5.42,.287,.816,.126,j%4?0xb5825c:0xa17756);
@@ -20744,10 +21537,18 @@ function make(site,room=null){
      for(let j=0;j<22;j++){
       let a=.12+1.34*j/22;
       for(let g of [-1,1]){
-       let x=k*57.8*cos(a),y=45+g*36.9*sin(a);
-       if(Math.abs(x)<34&&g<0)continue;
-       shrubs(x,y,4.41,3.41,24,.4);
-       if(j%5===0&&Math.abs(x)>47)sprout(x,y,1.29)
+       const x=-.72+k*59.2*cos(a),y=45+g*37.68*sin(a);
+       if((Math.abs(x)<37&&g<0)||Math.abs(x)<5)continue;
+       // Scatter along the sloped bank. Its narrow axis uses the same
+       // parameter as the long one, so roots stay on soil around the bends.
+       for(let i=0;i<24;i++){
+        const t=a+(rnd()-.5)*.089,f=.91*rnd();
+        const u=-.72+k*(59.1+1.9*f)*cos(t),v=45+g*(37.65+1.35*f)*sin(t);
+        const z=.313-.196*f;
+        bush(u,v,.39+1.01*rnd(),z,i%7<3?3:i%7<5?2:0);
+        if(i%18===0)rock(u,v,z-.09,.24+.54*rnd())
+       }
+       if(j%5===0&&Math.abs(x)>47)sprout(-.72+k*61.33*cos(a),45+g*39.7*sin(a),1.17)
       }
      }
     }
@@ -20768,13 +21569,15 @@ function make(site,room=null){
      box(x,-27,.52,82,8.45,.31,rail);
      for(let y of [14,-68])tri(p(x-8.51,y,5.17),p(x+8.51,y,5.17),p(x,y,8.4),0x507579);
      doors(x,14.31,2,.32,2.65);
+     lane(x,14.1,x,21,4.2,pale,.284);
      for(let i=0;i<6;i++){
-      const u=x-7.71+i*3;
-      pad(u,57,1.91,53,.224,i%3?0x768b43:0x5b7339);
+      // The western crop row skirts the wetland instead of emerging from it.
+      const u=63+(j*6+i)*2.47;
+      pad(u,55,1.91,50,.224,i%3?0x768b43:0x5b7339);
       for(let m=0;m<24;m++){
        let h=.49+.26*rnd();
-       dome(...xy(u,31.61+2.16*m),.77,.94,h,i%3?0x688149:0x4a6e42,angle,.23,6,2);
-       if(m%2===1)bush(u,31.61+2.16*m,h,.18+h*.64,i%3===0?2:3)
+       dome(...xy(u,31.49+2.02*m),.77,.94,h,i%3?0x688149:0x4a6e42,angle,.23,6,2);
+       if(m%2===1)bush(u,31.49+2.02*m,h,.18+h*.64,i%3===0?2:3)
       }
      }
     }
@@ -20783,11 +21586,15 @@ function make(site,room=null){
      sprout(x,y,.67+rnd()*.18);
      if(!j)pad(x,4,5.9,139,.22,0x6d7e4e)
     }
-    polyline([[-114,85],[1,86],[40,76],[71,85],[171,86]],4.4,pale,.246);
-    polyline([[-118,12],[-46,9],[-32,15]],5.6,pale,.277);
-    polyline([[35,11],[47,21],[119,21],[121,-74]],4.7,pale,.274);
-    polyline([[37,11],[42,-68],[42,-108],[-34,-108],[-45,-56],[-61,-56]],4.57,pale,.271);
-    vehicleBay(8,-108,10,true);vehicleBay(53,-81,7);
+    polyline([[-114,85],[1,86],[40,84],[71,85],[192,86]],4.4,pale,.246);
+    polyline([[-114,12],[-46,10.4],[-39,10.4]],5.6,pale,.277);
+    polyline([[39,10.4],[47,21],[125.5,21],[125.5,-113]],4.7,pale,.274);
+    polyline([[39,10.4],[40,-68],[40,-111.9],[-32,-111.9],[-32,-84],[-45,-56],[-64,-56]],4.57,pale,.271);
+    vehicleBay(8,-104.4,10,true);vehicleBay(56,-81,7);
+    lane(53,-114,53,-85,7.4,asphalt,.26);
+    lane(-15,-114,-15,-104,6.86,asphalt,.26);
+    lane(40,-72,125,-72,4.28,pale,.273);
+    lane(38,-40,25,-40,4.2,pale,.279);
     timberShade(26,-40,14.8,6.41,4.08);
     for(let i=0;i<5;i++)seat(21+i*2.65,-40,.34);
     for(let i=0;i<11;i++)for(let k of [-1,1]){
@@ -20797,12 +21604,12 @@ function make(site,room=null){
       const h=.64+rnd()*.75;
       for(let l=0;l<5;l++){
        const t=l*tau/5;
-       tri(p(x,y,.45),p(x+.026*cos(t),y+.13*sin(t),.52),p(x+.3*cos(t),y+.36*sin(t),.45+h),0x707e3b);
+       tri(p(x,y,.193),p(x+.026*cos(t),y+.13*sin(t),.208),p(x+.3*cos(t),y+.36*sin(t),.224+h),0x707e3b);
       }
-      if(j%2===1)bush(x,y,.81,.43,0)
+      if(j%2===1)shrub(...xy(x,y),.213,.81*(1.5+.72*rnd()),.81*(.73+.47*rnd()),0,true)
      }
     }
-    grove(-71,19,-88,108,57,36,1.41);
+    grove(-78,19,-88,108,57,30,1.41);
     grove(-47,-28,-24,-37,14,12,1.12);
     cycleCourt(-49,15,5);banner(-38,14,14.23,'US');
 
@@ -20825,24 +21632,24 @@ function make(site,room=null){
     grove(-169,-169,127,-182,79,39,1.42);
     grove(163,226,-130,241,66,19,1.24);
     lane(-121,-43,-102,-43,6.28,asphalt,.28);
-    lane(-79,-79,-79,-93,7.41,asphalt,.29);
+    lane(-79,-79,-79,-95,7.41,asphalt,.29);
     // Kaysville and Weber State share the academic and residential program.
     // Group illustrative low-rise buildings around a pedestrian green on
     // the farm side, retaining the wetland and orchard as teaching spaces.
     pad(43,165,304,121,.139,0x809151);
     drive(-118,196,-118,216,9);drive(-118,216,196,216,9);drive(196,216,196,85,9);
     drive(196,85,196,-119,9);
-    park(-85,161,45,82);
+    park(-85,161,45,82,-84);
     lane(-118,140,-105,140,8.3,asphalt,.28);
     lane(-118,185,-105,185,8.3,asphalt,.28);
     lane(-84,202,-84,216,7.8,asphalt,.285);
-    polyline([[0,86],[0,118],[0,203],[-85,203]],5.91,pale,.304);
-    polyline([[-112,118],[0,118],[57,111],[121,111],[127,139],[127,199]],4.64,pale,.317);
-    polyline([[0,202],[53,202],[82,205],[135,202],[189,202]],5.23,pale,.326);
+    polyline([[0,86],[0,118],[0,203],[-85,203]],5.91,pale,.312);
+    polyline([[-114,117],[0,117],[57,111],[121,111],[127,139],[127,202]],4.64,pale,.317);
+    polyline([[0,202],[53,202],[82,205],[135,202],[192,202]],5.23,pale,.326);
     lane(49,112,49,202,5.14,pale,.311);
     lane(-55,118,-55,203,4.46,pale,.315);
     lane(49,160,127,160,5.13,pale,.32);
-    lane(0,203,0,215,6.34,pale,.321);
+    lane(0,203,0,212,6.34,pale,.321);
     for(let X of [0,127])crossing(X,216);
     lampRow(-53,121,-53,197,5);lampRow(52,121,52,200,5);
     lampRow(-82,208,185,208,13);
@@ -20893,7 +21700,7 @@ function make(site,room=null){
       bollard(3.85*k,y,.31);
       lampPool(...xy(3.85*k,y),2.46,.61)
      }
-     for(let y of [138,174])lane(k*3,y,k*19,y,2.77,pale,.316);
+     for(let y of [138,174])lane(k*2.9,y,k*19.75,y,2.77,pale,.316);
      cycleCourt(k*38,197,3)
     }
     // Multi-storey classrooms, recessed timber fins and a shared study terrace.
@@ -20957,9 +21764,25 @@ function make(site,room=null){
     }
     lane(127,158,133,158,4.31,pale,.31);
     lane(127,202,127,212,5.21,pale,.328);
-
-
    }
+   // Filter in place after all six site-specific layouts have reserved their
+   // paths. Preserve the seeded scatter order and all raised planter boxes.
+   function clearPlanting(rows,tall){
+    let count=0;
+    for(const row of rows){
+     const [x,y,z,w]=row;
+     const margin=tall?.7:Math.min(.67,w*.28);
+     let blocked=false;
+     if(tall||z<.39)for(const [X,Y,a,b,c,d,roof]of clearances){
+      const dx=x-X,dy=y-Y,m=roof&&tall?z*.79:margin;
+      if(Math.abs(dx*c+dy*d)<a+m&&Math.abs(dy*c-dx*d)<b+m){blocked=true;break}
+     }
+     if(!blocked)rows[count++]=row
+    }
+    rows.length=count
+   }
+   clearPlanting(trees,true);
+   clearPlanting(gardens,false);
   }else if(site.code==='NV'){
    // The four Southern Nevada options identify areas only. These are
    // architectural studies, with no claimed parcel or published design.
@@ -21003,14 +21826,33 @@ function make(site,room=null){
      if(!(id==='mesquite'&&i===5&&side<0))V.bollard(x-side*2.94,v-3.18,.31)
     }
    }
+   // Join bends with a common paved turning radius. Stop the paint
+   // before the junction, even on very short parking connectors.
    function drive(x,y,X,Y,w=10){
     const t=Math.atan2(Y-y,X-x),d=Math.hypot(Y-y,X-x);
+    for(const p of [[x,y],[X,Y]]){
+     disk(...p,w*.5+2.7,w*.5+2.7,.155,0,0xbba585,0,0xbba585,20);
+     disk(...p,w*.5,w*.5,.21,0,0x5f5c58,0,0x5f5c58,20)
+    }
     const A=atelier((x+X)/2,(y+Y)/2,t);
     A.pad(0,0,d+1.2,w+5.4,.155,0xbba585);
     A.pad(0,0,d,w,.21,0x5f5c58);
-    for(let k of [-1,1])A.pad(0,k*(w/2-.33),d,.12,.236,0xe2d4b2);
-    for(let i=3;i<d;i+=11)A.pad(i-d/2,0,4.66,.14,.238,0xe4c882);
+    for(let k of [-1,1])A.pad(0,k*(w/2-.33),d-w*.91,.12,.236,0xe2d4b2);
+    for(let i=7;i<d-6;i+=11)A.pad(i-d/2,0,4.66,.14,.238,0xe4c882);
     for(let i=22;i<d-6;i+=42)A.fixture(i-d/2,w/2+1.3,5.3,.16)
+   }
+   // Set individual plaza trees into soil pockets above the paving.
+   function planter(x,y,level,scale=1){
+    withFinish(2,()=>disk(x,y,1.53,1.53,level,.048,0xb7a28b,0,0x907752,14));
+    tree(x,y,scale)
+   }
+   function mall(x,y,X,Y,n,d,z){
+    const a=Math.atan2(Y-y,X-x);
+    link(x,y,X,Y,d*1.39,0xc6b095,z);
+    for(let i=0;i<=n;i++)for(const k of [-1,1]){
+     const [u,v]=axis(x,y,Math.hypot(X-x,Y-y)*i/n,d*k,a);
+     planter(u,v,z,.71)
+    }
    }
    function habitat(x,y,rx,ry,a=0,count=90){
     for(let i=0;i<count;i++){
@@ -21018,7 +21860,7 @@ function make(site,room=null){
      disk(u,v,3+5*rnd(),2+3*rnd(),.092+.028*rnd(),0,sand,a+t,i%2===0?0xb49775:0xa98b68,9);
      if(i%4===0)tree(u,v,.26+.41*rnd());
      else V.bush(u,v,.28+.46*rnd(),.12,i%3);
-     if(i%11===0)V.stone(u,v,.12,.67+rnd()*.92)
+     if(i%11===0&&i%4)V.stone(u,v,.12,.67+rnd()*.92)
     }
    }
    function pavilion(x,y,w,d,f,a,wall,roof=0xbab5a8){
@@ -21030,7 +21872,14 @@ function make(site,room=null){
     for(let k of [-1,1]){
      A.box(k*4.88,d/2+3.87,.29,.29,.17,4,0x746c58);
      A.fixture(k*6.54,d/2+4.66,3.16,.18);
-     for(let j=0;j<3;j++)tree(...A.xy(k*(w*.5+2.23),d*(.5-j*.5)),.63+rnd()*.28)
+     for(let j=0;j<3;j++){
+      const [u,v]=A.xy(k*(w*.5+3.44),d*(.41-j*.41));
+      const scale=.54+rnd()*.18;
+      // The two angled northern wings nearly meet at Laughlin.
+      if(id==='laughlin'&&y< -107&&(Math.abs(u)<9||Math.abs(u)>216))continue;
+      if(id==='laughlin'&&x===124&&k<0)continue;
+      planter(u,v,.17,scale)
+     }
     }
 
    }
@@ -21057,7 +21906,7 @@ function make(site,room=null){
        const [u,v]=p(a,d,z);slab(u,v,j%4===0?.42:.159,.212,z,h,j%4===0?0xc3aa7d:0x364249,a)
       }
      }
-     if(j===0||j===n-1){
+     if((j===0||j===n-1)&&Math.abs(t2-t1)<tau-1e-5){
       let t=j===0?a:b;quad(p(t,0,z),p(t,depth,z),p(t,depth,z+h),p(t,0,z+h),c)
      }
     }
@@ -21091,8 +21940,8 @@ function make(site,room=null){
       link(k*41,j*115,k*91,j*111,5,0xcab390,.27)
      }
      solarLot(245*k,-29,41,104,.01);
-     drive(207*k,-45,223*k,-45,8);
-     habitat(237*k,91,53,78,0,124);habitat(k*192,-150,68,67,.14,92);
+     drive(201*k,-45,226*k,-45,8);
+     habitat(254*k,111,23,61,.38*k,92);habitat(k*253,-157,23,33,.25*k,69);
      pavilion(k*65,-99,58,19,3,.08*k,accent);
      avenueBed(k*15,37,8,k);
      V.banner(k*25,38,17.3,k>0?'US':'NV',4.5);
@@ -21100,10 +21949,10 @@ function make(site,room=null){
 
     }
     drive(0,199,0,405,16);drive(-123,405,122,405);
-    disk(0,201,21,21,.236,0,road);
-    disk(0,201,13,13,.259,.45,0xa5835b,0,0x838750);
+    disk(0,201,21,21,.249,0,road);
+    withFinish(2,()=>disk(0,201,13,13,.259,.45,0xa5835b,0,0x838750));
     lawnRing(0,201,8,5);
-    avenue(0,106,0,176,8,13);
+    mall(0,105,0,185,8,13,.279);
     tile(0,63,139,93);
     tile(0,-6,228,83,.22);
     // Oval atrium and split, deeply shaded academic wings.
@@ -21192,12 +22041,11 @@ function make(site,room=null){
     for(let i=0;i<21;i++){
      let x=-75+i*7.5;
      const [u,v]=[x,118-19*(x/78)**2];
-     if(Math.abs(x)>19)tree(u,v,.83+rnd()*.45)
+     if(Math.abs(x)>19)planter(u,v,.273,.83+rnd()*.36)
     }
-    link(-245,85,-227,-82,8,paver,.17);link(245,85,227,-82,8,paver,.17);
+    for(let k of [-1,1])link(k*238,40,k*231,-85,4.5,paver,.17);
     for(let k of [-1,1]){
-     let y=k*81;
-     drive(k*222,-36,k*228,36);
+     drive(k*222,-46,k*219,36);
      for(let j=0;j<6;j++){
       let x=k*(37+j*10),v=-58-6*sin(j*.72);
       garden(x,v,8.62,6.46,.181,.71);
@@ -21205,11 +22053,11 @@ function make(site,room=null){
      }
      motorcar(k*204,-21,.208,k>0?0:pi,0xb29f8d);
      tile(k*60,62,28,49,.195);
-     habitat(k*110,128,32,27,0,56);
+     habitat(k*110,72,13,8,0,28);
 
     }
-    avenue(72,78,132,19,9,6);
-    habitat(84,53,28,25,.17,94)
+    mall(72,78,134,17,9,6,.279);
+    habitat(96,29,9,4,-.25,22)
    }
    else if(id==='mesquite'){
     // Sandstone strata, sloped paths and stepped courtyard buildings in the
@@ -21283,17 +22131,19 @@ function make(site,room=null){
      for(let j=0;j<4;j++){
       const u=k*(107+j*32),v=-138-23*sin(j*1.16);
       outcrop(u,v,41,21,11+j*1.1,.32*k);
-      habitat(u,v,44,23,.32*k,48)
+      habitat(u+7*k,Math.min(-194,v-39),24,6,.19*k,32)
      }
      drive(k*6,181,k*138,127,11);
      drive(k*138,127,k*192,72,11);
      drive(k*192,72,k*176,-106,11);
      drive(k*176,-106,k*109,-115,8);
-     habitat(192*k,14,24,94,-.11*k,126);
+     habitat(214*k,0,9,72,-.11*k,84);
      solarLot(65*k,116,66,53,-.32*k);
-     link(41*k,89,103*k,71,6,0xd0b796,.181);
+     link(35*k,101,82*k,71,6,0xd0b796,.254);
+     drive(64*k,157.3,61*k,139,7.1);
      pavilion(k*146,97,47,21,2,-k*.47,0xb36b42,0xc08d6a)
     }
+    link(0,83,0,157,11.8,0xd6b792,.25);
     drive(0,177,0,319,11);
     disk(0,178,21,21,.216,0,0x595753);
     disk(0,178,13,13,.24,.24,0xcf9970,0,0xb89163);
@@ -21316,22 +22166,28 @@ function make(site,room=null){
     // Shallow stone-lined arroyo winds past the academic courts.
     let prev;
     for(let i=0;i<=196;i++){
-     let s=i/196,u=-111+17*sin(11*s)+7*cos(5*s),v=-22+s*193,w=4+1.7*sin(23*s);
+     const s=i/196,u=-105+8*sin(11*s)+4*cos(5*s),v=-39+s*161;
+     const w=(4+1.7*sin(23*s))*Math.min(1,i*.09,(196-i)*.09);
      const row=[fig(u-w-4,v,.19),fig(u-w,v,.228),fig(u+w,v,.228),fig(u+w+4,v,.19)];
      if(prev)for(let j=0;j<3;j++)quad(prev[j],prev[j+1],row[j+1],row[j],j===1?0x846b51:0xb39a78);
      prev=row;
+     if((v>38&&v<47)||(v>76&&v<85))continue;
      for(let j of [-1,1]){
       V.stone(u+j*(w*.41+rnd()*4.3),v,.23,.31+rnd()*.5);
       V.bush(u+j*(w+2.21*rnd()),v,.216+.26*rnd(),.22,i%3);
       if(i%14===0)tree(u+j*(w+2),v,.59+.34*rnd())
      }
     }
-    for(let v of [23,74]){
-     marble(-108,v,48,5,.21,.42,0xb7966a);
-     for(let k of [-1,1]){
-      alloy(-108,v+k*2.22,47,.12,1.71,.07,0x604936);
-      for(let j=0;j<15;j++)alloy(-130+j*3.1,v+k*2.22,.065,.065,.63,1.11,0x705639)
+    // Both crossings touch the plaza and the gaps between pavilions.
+    for(const v of [42,80]){
+     marble(-103,v,47,5,.21,.42,0xb7966a);
+     for(const k of [-1,1]){
+      const end=-103+23.5*k,x=-103+29.5*k;
+      quad(fig(end,v-2.5,.63),fig(end,v+2.5,.63),fig(x,v+2.5,.25),fig(x,v-2.5,.25),0xb7966a);
+      alloy(-103,v+k*2.22,47,.12,1.71,.07,0x604936);
+      for(let j=0;j<=15;j++)alloy(-126.5+j*47/15,v+k*2.22,.065,.065,.63,1.11,0x705639)
      }
+     link(-132.5,v,-153,v,5,0xb7966a,.25)
     }
     for(let j=0;j<3;j++)pavilion(-153,-14+j*38,49,21,2,0,0xd2aa79,0xb78f6c);
     // Raked amphitheater and five overlapping tensile sails.
@@ -21359,6 +22215,15 @@ function make(site,room=null){
      }
     }
     H.box(0,50,12,16,.2,4.27,0xceb191);
+    // The upper landing descends to the approach from the south.
+    for(let i=0;i<24;i++)H.box(0,58.24+.48*i,10.8,.482,.2,4.27-(i+1)*.175,dune);
+    for(const k of [-1,1]){
+     const x=k*5.24;
+     H.beam([x,58,5.47],[x,69.52,1.27],.064,0x744f34);
+     for(let j=0;j<=6;j++)H.box(x,58+1.92*j,.09,.11,4.45-.7*j,1.04,0x744f34)
+    }
+    H.pad(0,73,11,7,.27,dune);
+    campusPath([[109,82],[86,88],[69,84],[63,79]],4.9,0xd6b792,.267);
     H.box(0,0,31,14,.21,.83,0x9b6247,0xdfb485);
     H.box(0,-8,34,2,.21,12.68,0xa5623f);
     for(let i=-12;i<=12;i++)H.box(i*1.24,-6.87,.14,.49,.34,12.48,0x6b4534);
@@ -21410,13 +22275,14 @@ function make(site,room=null){
     for(let k of [-1,1]){
      H.bollard(k*3.86,45.4,4.49);
      for(let i=0;i<11;i++){
-      const u=k*(15+i*11),v=73+9*cos(i*.63);
+      if((k<0&&i>5)||(k>0&&i>=8))continue;
+      const u=k*(21+i*10),v=73+8*cos(i*.63);
       garden(u,v,8.88,5,.28,.81);
       if(i%3)tree(u,v,.73+rnd()*.22)
      }
      for(let i=0;i<10;i++){
-      const u=k*(16.3+10.62*i),v=143-17.42*(i/10)**2;
-      garden(u,v,7.1,4.9,.2,.91);
+      const u=k*(11.7+2.2*sin(i*.44)),v=91+6.6*i;
+      garden(u,v,7.1,4.9,.26,.91);
       if(i%3!==2)tree(u,v,.81+rnd()*.23)
      }
      H.bollard(k*3.86,49.5,4.49);
@@ -21436,7 +22302,7 @@ function make(site,room=null){
       let x=k*(36+i*76),y=-121-23*cos(i*.94);
       pavilion(x,y,65,30,3,-k*.19,pale,0xaab8b3);
       link(x,y+19,x,y+38,6,paver,.19);
-      for(let j=0;j<5;j++)tree(x+(j-2)*10,y+26,.75+.13*rnd())
+      for(const j of [-2,-1,1,2])planter(x+j*10,y+26,.218,.72+.13*rnd())
      }
      drive(k*224,-121,k*234,109);
      drive(k*234,109,k*145,179);
@@ -21447,18 +22313,18 @@ function make(site,room=null){
      solarLot(k*116,135,68,47,k*.22);
      for(let i=0;i<3;i++)pavilion(k*192,-47+i*55,46,25,i%2+2,.16*k,0xe0c09b,0x9faeac);
      link(k*163,-98,k*163,91,5.14,paver,.18);
-     habitat(k*214,142,39,61,k*.41,84);
-     habitat(k*159,-161,72,23,-k*.42,103);
-     for(let j=0;j<21;j++)tree(k*218,-93+j*10,.7+.27*rnd());
+     habitat(k*230,171,24,44,k*.46,64);
+     habitat(k*175,-209,50,16,-k*.23,73);
+     for(let j=0;j<21;j++)planter(k*(217.9+j*.48),-93+j*10,.208,.55+.16*rnd());
      for(let j=0;j<5;j++){
-      const x=k*(16+j*31),v=149+11*sin(j*.73);
+      const x=k*(16+j*26),v=j<3?149+10*sin(j*.73):104;
       garden(x,v,15,4.12,.214,.63);
       tree(x,v,.78+.33*rnd())
      }
     }
     drive(0,183,0,381,12);drive(-110,381,126,381);
     disk(0,182,19,19,.212,0,road);
-    disk(0,182,10,10,.23,.42,0xbca482,0x0,0x7f8354);
+    withFinish(2,()=>disk(0,182,10,10,.23,.42,0xbca482,0,0x7f8354));
     lawnRing(0,182,5,5);
     avenue(0,160,0,124,4,9);
     // Swept curtain wall under three overlapping silver roof crests.
@@ -21575,16 +22441,20 @@ function make(site,room=null){
     }
     pavilion(124,-6,62,32,3,.08,pale,0x83a39c);
     for(let i=0;i<3;i++)pavilion(126,27+i*29,61,17,2,-.09,0xd7c8ad);
-    plant(165,99,108,86,48,12,.74);
+    for(let i=0;i<3;i++){
+     const u=134+10*i;
+     garden(u,104,9.43,5.72,.23,.77);
+     tree(u,104,.63+.17*rnd())
+    }
     for(let k of [-1,1]){
-     habitat(242*k,-46,18,147,.08,137);
+     habitat(249*k,-65,7,78,.08*k,71);
      for(let i=0;i<8;i++){
       const u=k*(48.72+7.21*sin(i*.846)),v=46.34+i*9.47;
       garden(u,v,11.4,8.25,.289);
       if(i%2===1)tree(u,v,.84+rnd()*.29);
       V.bollard(u-6.23*k,v,.28);
       V.seat(u,v+4.26,.275,4.4);
-      if(i%2===0)garden(k*83,v,7.49,6.01,.299,.97);
+      garden(k*83,v,7.49,6.01,.299,.97);
       tree(k*83,v,.74+rnd()*.26)
      }
      for(let i=0;i<11;i++){
@@ -21613,7 +22483,7 @@ function make(site,room=null){
        quad(roof(a,43),roof(b,43),roof(b,43,-1.06),roof(a,43,-1.06),silver);
        quad(roof(a,-38),roof(b,-38),roof(b,-38,-1.06),roof(a,-38,-1.06),silver)
       });
-      quad(roof(a,-38),roof(a,43),roof(a,43,.13),roof(a,-38,.13),0x6c7981);
+      if(i||!j)quad(roof(a,-38),roof(a,43),roof(a,43,.13),roof(a,-38,.13),0x6c7981);
       if(i%3===1)quad(roof(a,37,-1.065),roof(b,37,-1.065),roof(b,37.21,-1.065),roof(a,37.21,-1.065),0xf7d185);
       for(let k of [-1,1]){
        const v=k*33;
@@ -21744,22 +22614,23 @@ function make(site,room=null){
     }
     for(let j=0;j<2;j++)pavilion(117,-38-j*58,64,38,3,0,linen);
     solarLot(-157,117,118,46);solarLot(-52,121,69,43);
-    drive(-229,-155,168,-155);drive(-229,-155,-229,164);
-    drive(-229,164,167,164);drive(167,-155,167,164);
-    drive(-108,-155,-108,163);drive(-108,86,-5,86);
-    drive(167,144,260,223);drive(-229,164,-281,284);
-    drive(-229,-79,165,-79);
+    drive(-241,-155,167,-155);drive(-241,-155,-241,164);
+    drive(-241,164,167,164);drive(167,-155,167,164);
+    drive(-108,-80,-108,164);drive(-108,86,-5,86);
+    drive(167,144,260,223);drive(-241,164,-281,284);
+    drive(-241,-80,76,-80);
+    drive(76,-80,86,-67,7);drive(86,-67,167,-67,7);
     for(let i=0;i<5;i++){
      const x=-196+i*29;
      motorcar(x,166,.22,-pi/2,[0x767e84,0xc56a49,0x477489][i%3])
     }
     for(let k of [-1,1]){
      const y=k*172;
-     habitat(-41,y,195,22,0,153);
+     habitat(-15,k*188,143,9,0,101);
      for(let j=0;j<21;j++)tree(-209+j*17.8,y,.71+.18*rnd())
     }
-    avenue(2,99,2,156,5,8);
-    avenue(27,72,67,72,6,6);
+    mall(2,94,2,160,5,8,.273);
+    mall(27,76.5,67,76.5,5,5.37,.281);
     field(46,121,pi/2,.61);
     for(let k of [-1,1]){
      const X=46+k*30.5;
@@ -21769,7 +22640,7 @@ function make(site,room=null){
     }
     for(let u of [-86,-58,-35,37,56]){
      for(let i=0;i<4;i++){
-      const v=33+i*12;
+      const v=31+i*11;
       garden(u,v,6.9,9.23,.284,.85);
       if(i%2===0)tree(u,v,.65+.23*rnd());
       V.seat(u,v+5.07,.263,2.57)
@@ -21785,8 +22656,16 @@ function make(site,room=null){
    // GOED specifies on-site power generation and water recycling, but
    // identifies no parcel boundaries, technology or layout for the four
    // southern locations. These example utilities belong to the studies.
-   const service=(path,w=6.85)=>campusPath(path,w,0x706963,.195,1.38,0xb29b7f);
-   const trail=(path,w=3.3)=>campusPath(path,w,0xd7c09c,.159,.47,0xb99d7b);
+   // A continuous shoulder sits under both routes at junctions.
+   // This also leaves an unbroken walking surface across the branches.
+   function service(path,w=6.85){
+    campusPath(path,w+2.76,0xb29b7f,.183);
+    campusPath(path,w,0x706963,.195)
+   }
+   function trail(path,w=3.3){
+    campusPath(path,w+.94,0xb99d7b,.148);
+    withFinish(3,()=>campusPath(path,w,0xd7c09c,.177))
+   }
    function solarBank(x,y,span,n){
     const A=mainPost(x,y,-site.angle*deg),w=span*.5-6.5,d=8.2*n;
     A.walk(0,0,span+9,d+12,.105,0xb8a284);
@@ -21800,7 +22679,7 @@ function make(site,room=null){
       A.box(u,v,w,.31,2.14,.18,0x6a6f73,7);
       const panel=(s,t,h=0)=>A.p(s+u,v+t,2.37-t*.39+h);
       for(let b of [-2.5,0]){
-       withFinish(1,()=>quad(panel(-w/2,b),panel(w/2,b),panel(w/2,b+2.46),panel(-w/2,b+2.46),j%2?0x304961:0x3b546e));
+       withFinish(7,()=>quad(panel(-w/2,b),panel(w/2,b),panel(w/2,b+2.46),panel(-w/2,b+2.46),j%2?0x304961:0x3b546e));
        quad(panel(-w/2,b,.016),panel(w/2,b,.016),panel(w/2,b+.052,.016),panel(-w/2,b+.052,.016),0xabb4b8)
       }
       for(let t=0;t<w+.1;t+=pitch){
@@ -21845,7 +22724,7 @@ function make(site,room=null){
       Q.box(u,-7+side*.82,24.78,.068,z+1.29,.074,0xd3b878,7);
       for(let j=-4;j<=4;j++)Q.box(u+j*3.07,-7+side*.82,.071,.071,z+.25,1.07,metal,7)
      }
-     for(let j=0;j<8;j++)Q.box(u,5.22+.37*j,2.86,.39,.17,z-.17-.29*j,concrete,3);
+     for(let j=0;j<8;j++)Q.box(u,5.22+.37*j,2.86,.39,.17,z-.19-.29*j,concrete,3);
      for(let i=0;i<3;i++){
       Q.box(u,13.6+i*4.32,21.9,3.73,.17,1.56,concrete,3);
       Q.box(u,13.6+i*4.32,20.91,3.04,1.72,.09,0x6b8982,1);
@@ -21887,11 +22766,11 @@ function make(site,room=null){
    if(id==='northlv'){
     solarBank(154,-306,212,13);
     reuse(-129,-295,-.19);
-    service([[0,-199],[0,-244],[-11,-269],[-31,-283],[-76,-289]]);
-    service([[0,-244],[56,-229],[137,-224],[161,-230],[161,-248]]);
+    service([[0,-199],[0,-244],[-11,-269],[-31,-283],[-77,-281]]);
+    service([[0,-244],[56,-229],[137,-224],[157,-232],[158.8,-252]],5.2);
     service([[-122,405],[-219,403],[-297,347],[-323,217],[-305,69],[-269,-7]]);
     service([[121,405],[272,398],[354,384],[554,380]]);
-    service([[262,-28],[313,-39],[337,-144],[315,-287],[264,-309]]);
+    service([[262,-28],[313,-39],[337,-144],[315,-287],[265,-371],[180,-374],[151,-369],[149,-359]],5.2);
     for(let k of [-1,1]){
      trail([[k*269,9],[k*288,119],[k*211,205],[k*105,246],[k*16,255]]);
      trail([[k*15,229],[k*19,289],[k*18,393]]);
@@ -21905,7 +22784,7 @@ function make(site,room=null){
       const H=mainPost(k*24,y,k*pi/2);
       H.walk(0,0,6.71,5.46);H.bench(0,0);H.lamp(2.37,1.51,.25)
      }
-     habitat(k*151,211,48,21,-k*.44,42);
+     habitat(k*151,192,41,11,-k*.44,42);
      habitat(k*222,286,82,21,-k*.48,65)
     }
     drainage([[-530,-384],[-457,-296],[-399,-121],[-412,43],[-384,206],[-341,320],[-369,503]],9.3,81);
@@ -21913,11 +22792,11 @@ function make(site,room=null){
    }else if(id==='mesquite'){
     solarBank(336,22,154,10);
     reuse(-290,31,.38);
-    service([[192,72],[231,96],[278,98],[315,92],[366,67]]);
-    service([[-188,46],[-209,57],[-222,58],[-247,64]]);
+    service([[192,72],[231,96],[278,105],[335,95],[368,72],[360,56]],5.2);
+    service([[-188,46],[-209,57],[-222,68],[-253,72]]);
     service([[0,318],[-9,372],[-74,431],[-191,458],[-301,484],[-399,533]],8.34);
-    trail([[3,-128],[-9,-198],[-58,-228],[-146,-216],[-231,-170],[-265,-78],[-229,3],[-187,15]]);
-    trail([[12,-195],[72,-226],[166,-212],[247,-147],[242,-66],[183,-47]]);
+    trail([[0,-24],[1,-105],[-9,-198],[-58,-228],[-146,-216],[-231,-170],[-265,-78],[-229,3],[-187,15]]);
+    trail([[-9,-198],[72,-226],[166,-212],[247,-147],[242,-66],[183,-47]]);
     trail([[-135,133],[-210,176],[-271,182],[-375,112],[-445,48],[-505,46]]);
     trail([[87,153],[165,179],[261,178],[370,200],[459,190]]);
     // Narrow irrigated strips and trees visible southwest of the study.
@@ -21941,8 +22820,8 @@ function make(site,room=null){
    }else if(id==='laughlin'){
     solarBank(-342,-28,167,12);
     reuse(156,280,-.19);
-    service([[-229,22],[-268,18],[-304,6],[-356,16]]);
-    service([[0,225],[39,237],[74,275],[106,285]]);
+    service([[-229,22],[-263,66],[-299,69],[-355,47],[-365,32],[-361.5,19]],5.2);
+    service([[0,225],[39,237],[78,296],[94,314],[112.4,313]]);
     service([[-109,381],[-228,380],[-305,371],[-370,332],[-490,329],[-583,376]]);
     service([[125,381],[231,381],[293,349],[324,258],[305,192],[229,110]]);
     for(let k of [-1,1]){
@@ -21964,14 +22843,14 @@ function make(site,room=null){
    }else if(id==='nellis'){
     solarBank(-363,-33,172,13);
     reuse(103,266,.18);
-    service([[-229,-27],[-247,-30],[-278,-60],[-304,-82],[-317,-83]]);
-    service([[168,170],[167,214],[166,236],[157,254],[153,278]]);
+    service([[-241,-27],[-247,-30],[-278,-60],[-300,-82],[-315,-83]],5.3);
+    service([[167,159],[167,214],[169,258],[166,292],[152,299]]);
     service([[260,222],[316,263],[398,307],[487,360],[578,386]]);
     service([[-281,284],[-322,358],[-347,427],[-417,488],[-576,550]]);
-    service([[-465,129],[-442,59],[-404,9],[-363,-33],[-322,-75],[-254,-152],[-85,-239],[67,-389],[230,-543]],5.73);
-    trail([[-230,91],[-279,119],[-263,206],[-183,225],[-25,223],[82,209],[164,212]]);
+    service([[-465,129],[-442,59],[-407.5,13.1],[-363,-33],[-318.5,-79.1],[-254,-152],[-85,-239],[67,-389],[230,-543]],5.14);
+    trail([[-241,91],[-279,119],[-263,206],[-183,225],[-25,223],[82,209],[164,212]]);
     trail([[-256,-147],[-253,-201],[-145,-229],[-38,-236],[73,-225],[176,-193],[204,-131],[191,-62],[168,-51]]);
-    trail([[-228,112],[-197,198],[-126,232],[-73,310],[2,351],[134,350],[259,309],[334,267]]);
+    trail([[-241,112],[-197,198],[-126,232],[-73,310],[2,351],[134,350],[259,309],[334,267]]);
     // The pair of adjacent rectangular ponds are visible in the aerial.
     // They are existing context, separate from the illustrative reuse yard.
     const pond=mainPost(339,16,-.766);
@@ -21983,7 +22862,7 @@ function make(site,room=null){
     }
     drainage([[-513,-552],[-460,-427],[-413,-329],[-331,-230],[-307,-179],[-286,-151]],19.6,104);
     drainage([[-524,449],[-468,407],[-435,311],[-421,203],[-393,132],[-386,91]],13.8,79);
-    habitat(-232,256,43,19,.27,69);habitat(19,327,69,14,.14,52)
+    habitat(-224,256,24,14,.27,53);habitat(19,327,69,14,.14,52)
    }
   }else{
    // Illustrative studies for areas with site announcements or parcel maps.
@@ -22045,7 +22924,7 @@ function make(site,room=null){
      motorcar(...s.xy(j,1.68*side),.265,a-side*pi/2,[0x203444,0xa6a3a0,0x655555,0xf0e8da,0x96423a][~~(rnd()*5)])
     }
    }
-   function publicWay(x,y,X,Y,w=7,n=17,garden=true,z=.334,c=0xd9cbb7){
+   function publicWay(x,y,X,Y,w=7,crossings=[],garden=true,z=.334,c=0xd9cbb7){
     const a=Math.atan2(Y-y,X-x)-pi/2,d=Math.hypot(Y-y,X-x);
     const o=atelier(x,y,a);
     trail(x,y,X,Y,w+.67,0xa18c72,z-.016);
@@ -22054,6 +22933,8 @@ function make(site,room=null){
     if(!garden)return;
     for(let j=0;j<Math.floor(d/12);j++)for(const k of [-1,1]){
      const v=6.3+j*12.05;
+     // Leave the paving clear where another walk or landing meets the avenue.
+     if(crossings.some(y0=>Math.abs(o.xy(0,v)[1]-y0)<7.4))continue;
      const [bx,by]=o.xy(k*(w/2+2.21),v);
      bed(bx,by,3.42,9.92,52,z-.027,a);
      if(j%3!==1)tree(bx,by,(dry?.64:.87)+rnd()*.326);
@@ -22250,9 +23131,10 @@ function make(site,room=null){
      const a=Math.atan2(y-path[i][1],x-path[i][0]);
      return [-sin(a),cos(a)]
     });
+    const closed=path[0][0]===path.at(-1)[0]&&path[0][1]===path.at(-1)[1];
     let prior;
     for(let i=0;i<path.length;i++){
-     const [x,y]=path[i],u=normal[i-1]||normal[0],v=normal[i]||u;
+     const [x,y]=path[i],u=normal[i-1]||(closed?normal.at(-1):normal[0]),v=normal[i]||(closed?normal[0]:u);
      const d=Math.max(.17,1+u[0]*v[0]+u[1]*v[1]);
      const at=l=>[x+(u[0]+v[0])*l/d,y+(u[1]+v[1])*l/d,z];
      const row=[at(shift-width/2),at(shift+width/2)];
@@ -22290,6 +23172,31 @@ function make(site,room=null){
      tree(x-sin(a)*r,y+cos(a)*r,s*(.72+rnd()*.61))
     })
    }
+   // Build a continuous shore rather than intersecting a flat-ended water
+   // strip with a second lake. The grass drops gently back to ground level.
+   function pondOutline(nodes,z,c,bank=2.6){
+    const curve=new T.CatmullRomCurve3(nodes.map(([x,y])=>new T.Vector3(x,y,z)),true);
+    const count=nodes.length*6;
+    const pts=curve.getPoints(count).slice(0,count).map(p=>p.toArray());
+    const xy=pts.map(p=>new T.Vector2(p[0],p[1]));
+    const side=T.ShapeUtils.isClockWise(xy)?1:-1;
+    const outer=pts.map(([x,y],i)=>{
+     const t=curve.getTangent(i/count);
+     return [x-t.y*side*bank,y+t.x*side*bank,z-.09]
+    });
+    withFinish(5,()=>{
+     for(const [a,b,d] of T.ShapeUtils.triangulateShape(xy,[]))tri(pts[a],pts[b],pts[d],c)
+    });
+    for(let i=0;i<count;i++){
+     const j=(i+1)%count;
+     face(2,pts[i],outer[i],outer[j],pts[j],0x73834c)
+    }
+   }
+   function channel(nodes,w,z,c){
+    // The shoulders share a spline with the channel and stay below the deck.
+    withFinish(2,()=>campusPath(nodes,w+4.8,0x73804c,z-.023));
+    withFinish(5,()=>campusPath(nodes,w,c,z))
+   }
    function basin(x,y,rx,ry,a=0){
     const rim=(t,f,h)=>{
      const r=f*(1+.096*sin(3*t)+.055*cos(5*t-.35)+.021*sin(8*t));
@@ -22298,7 +23205,7 @@ function make(site,room=null){
     for(let i=0;i<52;i++){
      const t=tau*i/52,b=t+tau/52;
      withFinish(5,()=>tri([x,y,.18],rim(t,1,.18),rim(b,1,.18),0x365869));
-     face(2,rim(t,1,.18),rim(b,1,.18),rim(b,1.12,.44),rim(t,1.12,.44),0x667649);
+     face(2,rim(t,1,.18),rim(b,1,.18),rim(b,1.12,.095),rim(t,1.12,.095),0x667649);
      if(i%9<6)for(let j=0;j<3;j++)shrub(...rim(t+j*.035,.98+.12*rnd(),.16),1.34+rnd(),.55+rnd(),3)
     }
    }
@@ -22306,7 +23213,7 @@ function make(site,room=null){
    // The angle follows the aerial, independently of the illustrative campus.
    function neighbor(x,y,w,d,h,a=0,c=0xb6a991,roof=0xd1cec3,pitched=false){
     const t=atelier(x,y,a);
-    withFinish(15,()=>t.box(0,0,w,d,.04,h,c));
+    withFinish(15,()=>t.box(0,0,w,d,.04,h-.04,c));
     if(pitched){
      const r=h+Math.min(4,.28*d);
      for(const k of [-1,1]){
@@ -22417,15 +23324,15 @@ function make(site,room=null){
     parking(132,114,86,41);
     for(let k of [-1,1]){
      cloister(127*k,9,82,30,3,pi*.5+k*.116,0xe1decb,15,4.62);
-     trail(53*k,15,131*k,6,8);
-     grove(k*160,64,k*174,-76,52,21,1.33);
+     trail(43*k,15,116*k,6,8);
+     grove(k*162,64,k*170,-76,52,11,1.33);
      grove(k*187,79,k*26,79,23,8,1.04);
      forecourt(k*78,41,43,51,6);
-     grove(k*29,94,k*57,142,17,13,1.11)
+     grove(k*33,106,k*57,132,17,7,1.11)
     }
     for(let j=0;j<3;j++)grove(-226,169+23*j,210,169+23*j,157,15,1.39);
-    for(let j=0;j<2;j++)grove(-183,-128-13*j,178,-89-21*j,137,16,1.51);
-    crescent(0,5,103,26,3,pi*.95,pi*1.74,0xd7c1a8);
+    for(let j=0;j<2;j++)grove(-183,-128-13*j,178,-124-16*j,137,11,1.51);
+    crescent(0,5,103,26,3,pi*1.105,pi*1.74,0xd7c1a8);
     lens(0,-26,32,10,.21,0xe8e6dc,.52);
     // Two polished ribbons emerge from a field of tall silver fins.
     for(let s of [-1,1]){
@@ -22444,7 +23351,7 @@ function make(site,room=null){
     stake(0,38,1.87,.62,stone,15);
     hoops(0,38,7.04,6.18,3);
     for(const k of [-1,1]){
-     publicWay(20*k,54,20*k,124,6.88,14);
+     publicWay(20*k,54,20*k,124,6.88,[97]);
      trail(0,138,20*k,123,6);
      for(let j=0;j<4;j++)lit(k*(31+j*2.7),14.24+j*14.9,5.18)
     }
@@ -22460,9 +23367,11 @@ function make(site,room=null){
     };
     // Join the curved academic wing, outdoor seating and both parking lots.
     for(const k of [-1,1]){
-     ribbon([[k*123,47],[k*108,68],[k*84,89],[k*55,97],[k*24,97]],4.4,.29,0xd5c5b0);
+     ribbon([[k*123,47],[k*108,68],[k*84,89],[k*55,97],[k*20,97]],4.4,.29,0xd5c5b0);
+     ribbon([[k*92,78],[k*92,98]],4.3,.285,0xd5c5b0);
+     ribbon([[k*93,67],[k*108,68]],4.3,.285,0xd5c5b0);
      countyRoad([[k*138,133],[k*138,146]],7,false);
-     porch(k*109,6.9,k<0?'LEARNING LAB':'RESEARCH',13,k*pi/2,0x334a5b,4.17);
+     porch(k*111.9,6.9,k<0?'LEARNING LAB':'RESEARCH',13,k*pi/2,0x334a5b,4.17);
      for(let i=0;i<9;i++){
       const t=pi*(.007+i*.119);
       const v=k*16.5*cos(t),u=38+16.5*sin(t);
@@ -22471,7 +23380,7 @@ function make(site,room=null){
      for(let i=1;i<=3;i++)withFinish(15,()=>arc(0,38,15.8+i*1.27,.126,.328,0,0xa48d70,k>0?-1.22:1.91,k>0?1.21:4.39))
     }
     ribbon([[-72,-59],[-58,-49],[-39,-22],[-33,4],[-25,17]],6,.267,0xcab9a2);
-    ribbon([[25,17],[43,-14],[68,-30],[95,-35],[105,-10]],5,.28,0xd5c7b0);
+    ribbon([[25,17],[43,-14],[53,-21],[75,-37]],5,.28,0xd5c7b0);
     // Tranquility Base and the public Space & Rocket Center are existing
     // landmarks north of the Huntsville reference, not an academy parcel.
     const avenue=[[-421,-467],[-293,-414],[-168,-331],[-42,-252],[108,-170],[236,-105],[374,-33],[539,43],[689,112]];
@@ -22479,7 +23388,7 @@ function make(site,room=null){
     ribbon(avenue,3,.26,0xc9b496,3,-8.5);
     countyRoad([[-192,-86],[-215,-135],[-224,-216],[-198,-290],[-161,-326]],8);
     countyRoad([[189,146],[228,121],[257,66],[264,16],[311,-64]],8);
-    ribbon([[95,-52],[145,-83],[200,-102],[241,-104]],4,.252,0xcab99b);
+    ribbon([[75,-39],[95,-52],[145,-83],[200,-102],[241,-104]],4,.252,0xcab99b);
     const divided=[[-466,-536],[-340,-534],[-200,-522],[0,-490],[193,-457],[367,-418],[516,-373],[676,-316]];
     for(const k of [-1,1]){
      ribbon(divided,15,.142,0xb4b0a3,3,13*k);
@@ -22587,7 +23496,7 @@ function make(site,room=null){
     neighbor(-144,-391,44,23,8,.47,0xc8ad91);
     neighbor(-304,444,79,31,8,1.71,0xc3b89d);
     parking(100,-377,181,44,.13);
-    parking(485,-250,123,64,.52);
+    parking(486,-255,123,61,.52);
     countyRoad([[-168,-331],[-110,-357],[-28,-365],[201,-340],[343,-317],[562,-235],[535,-113],[536,42]],7,false);
     shelterBelt([[-387,-425],[-297,-374],[-123,-276],[78,-165],[236,-93],[437,10],[576,77]],24,1.4,3.8);
     for(let i=0;i<4;i++)shelterBelt([[-356,-336+i*45],[-294,-168+i*52],[-258,57+i*64],[-351,315+i*32]],49,1.46,4.1);
@@ -22618,8 +23527,9 @@ function make(site,room=null){
     grove(-189,-197,202,-185,155,26,1.32);
     grove(179,-127,182,182,91,18,1.21);
     grove(-219,-178,-204,173,93,17,1.23);
-    parkway(-189,-89,-189,179);
+    parkway(-189,-114,-189,172);
     parkway(-189,137,146,137);
+    countyRoad([[126,122],[126,137]],7.5,false);
     parking(115,103,72,41);
     for(let i=-1;i<=1;i++){
      const x=i*53;
@@ -22631,32 +23541,39 @@ function make(site,room=null){
      }
      if(!i)continue;
      cloister(123*i,-47,116,28,2,pi/2,0xa95f46,8,4.26,true);
-     trail(85*i,-80,85*i,49,9);
+     trail(85*i,-80,85*i,29,9);
      grove(i*104,57,i*155,61,23,5);
      bed(i*61,8,21,8,132)
     }
     forecourt(0,13,104,46,17);
-    publicWay(-12,29,-12,125,7,19);
-    publicWay(12,29,12,125,7,14);
+    publicWay(-12,29,-12,126,7);
+    publicWay(12,29,12,126,7);
     for(let i=0;i<4;i++){
      bed(0,45+i*18,10.4,14,107);
      if(i===3)tree(0,45+i*18,1.17)
     }
-    trail(-150,127,78,127,8);
+    trail(-150,127,79,127,8);
+    trail(-150,127,-189,127,7);
     cluster(-28,21);cluster(27,18);
     withFinish(5,()=>disk(-99,89,52,30,.312,0,0x4b7383,-.196,0x4b7383,64));
     for(let j=0;j<64;j++){
      let a=tau*j/64;
-     tree(-99+59*cos(a),89+34*sin(a),.56+.72*rnd())
+     const t=.56+.72*rnd(),[px,py]=axis(-99,89,57*cos(a),34*sin(a),-.196,0);
+     if(py<120&&Math.abs(px+122)>4&&px<-47)tree(px,py,t)
     }
     for(let i=trees.length-1;i>=0;i--){
      const [x,y]=trees[i];
      if(y<61&&y>0&&x>-23&&x<24)trees.splice(i,1)
     }
-    for(let i=-35;i<36;i++){
-     const q=t=>[5.76*t,184+13.74*cos(t*.17)-t*.96];
-     withFinish(5,()=>link(...q(i),...q(i+1),18,0x436572,.146));
-     for(let k of [-1,1])grove(...q(i),...q(i+1),2,16,.87)
+    // One joined stream runs through the two spans. Retain the winding
+    // centreline and carry its ends into the wooded strips on each side.
+    const bend=t=>[5.76*t,184+13.74*cos(t*.17)-t*.96];
+    const creekBed=[[-580,393],[-455,351],[-326,318],[-267,279],[-232,248],
+     ...Array.from({length:37},(_,i)=>bend(-35+2*i)),[256,155],[383,133],[548,91],[668,55]];
+    channel(creekBed,18,.196,0x436572);
+    for(const k of [-1,1])for(let j=0;j<71;j++){
+     const [x,y]=bend(j-35);
+     grove(x,y+18*k,x+5.76,y+17*k,2,6,.87)
     }
     for(let k=-2;k<=2;k++)block(k*63,-141,56,31,2,0,brick,0xc8bba9);
     // Complete the workshop loading court and the north-facing rooflights.
@@ -22673,25 +23590,24 @@ function make(site,room=null){
     }
     countyRoad([[-189,-114],[-132,-114],[134,-114],[162,-103],[162,103],[146,117]],7.8);
     countyRoad([[-188,37],[-145,37],[-108,15],[-78,15]],7,false);
-    ribbon([[-131,86],[-117,43],[-85,26],[-54,22]],4.45,.288,0xcab69a);
+    ribbon([[-148,127],[-160,105],[-157,76],[-120,45],[-85,26],[-50,22]],4.45,.288,0xcab69a);
     ribbon([[115,83],[104,54],[85,33],[47,25]],5,.283,0xcab79c);
-    ribbon([[-147,-166],[-73,-166],[73,-166],[151,-166]],4,.281,0xbeb7ab);
+    ribbon([[-189,-112],[-180,-166],[-73,-166],[73,-166],[164,-166],[162,-103]],4,.281,0xbeb7ab);
     for(let i=-2;i<=2;i++){
      const x=i*63;
      porch(x,-125.6,'STUDIO '+(i+3),12,0,0x5e5042,3.72);
      trail(x,-120,x,-110,3.1);
-     for(let k of [-1,1])tree(x+18*k,-165,1.15)
+     for(let k of [-1,1])tree(x+18*k,-171,1.15)
     }
     for(const k of [-1,1]){
      airwalk(k*77,-68,k*109,-68,5.37,4.79);
      countyRoad([[k*84,35],[k*84,9],[k*74,0]],6,false);
      for(let j=0;j<6;j++)V.fixture(k*(37+j*8.23),31.74,4.71,.21);
-     ribbon([[k*27,24],[k*42,47],[k*45,95],[k*35,123]],3.72,.29,0xd4c5a6)
+     ribbon([[k*27,24],[k*36,47],[k*36,95],[k*34,127]],3.72,.29,0xd4c5a6)
     }
     // Wet meadow and riparian cuts follow the pale stream and tree lines.
-    const creek=[[-591,181],[-549,132],[-494,112],[-452,110],[-368,86],[-311,49],[-261,40],[-216,61],[-182,84],[-154,91]];
-    ribbon(creek,13,.125,0x73804c,2);
-    ribbon(creek,5.34,.17,0x3c6071,5);
+    const creek=[[-591,181],[-549,132],[-494,112],[-452,110],[-368,86],[-311,49],[-261,40],[-216,61],[-182,84],[-140,91]];
+    channel(creek,5.34,.207,0x3c6071);
     const corridor=[[-588,384],[-457,349],[-328,318],[-205,305],[-42,241],[44,214],[161,192],[236,169],[388,133],[551,88],[691,48]];
     shelterBelt(corridor,48,1.41,2.28);
     shelterBelt(creek.slice(0,-2),24,1.16,4.3);
@@ -22706,7 +23622,7 @@ function make(site,room=null){
     // A shared gravel greenway carries the workshop path over the creek.
     const trailhead=[[71,127],[71,198],[58,224],[-28,282],[-172,334],[-330,368],[-452,414],[-579,448]];
     ribbon(trailhead,5,.269,0xb6a17c,3);
-    const crossing=[[31,193],[81,180],[160,173],[232,164],[350,123],[474,89]];
+    const crossing=[[71,199],[111,191],[160,185],[238,178],[350,157],[474,126],[664,75]];
     ribbon(crossing,4,.247,0xc5b599,3);
     for(const [x,y] of [[71,168],[-189,224]]){
      volume(7,x,y,7,42,.24,.338,0x9a8d79);
@@ -22727,7 +23643,7 @@ function make(site,room=null){
       rod([a,y-21,1.64],[a,y+21,1.64],.071,ink)
      }
     }
-    ribbon([[-189,171],[-189,253],[-178,264],[-92,311]],5,.276,0xb9a88b);
+    ribbon([[-189,171],[-189,253],[-178,264],[-114,313]],5,.276,0xb9a88b);
     for(const [x,y] of [[-423,161],[-295,156],[54,174],[-466,-596]]){
      for(let i=0;i<29;i++)tree(x+22*sin(i*2.4)*rnd(),y+31*cos(i*2.4)*rnd(),.95+.61*rnd())
     }
@@ -22758,16 +23674,16 @@ function make(site,room=null){
      }
      cloister(k*112,-61,84,38,2,0,alloy,7,6.4);
      trail(55*k,-51,k*70,-51,11);
-     grove(k*156,-59,k*149,54,17,6);
+     grove(k*164,-59,k*159,29,17,4);
      porch(k*112,-42.51,k===1?'LABORATORIES':'STUDIOS',17);
-     publicWay(k*112,-31,k*112,52,8,12);
+     publicWay(k*112,-42,k*112,52,8,[36,45]);
      volume(4,k*81,-4,25,55,.241,0,0x636361);
      cluster(42*k,31,k*.24)
     }
     forecourt(0,18.63,120,78,17,0xafb3b1);
     for(let k of [-1,1])for(let i=0;i<3;i++)volume(9,k*(12+10*i),16,.148,59,.347,0,0xe6be47);
     for(let i=0;i<11;i++)volume(9,0,11+i*3,.23,1.6,.339,0,0xf4d77a);
-    publicWay(0,51,0,127,11,22);
+    publicWay(0,51,0,127,11);
     grove(-215,-129,175,-137,138,18,1.27);
     grove(-183,150,191,166,87,27,1.11);
     for(let i=0;i<4;i++){
@@ -22789,7 +23705,8 @@ function make(site,room=null){
     airwalk(54,-59,72,-59,5.28,5.11);
     for(const k of [-1,1]){
      ribbon([[k*48,49],[k*72,48],[k*99,45],[k*111,45]],5.78,.341,0xc3bdab);
-     ribbon([[k*112,46],[k*112,63],[k*69,63],[k*61,78],[k*61,104],[k*30,124]],4.25,.28,0xc3bda8);
+     ribbon([[k*112,46],[k*112,63],[k*63,63],[k*49,76],[k*49,104],[k*30,128]],4.25,.28,0xc3bda8);
+     trail(k*112,63,k*112,70,4.25);
      countyRoad([[k*133,106],[k*133,128]],7.93,false);
      countyRoad([[k*81,-29],[k*80,11],[k*94,36],[k*147,36],[k*168,73],[k*168,127]],6,false);
      for(let j=0;j<5;j++)V.fixture(k*68,-16.6+j*7.5,5.15,.26);
@@ -22826,10 +23743,10 @@ function make(site,room=null){
     const western=[[-624,-179],[-559,32],[-505,208],[-448,360],[-403,512]];
     const near=[[-408,-14],[-363,126],[-310,291],[-256,455],[-209,635]];
     countyRoad(western,7.63,true,true);countyRoad(near,7.5,true,true);
-    for(const path of [[[ -562,34],[-413,-9]],[[-487,248],[-317,202]],[[-444,367],[-312,311],[-176,333],[-67,336],[-32,422]],[[-399,519],[-107,446],[58,428],[136,455],[177,517],[204,589],[237,664]]])countyRoad(path,7.32);
+    for(const path of [[[-562,34],[-530,14],[-432,-21],[-414,-25],[-407,-12]],[[-487,248],[-317,202]],[[-444,367],[-312,311],[-176,339],[-67,346],[-32,422]],[[-399,519],[-107,446],[58,428],[136,455],[177,517],[204,589],[237,664]]])countyRoad(path,7.32);
     countyRoad([[-314,294],[-163,278],[-82,247],[-36,248],[21,425]],7.9);
     countyRoad([[-314,292],[-185,252],[-185,128]],8,true,true);
-    countyRoad([[216,128],[247,161],[213,226],[127,299],[22,388]],5.8,false);
+    countyRoad([[216,128],[258,161],[247,208],[213,226],[127,299],[6,381]],5.8,false);
     for(const [x,y,w,d,h] of [[-566,-397,93,36,9],[-545,-393,32,94,9],[-500,-411,69,16,7],[-453,14,95,26,7],[-444,119,92,24,7],[-410,207,79,18,7],[-381,275,92,16,6],[-288,574,64,24,7],[-110,314,44,29,6],[-103,223,32,28,6],[217,177,47,39,6]]){
      neighbor(x,y,w,d,h,-.287,0xb6a595,h>7?0xe5e4dc:0x696866);
      shelterBelt([[x-w*.46,y+d*.6+18],[x+w*.51,y+d*.6-2]],4,.85,11)
@@ -22846,9 +23763,9 @@ function make(site,room=null){
     neighbor(250.5,435,37,19.6,7.1,-.817,0xb09677,0x958888,true);
     parking(236,501,78,27,1.21);
     ribbon([[239,471],[260,449],[294,435],[338,427],[370,463],[374,502],[351,546],[326,571],[285,561],[259,520],[255,477],[239,471]],4.1,.277,0xd8ccb4);
-    ribbon([[266,495],[307,511],[329,479],[361,453]],3,.293,0xd8ccb4);
-    ribbon([[285,442],[308,510],[324,557],[326,571]],3.2,.297,0xcebfa8);
-    const displays=[[212,401,.31,.69],[301,411,.35,.44],[345,398,.71,.52],[375,427,1.39,.71],[396,463,1.27,.88],
+    ribbon([[256.8,492],[307,511],[329,479],[362,453]],3,.293,0xd8ccb4);
+    ribbon([[281,440],[307,511],[324,557],[326,571]],3.2,.297,0xcebfa8);
+    const displays=[[212,401,.31,.69],[301,411,.35,.44],[336,405,.71,.52],[362,431,1.39,.71],[386,468,1.27,.88],
      [389,503,2.3,.56],[378,532,2.56,.51],[353,565,2.49,.44],[333,589,2.43,.35],[303,588,2.68,1.14],
      [279,569,-.48,.38],[299,539,-.34,.42],[329,523,1.71,.36],[363,482,.4,.46],[299,462,.44,.58],[313,434,-.38,.36]];
     for(const [j,[x,y,a,s]] of displays.entries()){
@@ -22863,7 +23780,7 @@ function make(site,room=null){
      V.fixture(x+2.32,y,3.98,.279)
     }
     ribbon([[215,405],[221,425],[238,439],[259,448]],2.42,.254,0xc3b59f);
-    ribbon([[264,445],[283,423],[323,415],[352,411],[370,440],[388,458]],2.62,.249,0xc9bda9);
+    ribbon([[264,445],[283,423],[320,415],[344,414],[350,435],[386,460]],2.62,.249,0xc9bda9);
     for(let i=0;i<15;i++)tree(212+i*11.3,375+6*sin(i),.87+rnd()*.58);
     for(let j=1;j<22;j++)tree(109+3.52*j,239+j*11,.75+rnd()*.53)
    }
@@ -22871,8 +23788,8 @@ function make(site,room=null){
     // Lebanon. Paired light-manufacturing bars and a glazed innovation bridge.
     volume(2,12,-103,319,240,.168,0,0x7d944f);
     volume(2,-48,26,116,55,.171,0,lawn);
-    parkway(168,-220,168,142);parkway(-142,-216,153,-216);
-    parkway(114,3,171,3);
+    parkway(171,-220,171,119);parkway(-142,-216,171,-216);
+    parkway(119,3,171,3);
     for(let k of [-1,1]){
      const x=k*96;
      cloister(x,-85,174,40,k===1?4:3,pi/2,0xe8e4dc,15,4.34,true);
@@ -22881,9 +23798,9 @@ function make(site,room=null){
      }
      parkway(131*k,-215,131*k,-15);
      parking(150*k,-107,156,29,pi/2);
-     grove(k*55,-169,k*55,-43,21,4.8,.93);
+     grove(k*65,-162,k*65,-43,21,3.5,.93);
      grove(k*83,-201,k*5,-201,13,4);
-     trail(k*55,-179,k*55,-41,6);
+     trail(k*55,-179,k*55,-12,6);
      porch(x,-.03,k>0?'ADVANCED DESIGN':'ASSEMBLY LAB',18,0,0x345361)
     }
     forecourt(0,1,129,42,32,0xc8c7c0);
@@ -22909,7 +23826,7 @@ function make(site,room=null){
        rod([u*76,v,.32],span(u+s*.123,v),.594,0xcad2d4,7,8)
       }
      }
-     publicWay(16*k,-155,16*k,-22,6.2,25);
+     publicWay(16*k,-147,16*k,-18,6.2,[-94]);
      bed(50*k,-6,26,5.32,101);
      cluster(k*23,4,.43*k)
     }
@@ -22929,9 +23846,9 @@ function make(site,room=null){
     }
     panel(0,-37.13,.616,5.1,.71,'PHOTONICS');
     trail(-103,7,129,7,9,0xccbfb4,.303);
-    grove(-176,-188,-167,97,141,22,1.27);
+    grove(-201,-188,-182,58,141,11,1.27);
     grove(-98,39,-17,114,62,19,1.22);
-    publicWay(0,18,0,45,10,6,false);
+    publicWay(0,18,0,45,10,[],false);
     // LEAP lies in a grid of county roads with a wooded drainage channel
     // west of the site and a line of existing farm buildings to the east.
     const spine=[[137,-699],[173,-415],[197,-149],[225,103],[247,341],[282,693]];
@@ -22949,8 +23866,8 @@ function make(site,room=null){
      shelterBelt(rail.map(([x,y])=>[x+k*13,y]),7,1.2,5.8)
     }
     const drain=[[-288,-642],[-262,-463],[-312,-432],[-255,-297],[-182,-167],[-191,-54],[-161,24],[-85,138],[-36,241],[-3,438],[54,686]];
-    ribbon(drain,6.72,.164,0x55705f,5);
-    for(let k of [-1,1])shelterBelt(drain.map(([x,y])=>[x+13*k,y-4*k]),24,1.32,3.4);
+    channel(drain,6.72,.19,0x55705f);
+    for(let k of [-1,1])shelterBelt(drain.map(([x,y])=>[x+12*k,y-4*k]),12,1.32,3.4);
     shelterBelt([[-509,-672],[-423,-666],[-285,-690],[-52,-678]],52,1.48,2.79);
     shelterBelt([[-491,2],[-467,253],[-456,412],[-303,410]],16,1.07,6.4);
     shelterBelt([[301,392],[547,399],[709,406]],13,1.15,5.1);
@@ -22973,7 +23890,7 @@ function make(site,room=null){
     }
     ribbon([[-424,-472],[-404,-470],[-403,-418]],4.4,.216,0xb6a987);
     basin(83,144,36,28,.11);
-    ribbon([[116,144],[135,138],[156,119],[167,119]],3,.245,0xbeb8aa);
+    ribbon([[120,146],[135,138],[156,119],[171,119]],3,.245,0xbeb8aa);
     // Service bays, truck courts, and a small utilities yard behind the bars.
     for(const k of [-1,1]){
      for(let i=0;i<8;i++){
@@ -22986,7 +23903,7 @@ function make(site,room=null){
      for(let j=0;j<6;j++)volume(9,123*k,-153+8.21*j,9,.127,.215,0,0xe7d5a4);
      ribbon([[k*93,1],[k*93,12],[k*57,12],[k*33,25],[k*5,25]],5,.244,0xd3c9b9);
      ribbon([[k*16,-94],[k*66,-94],[k*77,-91]],4,.324,0xd8ceba);
-     ribbon([[k*58,-165],[k*59,-188],[k*75,-190],[k*92,-177]],4.3,.257,0xc8bfac);
+     ribbon([[k*55,-165],[k*59,-188],[k*75,-190],[k*92,-171]],4.3,.257,0xc8bfac);
      volume(7,k*116,-194,18,23,.26,4.44,0xb1b3a7);
      for(let j=-2;j<=2;j++)volume(9,k*116,-194+j*3.77,14,2.65,4.71,.46,0x676e70);
      for(let i=0;i<6;i++)V.fixture(k*63,-108+i*10.5,4.91,.261)
@@ -23010,13 +23927,14 @@ function make(site,room=null){
      volume(13,x,31.2,2.35,4.02,3.4,.13,0x42637a);
      for(let k of [-1,1])volume(7,x,31.2+1.88*k,2.48,.143,3.21,.19,ink)
     }
-    volume(3,47,31.2,19.11,6,.164,0,0xc7c0b8);
+    volume(3,47,31.2,19.11,6,.182,0,0xc7c0b8);
+    trail(47,22,47,48,3.7);
     for(let j=0;j<6;j++)V.cycle(40+j*2.73,31.2,.185,j%2?0x3b646b:0xb78744)
    }else if(id==='purdue'){
     // West Lafayette. Brick courtyards open south onto a long green mall.
     volume(2,9,14,346,344,.13,0,0x748c51);
     parkway(-181,166,198,166);parkway(-168,-153,-168,162);
-    parkway(165,-147,165,157);
+    parkway(165,-147,165,166);
     parking(112,124,82,47);parking(-117,124,69,43);
     function college(x,y,w,d,f,a){
      const o=atelier(x,y,a),z=f*4.11+.42;
@@ -23052,10 +23970,10 @@ function make(site,room=null){
     for(let k of [-1,1]){
      college(95*k,-62,114,28,3,pi/2);
      college(94*k,48,79,24,3,pi/2);
-     publicWay(k*42,-65,k*42,83,7.4,24,true,.317);
-     trail(k*134,-136,k*134,87,4);
-     trail(k*40,74,k*12,104,7);
-     grove(147*k,-133,145*k,106,30,7,1.05);
+     publicWay(k*42,-65,k*42,83,7.4,[-56,-42,43,48,75],true,.317);
+     trail(k*134,-144,k*134,105,4);
+     trail(k*40,74,k*2,114,7);
+     grove(147*k,-133,149*k,91,30,6,1.05);
      grove(2*k,-146,143*k,-146,26,7,1.22);
      for(let i=0;i<4;i++){
       const y=-15+i*24;
@@ -23064,7 +23982,7 @@ function make(site,room=null){
      }
     }
     forecourt(0,-50,77,41,23,0xd7c6a9);
-    publicWay(0,-36,0,159,9.72,35,false,.326);
+    publicWay(0,-36,0,166,9.72,[],false,.326);
     // Cut-stone portico, stepped bell chamber and a verdigris roof.
     volume(15,0,-72,31,8,.29,16.79,0xe3d6bb);
     volume(14,0,-67,23,.76,.57,12.84,0x35495c);
@@ -23136,12 +24054,12 @@ function make(site,room=null){
       for(let s of [-1,1])f.box(3.53*s,3.94,.42,.42,.235,3.92,0xe1d2b5);
       ribbon([[x,y],[k*63,y],[k*42,y+(y<0?7:0)]],5.72,.358,0xd5bd9e)
      }
-     ribbon([[k*22,-40],[k*42,-42],[k*63,-22],[k*64,68],[k*85,94],[k*96,103]],4.4,.251,0xcbb697);
+     ribbon([[k*22,-40],[k*42,-42],[k*63,-22],[k*64,68],[k*85,94],[k*96,104]],4.4,.251,0xcbb697);
      ribbon([[k*16,-34],[k*25,-9],[k*25,20],[k*13,36]],3.2,.242,0xcbb59a);
      ribbon([[k*65,5],[k*134,5],[k*165,6]],5,.31,0xc9b599);
      for(let j=0;j<7;j++){
       const y=-33+j*17.4;
-      tree(k*71,y,.9+.11*sin(j));
+      tree(k*71,j===4?27:y,.9+.11*sin(j));
       V.fixture(57*k,y,4.5,.239)
      }
      countyRoad([[k*112,143],[k*112,167]],7.2,false);
@@ -23160,9 +24078,9 @@ function make(site,room=null){
     countyRoad(southern,12,true,true);
     countyRoad(eastern,9.2,true,true);
     countyRoad([[-664,26],[-449,-29],[-261,-67],[-168,-67]],7.3);
-    countyRoad([[165,155],[206,202],[235,251]],8);
+    countyRoad([[165,155],[211,182],[235,251]],8);
     countyRoad([[-164,165],[-167,276],[-144,386]],8.5);
-    countyRoad([[167,-146],[181,-247],[185,-474],[198,-576],[367,-647]],8.3);
+    countyRoad([[167,-146],[181,-247],[185,-474],[259,-580],[367,-647]],8.3);
     ribbon(southern,3.62,.207,0xcabfa9,3,-11);
     shelterBelt(southern.map(([x,y])=>[x,y-18]),5,1.12,12.47);
     shelterBelt(western.map(([x,y])=>[x+17,y]),6,1.09,14.2);
@@ -23170,21 +24088,23 @@ function make(site,room=null){
     // The U-shaped building west of the field encloses a small court.
     const park=atelier(-329,40,-.205);
     neighbor(...park.xy(34,0),31,90,9,-.205,0x958878,0xe2e3df);
-    for(let k of [-1,1])neighbor(...park.xy(-21,k*32),79,24,9,-.205,0xae8b70,0xedeeeb);
+    for(let k of [-1,1])neighbor(...park.xy(-21,k*32),79,24,8.74,-.205,0xae8b70,0xedeeeb);
     ribbon([park.xy(-74,-53),park.xy(-72,55),park.xy(61,55),park.xy(63,-58),park.xy(-74,-53)],8,.203,0x6e706e,4);
-    parking(-294,-22,96,25,-.205);
-    ribbon([[-239,115],[-393,150],[-422,254],[-437,327]],38,.164,0x36576a,5);
-    basin(-399,289,46,61,.37);
+    parking(-311,-33,93,21,-.205);
+    pondOutline([[-248,99],[-299,111],[-370,127],[-400,136],[-417,164],
+     [-438,242],[-451,298],[-442,332],[-401,350],[-358,334],[-348,294],
+     [-354,246],[-378,229],[-397,224],[-381,168],[-351,159],[-276,142],
+     [-239,131],[-238,115]],.181,0x36576a,3.1);
     neighbor(-317,328,38,34,6,-.215,0xbfae8c,0xe9e8db);
     parking(-257,338,72,41,-.221);
-    countyRoad([[-335,392],[-352,320],[-203,281]],6,false);
+    countyRoad([[-335,406],[-346,307],[-205,270],[-178,269]],6,false);
     neighbor(206,-609,77,50,6,-.19,0xcaae86,0xb6af9d);
     neighbor(632,-201,81,37,6,1.33,0xb29d88,0xe5dac9);
-    countyRoad([[491,-234],[590,-262],[613,-223]],7,false);
+    countyRoad([[470,-234],[583,-263],[601,-220]],7,false);
     neighbor(351,420,113,53,10,1.01,0xbda692,0xe9e6de);
     volume(3,342,382,187,112,.088,0,0xc4baa6,1.02);
     parking(331,338,94,48,-.482);
-    countyRoad([[237,248],[289,359],[334,453]],7,false);
+    countyRoad([[237,248],[277,354],[316,458],[343,468]],7,false);
     neighbor(189,212,37,22,6,-.414,0x94775e,0x7d7a73);
     basin(222,606,72,51,-.71);basin(-352,562,34,95,-.286);
     // The aerial shows staggered white roofs and a wide court. The outer
@@ -23199,7 +24119,7 @@ function make(site,room=null){
     ribbon([[-177,479],[-135,470]],6,.175,0x666864,4);
     // Neighborhood streets south of the park and two recreation diamonds.
     for(let j=0;j<4;j++){
-     const x=-86+j*77;
+     const x=-53+j*66;
      const y=451-j*13;
      countyRoad([[x-16,y-34],[x,y+20],[x-26,y+172]],6.9,false);
      for(let i=0;i<8;i++){
@@ -23233,7 +24153,7 @@ function make(site,room=null){
     for(let k of [-1,1]){
      bed(12+48*k,23,21,4.47,142);
      cluster(12+31*k,18,k*.224);
-     publicWay(12+k*17,38,12+k*17,107,7.26,14);
+     publicWay(12+k*17,38,12+k*17,112,7.26,[68.44]);
      for(let i=0;i<5;i++){
       V.fixture(12+k*(25+i*8.59),37.7,5.03,.342)
      }
@@ -23249,11 +24169,11 @@ function make(site,room=null){
     }
     cloister(144,-2,91,38,3,pi/2,cream,15,5.26,true);
     cloister(11,-130,149,34,3,0,alloy,7);
-    hall(-64,-97,47,48,pi/2,t=>14+5.8*sin(t*pi),null,alloy);
+    hall(-64,-94,33,48,pi/2,t=>14+5.8*sin(t*pi),null,alloy);
     trail(13,-114,13,-71,14);
     trail(91,-21,132,-21,12);
     grove(189,144,-153,134,51,12,.92);
-    grove(-90,9,-109,128,28,6,.78);
+    grove(-86,9,-120,38,28,5,.78);
     grove(187,-52,186,-145,16,5);
     for(let i=-1;i<=1;i++)motorcar(51+i*7,32,.329,1.71,[0xece8dc,0x48576b,0x90979b][i+1],!i);
     // Make each independent aviation wing reachable from the court.
@@ -23279,7 +24199,7 @@ function make(site,room=null){
      rod([3.4,68.4+k*2.66,1.94],[20.6,68.4+k*2.66,1.94],.068,0xc3b696)
     }
     panel(145,46,.31,17,1.68,'FLIGHT LAB',0x314a5e);
-    ribbon([[144,49],[144,57],[170,57],[170,111]],4,.285,0xcebc9e);
+    ribbon([[137,43],[137,52],[179,52],[179,112]],4,.285,0xcebc9e);
     // Airport vicinity. The surrounding pavement, water, distribution
     // buildings and drainage strips follow the existing aerial, not a new
     // runway or commercial terminal proposed by the state.
@@ -23291,9 +24211,10 @@ function make(site,room=null){
     countyRoad([[-453,374],[-430,398],[-412,424]],5.4,false);
     const treeline=[[-604,334],[-516,190],[-378,-8],[-269,-222],[-145,-388],[-67,-518],[-23,-670]];
     for(let j=0;j<4;j++)shelterBelt(treeline.map(([x,y])=>[x-j*12,y-8*j]),39,1.41,3.88);
-    shelterBelt([[187,-530],[288,-492],[471,-516],[598,-450]],12,1.18,8.7);
+    shelterBelt([[187,-530],[288,-474],[471,-481],[598,-450]],12,1.18,8.7);
     // Detention basins and warehouses on the other side of the tree line.
-    basin(-509,-108,91,63,.51);
+    pondOutline([[-563,-131],[-521,-169],[-473,-160],[-433,-112],[-419,-75],
+     [-431,-46],[-472,-41],[-534,-61],[-572,-94]],.18,0x365869,3);
     basin(359,-557,119,54,.29);
     // The two warehouse roofs run north to south. Their western edges
     // leave the image, so retain the approximate depth on that side.
@@ -23362,7 +24283,7 @@ function make(site,room=null){
       let x=12+k*(42+j*6.4);
       V.fixture(x,-88,5.4,.245)
      }
-     ribbon([[12+k*19,-77],[12+k*71,-79],[12+k*78,-117]],4,.25,0xccb796)
+     ribbon([[12+k*5,-76],[12+k*71,-79],[12+k*78,-117],[12+k*69,-118]],4,.25,0xccb796)
     }
    }
    else if(id==='bridgeport'){
@@ -23397,11 +24318,11 @@ function make(site,room=null){
      const a=side*.139;
      cloister(side*86,-40,81,28,3,a,0xab7f58,19,5.22,true);
      place(side*112,22,88,22,11,side*1.531,0xbca386,0x6c584a);
-     trail(side*85,-26,side*81,79,7);
-     trail(side*99,27,side*29,27,9);
+     trail(side*85,-26,side*81,85,7);
+     ribbon([[side*103,27],[side*83,27],[side*82,7],[side*29,7]],7.2,.307,0xcabfb0);
      grove(side*97,-92,side*37,-93,29,11,1.3);
      grove(side*134,-56,side*143,66,31,17,1.32);
-     grove(side*119,66,side*57,73,14,9,1.14);
+     grove(side*120,75,side*57,76,14,4,1.14);
      // Planted stepped slopes frame the lower amphitheater.
      for(let j=0;j<5;j++){
       const x=side*(46+j*6.7);
@@ -23415,7 +24336,7 @@ function make(site,room=null){
     gardenSteps(0,52);
     for(let k of [-1,1]){
      cluster(23*k,7,k*.59);
-     publicWay(k*29,25,k*29,113,6.44,14,true);
+     publicWay(k*29,25,k*29,110,6.44,[27,106]);
      trail(k*29,107,0,130,8);
      grove(k*12,89,k*14,111,7,4,.93)
     }
@@ -23436,11 +24357,11 @@ function make(site,room=null){
     street([[0,139],[0,184],[-130,202],[-237,255],[-285,329],[-315,483],[-284,548],[2,540],[127,500],[217,432],[287,329],[315,233],[356,126]],8.37,false,true);
     for(const s of [-1,1]){
      street([[s*117,109],[s*117,139]],7.2);
-     path([[s*28,140],[s*28,171],[s*95,182]],4.8);
-     path([[s*47,-48],[s*34,-75],[s*34,-157],[s*96,-187]],4.61);
+     path([[s*28,140],[s*28,171],[s*95,182],[s*81,202],[s*73,203]],4.8);
+     path([[s*47,-48],[s*34,-75],[s*34,-141],[s*12,-141],[0,-141]],4.61);
      row([s*47,-101],[s*47,-174],7,1.05);
-     path([[s*132,63],[s*145,31],[s*230,31]],5.26);
-     path([[s*162,38],[s*161,-129],[s*111,-159]],4.11)
+     path([[s*124,57],[s*145,31],[s*230,31],[s*230,-17]],5.26);
+     path([[s*162,38],[s*161,-129],[s*111,-159],[s*59,-159]],4.11)
     }
     // Administration, technology support, classrooms, engineering and two
     // specialized research halls separated by a shared testing court.
@@ -23451,7 +24372,8 @@ function make(site,room=null){
      wing(x,y,w,d,n,y<-90?0:pi,name,0xb07e5a);
      path([[x,y+(y<-90?15:-16)],[x,-92]],4.7)
     }
-    path([[207,-92],[511,-92]],6.14);
+    path([[207,-92],[511,-92],[522,-87]],6.14);
+    path([[230,-17],[230,-92]],4.53);
     for(const s of [-1,1]){
      row([239,-92+s*13],[499,-92+s*13],19,1.06);
      row([-314,-18+19*s],[-183,-18+19*s],10,.92)
@@ -23622,7 +24544,7 @@ function make(site,room=null){
       for(let j=20;j<len-12;j+=31){
        for(let k of [-1,1]){
         const [x,y]=axis(...A,j,k*22,b,0);
-        if(homes.some(([u,v])=>Math.hypot(u-x,v-y)<20))continue;
+        if(homes.some(([u,v])=>Math.hypot(u-x,v-y)<20)||Math.hypot(x+496,y-1010)<13)continue;
         homes.push([x,y]);
         place(x,y,16,10,4.47,b,k<0?0xb28363:0xb0a797,0x665c4c);
         tree(...axis(...A,j+12,k*19,b,0).slice(0,2),1.12)
@@ -23662,7 +24584,7 @@ function make(site,room=null){
      street([[1218,-253],[1184,-313],[1179,-473],[1162,-500],[1148,-507]],7.38,false,true)
     }
     // Keep the surrounding development masses distinct from academy land.
-    for(const [x,y,w,d,f] of [[1206,462,148,74,3],[1455,509,92,48,1],[1495,539,91,47,1],[1428,888,113,87,3],[1475,877,83,93,2],[1652,544,113,58,2],[1605,645,81,29,3],[1595,693,91,49,3],[1623,873,89,41,2],[1367,695,57,58,3]]){
+    for(const [x,y,w,d,f] of [[1206,462,148,74,3],[1455,509,92,48,1],[1495,539,91,47,1],[1451,900,86,68,3],[1493,879,83,72,2],[1652,544,113,58,2],[1605,645,81,29,3],[1595,693,91,49,3],[1623,873,89,41,2],[1352,682,53,56,3]]){
      block(...mapPoint(x,y),w,d,f,angle,0xb99d7e,0xb8ada0)
     }
     for(let j=0;j<4;j++)for(let i=0;i<2;i++)block(...mapPoint(1400+j*37,621+i*42),71,41,3,angle,0xc19b72);
@@ -23684,8 +24606,8 @@ function make(site,room=null){
      [[1178,-409],[1524,-306],131,61],[[1358,956],[1555,718],119,37]
     ])B.grove(a,b,n,s,1.64);
     // Connect the enlarged grounds to the two access spines on the plan.
-    curve([[1,538],[168,617],[293,649],[416,654],mapPoint(1041,813)],8.45,0x686965,.246,1.47,4);
-    curve([[-515,476],[-445,668],[-363,699],mapPoint(803,778)],8.44,0x676665,.247,1.23,4);
+    curve([[1,540],[168,617],[293,649],[416,654],mapPoint(1041,813)],8.45,0x686965,.246,1.47,4);
+    curve([[-531,473],[-445,668],[-363,699],mapPoint(803,778)],8.44,0x676665,.247,1.23,4);
     curve([[511,66],[646,16],[721,-63],[907,-158],[1115,-233]],8.4,0x676665,.239,1.33,4);
     for(let i=trees.length-1;i>=0;i--){
      const [x,y]=trees[i];
@@ -23761,12 +24683,13 @@ function make(site,room=null){
     parkway(166,205,96,267);
     parking(-124,111,68,46);
     for(let k of [-1,1]){
-     cloister(k*112,-36,158,30,k>0?4:3,pi/2,0xddcdb0,15,4.3,true);
+     cloister(k*112,-44,137,30,k>0?4:3,pi/2,0xddcdb0,15,4.3,true);
      cloister(k*44,-114,78,28,3,0,0x996547,8,5.4);
-     trail(k*78,58,k*79,-108,9);
-     trail(k*104,41,k*35,41,12);
-     grove(k*142,-151,k*132,61,47,11);
-     grove(k*21,131,k*133,131,26,6,.86);
+     trail(k*85,55,k*88,-103,6.2);
+     trail(k*112,24,k*112,36,7);
+     trail(k*111,28,k*38,28,5.7);
+     grove(k*147,-146,k*140,16,47,6);
+     grove(k*21,131,k*(k<0?81:132),131,26,3,.86);
      const x=k*76;
      for(let j=0;j<8;j++){
       bed(x,-65+j*13,3.7,9.2,41);
@@ -23793,10 +24716,10 @@ function make(site,room=null){
      for(let i=0;i<31;i++)volume(19,k*(27.3+1.96*i),-22.44,.28,8.61,5.99,.28,timber)
     }
     forecourt(0,6,99,52,26,0xdac3a7);
-    parkway(-191,38,171,38);
+    parkway(-191,38,166,38);
     for(let j=-6;j<=6;j++)volume(9,j*.887,38,.432,8.12,.366,0,0xe1dccb);
     volume(2,0,85,141,76,.224,0,0x7d965b);
-    publicWay(0,48,0,138,8,16);
+    publicWay(0,39,0,144,8,[40,121]);
     withFinish(5,()=>disk(29,81,14.5,20,.266,0,0x426675));
     cluster(15,21);cluster(-21,20);
     for(let i=0;i<3;i++){
@@ -23895,7 +24818,7 @@ function make(site,room=null){
     row([721,-329],[726,-61],21,.91,10);
     // Preserve the farm drainage swale, the tree stand in the center field
     // and the surveyed divide at the northwest corner.
-    curve([[-120,-358],[-82,-271],[-17,-212],[12,-156]],19,0x8c8d51,.163,2.7,2);
+    curve([[-120,-358],[-82,-271],[-17,-212],[12,-156]],19,0x8c8d51,.173,2.7,2);
     S.grove([-89,-212],[-69,-128],29,19,1.2);
     for(const x of [-418,-755])row([x,-322],[x,26],25,.89,6);
     row([-752,34],[-432,34],25,.91,5);
@@ -23965,7 +24888,10 @@ function make(site,room=null){
     path([[0,151],[0,171],[65,204],[82,244]],5.36);
     street([[-124,125],[-124,146]],6.3);
     for(let t=0;t<36;t++)shrub(29+15.3*cos(t*tau/36),81+21.1*sin(t*tau/36),.25,1.63,.81,t%3);
-    curve([[45,38],[54,66],[51,99],[11,124]],3.4);
+    curve([[45,38],[54,66],[51,99],[0,124]],3.4);
+    path([[-112,44],[-112,68],[-112,89]],4.5);
+    path([[112,43],[112,126],[63,126],[53,101]],4.12);
+    path([[0,-82],[0,-64]],4.65);
     row([61,55],[62,112],6,.88);
     // Crossings outside the arcade stay clear of the original tree belt.
     for(let j=trees.length-1;j>=0;j--){
@@ -23982,11 +24908,13 @@ function make(site,room=null){
     crescent(0,2,111,25,2,pi*.93,pi*2.08,0xbf9874);
     arc(0,2,91,6,.262,0,0xcaba9d,pi*.98,pi*2.025);
     for(let i=0;i<40;i++){
-     let t=pi*(i/40+1.02);
+     let t=pi*(1.173+i/39*.654);
      grove(85*cos(t),85*sin(t),80*cos(t),80*sin(t),2,4,.71)
     }
     // Central rotunda and a faceted copper light scoop.
-    withFinish(14,()=>disk(0,-37,30,28,.23,12.7,0x496b79,0,0x798e96,72));
+    // The wall below follows the varying canopy height. Only the plinth
+    // is cylindrical, so a second flat cap cannot poke through the roof.
+    withFinish(15,()=>disk(0,-37,30,28,.11,.24,0x9c8a74,0,0x7e786d,72));
     const shell=(a,r)=>[35*r*cos(a),-37+35*r*sin(a),13.04+5.6*(1-r)+3.7*sin(3*a+.34)*r+1.42*cos(a)];
     for(let i=0;i<100;i++){
      const a=tau*i/100,b=tau*(i+1)/100,p=t=>[30*cos(t),-37+28*sin(t),.297];
@@ -24006,15 +24934,16 @@ function make(site,room=null){
     porch(0,-8.1,'HERITAGE COMMONS',17,0,0x623f32);
     forecourt(0,16,67,38,21,0xd2bda2);
     for(let k of [-1,1]){
-     hall(k*77,4,57,32,k*.396,t=>7.87+5.89*Math.abs(t-.36),null,0x9c684b,12,0x684e3c,24,true);
-     trail(k*68,11,k*34,36,7);
-     grove(k*118,33,k*65,70,16,7,.98);
+     hall(k*68,3,42,31,k*.396,t=>7.87+5.89*Math.abs(t-.36),null,0x9c684b,12,0x684e3c,24,true);
+     ribbon([[k*68,3],[k*64,15],[k*54,33],[k*32,33]],5.7,.283,0xcabfb0);
+     grove(k*116,38,k*75,40,16,3,.98);
      cluster(k*18,26,k*.6);
-     bed(43*k,42,7.6,26,148);
-     bed(70*k,54,27.6,6,93);
-     for(let j=0;j<3;j++)place(k*(64+28*j),67-4*j,24,16,7.89,k*.14,0xac8059,0x745441)
+     bed(43*k,48,7.6,16,93);
+     bed(70*k,49,27.6,6,93);
+     for(let j=0;j<3;j++)place(k*(64+28*j),67-4*j,24,16,7.89,-k*.14,0xac8059,0x745441);
+     ribbon([[k*61,30],[k*94,28],[k*109,23]],3.8,.281,0xcabfb0);
     }
-    publicWay(0,34,0,126,7.96,24);
+    publicWay(0,34,0,132,7.96,[99]);
     for(let j=0;j<5;j++){
      const p=[.54+j,1.99-j,3.17+j,1.71-j];
      for(let k of [-1,1])withFinish(15,()=>dome(k*(19+j*4.85),58+18*sin(p[j%4]),2.37,3,1.08+rnd(),0xb19a7d,j*.87,.17,9,4))
@@ -24161,7 +25090,8 @@ function make(site,room=null){
      local.path([[k*137,49],[k*136,80],[k*42,84],[k*4,99]],3.7);
      local.row([k*135,23],[k*147,-111],10,.96,5);
      local.row([k*131,145],[k*38,147],8,1.07,7);
-     local.path([[k*21,66],[k*41,77],[k*125,75]],3.19)
+     local.path([[0,69],[k*41,77],[k*125,75],[k*136,74]],3.19);
+     local.path([[k*136,75],[k*135,96]],3.41)
     }
     street([[-272,-406],[-82,-409],[35,-403]],7.54);
     wing(-118,-313,109,30,3,pi,'ACADEMICS',0x9d7051,true);
@@ -24225,10 +25155,10 @@ function make(site,room=null){
      cloister(k*83,-80,89,30,3,0,0xb77952,15,6,true);
      trail(k*91,25,k*91,67,8);
      trail(k*93,49,0,49,8);
-     publicWay(k*28,-23,k*28,77,6.26,13,true,.328);
-     trail(k*28,74,0,104,7);
-     grove(k*144,84,k*141,-109,38,19,.87);
-     grove(k*10,-125,k*133,-117,23,7,.89);
+     publicWay(k*28,-23,k*28,77,6.26,[0,49,75],true,.337);
+     trail(k*28,74,k*8,99,6.2);
+     grove(k*143,84,k*140,-109,38,6,.87);
+     grove(k*12,-127,k*133,-127,23,4,.89);
      cluster(k*57,46,.341*k)
     }
     forecourt(0,11,82,61,27,0xd6b794);
@@ -24243,7 +25173,7 @@ function make(site,room=null){
       for(let j=0;j<14;j++)shrub(k*(14.37+2.29*rnd())*sin(t+.18*rnd()),15.3*cos(t),.52,1.07,.66,j%4)
      }
     }
-    for(let k of [-1,1])publicWay(8*k,40,8*k,118,6.77,8,false);
+    for(let k of [-1,1])publicWay(8*k,40,8*k,125,6.77,[],false);
     for(let j=0;j<4;j++){
      bed(0,58+12.1*j,8.26,11.35,84,.25)
     }
@@ -24332,21 +25262,21 @@ function make(site,room=null){
     street([[154,125],[221,115],[239,115]]);
     street([[155,-134],[120,-158],[-52,-161],[-203,-160],[-356,-148]],7.18);
     street([[-216,125],[-206,42],[-207,-160]]);
-    street([[-95,125],[-95,154]]);street([[94,124],[94,198]]);
+    street([[-95,125],[-95,152]]);street([[94,124],[94,224]]);
     for(const s of [-1,1]){
      path([[s*81,49],[s*82,67],[s*84,72]],4.16);
      path([[s*32,44],[s*40,9],[s*43,-68],[s*82,-68]],4.41);
-     path([[s*39,-115],[s*39,-171],[s*53,-201]],3.69);
+     path([[s*39,-115],[s*39,-171],[s*53,-207],[s*56,-219]],3.69);
      path([[s*30,-116],[s*135,-116]],3.29);
-     path([[s*41,96],[s*49,96],[s*59,96]],3.19);
+     path([[s*8,105],[s*35,105],[s*49,96],[s*59,96]],3.19);
      street([[s*98,107],[s*98,125]],6.46);
      row([s*47,73],[s*48,115],4,.71);
      row([s*16,-178],[s*98,-177],6,.68)
     }
     for(let j=-2;j<=2;j++)path([[j*15.41,-82],[j*15.41,-115]],2.36);
     path([[-43,-115],[43,-115]],3.36);
-    path([[-140,-4],[-206,-3],[-254,-5]],4.73);
-    curve([[-142,55],[-173,32],[-187,-31],[-169,-128],[-145,-231],[-109,-279]],3.72);
+    path([[-127,-4],[-206,-3],[-273,-5]],4.73);
+    curve([[-128,54],[-173,32],[-187,-31],[-169,-128],[-145,-231],[-109,-279]],3.72);
     wing(-275,-98,106,22,3,0,'RESIDENCES',0xc19a73,true);
     wing(-275,14,106,22,3,pi,'',0xb47c59,true);
     wing(-72,-229,99,31,3,0,'ACADEMICS',0xc1aa8c);
@@ -24389,16 +25319,16 @@ function make(site,room=null){
     // Greenbelt vicinity. A compact forest research court. Existing buildings
     // in the regional reference area informed the scale and setbacks.
     volume(2,0,11,237,196,.161,0,0x738453);
-    parkway(-132,95,153,95);parkway(129,-132,129,91);
+    parkway(-132,95,153,95);parkway(119,-129,119,95);
     parking(67,74,84,28);
     parking(-72,72,79,33);
     for(let k of [-1,1]){
      cloister(77*k,-39,111,26,k===1?4:3,pi*.5,0xcfbf9f,15,5.19);
-     trail(79*k,21,79*k,55,6.57);
-     trail(77*k,41,11*k,41,6.3);
-     grove(k*117,-87,k*113,51,31,9,1.08);
-     trail(55*k,-63,55*k,31,6);
-     grove(59*k,4,57*k,-70,12,2,1);
+     trail(79*k,16,79*k,61,6.57);
+     trail(79*k,41,k,41,6.3);
+     grove(k*106,-87,k*104,51,31,6,1.08);
+     trail(55*k,-63,55*k,41,6);
+     grove(60.5*k,4,60.5*k,-70,12,.98,.85);
      cluster(24*k,17,k*.45)
     }
     cloister(1,-84,102,26,3,0,0xb48462,8);
@@ -24421,7 +25351,7 @@ function make(site,room=null){
     signage('EARTH SCIENCE',0,-10.089,25.52,21.13,1.81,0,0x20394a);
     porch(0,-17.08,'RESEARCH GALLERY',21,0,ink,5.11);
     forecourt(0,17,80,47,24,0xd6c7b2);
-    publicWay(0,39,0,92,7.88,14,true,.322);
+    publicWay(0,39,0,95,7.88,[41],true,.322);
     // Spherical Earth exhibit suspended in a tilted equatorial ring.
     for(let i=0;i<2;i++){
      const x=i?21:-20,y=i?19.4:8.2;
@@ -24491,8 +25421,9 @@ function make(site,room=null){
     green(412,101,478,158,-.41,.1);
     green(-583,-232,249,269,-.04,.102);
     // Pond and the wooded open land beyond the west side.
-    const waterline=[[-713,-393],[-690,-349],[-677,-280],[-660,-193],[-630,-139]];
-    campusPath(waterline,61,0x50797c,.137,4.63,0x748344);
+    pondOutline([[-738,-385],[-721,-333],[-702,-225],[-679,-167],[-649,-131],
+     [-620,-138],[-616,-159],[-643,-215],[-655,-301],[-676,-361],[-695,-396],
+     [-724,-403]],.152,0x50797c,4.63);
     route([[-676,-422],[-643,-323],[-629,-236],[-594,-156]],2.67,.207);
     way([[-698,-99],[-593,-147],[-493,-213],[-390,-336],[-291,-441],[-208,-500],[-76,-488],[105,-499],[243,-514],[435,-543],[570,-499],[661,-433]],8.2);
     way([[-718,-97],[-657,28],[-586,155],[-524,228],[-395,281],[-256,293],[-126,278],[-55,281],[-55,396],[-64,557]],8.2,.217);
@@ -24505,14 +25436,14 @@ function make(site,room=null){
     way([[-523,230],[-511,344],[-492,480],[-435,652]],6.8,.214);
     way([[-273,295],[-208,287],[-116,276],[-15,275],[55,285]],6.5,.216);
     way([[-400,-316],[-315,-214],[-156,-135],[-83,-113],[27,-117],[130,-130],[248,-221],[359,-338],[533,-432],[615,-467]],8.1,.229);
-    way([[-285,-448],[-140,-383],[-64,-300],[-49,-251],[-77,-218]],7.4,.231);
-    way([[-80,-114],[-98,-148],[-125,-188],[-190,-291]],7,.225);
+    way([[-285,-448],[-140,-383],[-72,-298],[-70,-255],[-77,-218]],7.4,.231);
+    way([[-80,-114],[-98,-148],[-125,-188],[-147,-240]],7,.225);
     way([[111,-491],[18,-397],[3,-322],[41,-246],[103,-156],[115,-127],[194,-61],[223,11]],7.4,.235);
     way([[91,-481],[116,-461],[160,-462],[304,-404],[342,-317]],6.8,.239);
-    way([[127,-13],[178,18],[222,19],[321,-5],[403,-24],[480,-85],[535,-117]],7.9,.221);
+    way([[119,34],[154,30],[181,22],[222,19],[305,-3],[327,-18],[333,-71],[354,-101],[431,-107],[480,-85],[535,-117]],7.9,.221);
     way([[230,14],[260,101],[288,161],[322,289]],8.3,.224);
-    way([[364,-340],[416,-241],[430,-137],[453,-68],[509,78],[578,166]],7.3,.215);
-    way([[151,96],[216,76],[309,59],[365,42],[453,-58]],6.71,.227);
+    way([[364,-340],[416,-241],[430,-137],[453,-68],[483,79],[498,133],[537,190],[553,218]],7.3,.215);
+    way([[151,96],[216,76],[279,66],[291,28],[312,-6]],6.71,.227);
     way([[264,-240],[335,-192],[342,-119],[345,-63],[348,-22]],6.91,.226);
     for(const [r,z,h,c,m] of [[20.4,.239,0,0xd1c7ae,3],[18.1,.247,0,0x555860,4],[11.27,.253,.17,0xbdb39f,15],[10.9,.433,0,0x778f4a,2]])
      withFinish(m,()=>disk(226,19,r,r,z,h,c,0,c,60));
@@ -24629,7 +25560,7 @@ function make(site,room=null){
     // Frame the existing woodland belts and stagger the street trees.
     for(const [x,y,u,v,n,b,h] of [
      [-676,-435,-286,-595,373,67,1.68],[-290,-572,172,-608,286,55,1.54],[-287,-497,-35,-519,146,17,1.56],
-     [-673,-187,-431,-406,175,31,1.44],[-608,-309,-432,-460,132,49,1.46],[-719,84,-571,345,145,26,1.57],
+     [-674,-162,-408,-397,175,18,1.44],[-608,-309,-432,-460,132,49,1.46],[-719,84,-571,345,145,26,1.57],
      [-655,217,-516,628,226,59,1.62],[-459,555,-213,519,162,63,1.52],[-228,474,-98,450,114,41,1.43],
      [-35,472,91,439,118,45,1.44],[130,469,437,352,285,58,1.51],[366,424,650,239,278,42,1.66],
      [666,221,692,-293,225,39,1.64],[665,-398,391,-633,174,56,1.59],[365,-447,265,-553,82,17,1.42],
@@ -24638,14 +25569,14 @@ function make(site,room=null){
      [-560,-111,-516,-37,54,24,1.42],[-481,-26,-461,114,44,19,1.37],[-404,-48,-291,-23,35,16,1.3],
      [-213,-123,-147,-54,86,29,1.38],[-201,32,-173,152,50,15,1.35],
      [-140,-101,-138,51,63,9,1.32],[-124,-103,57,-108,52,9,1.33],
-     [99,-100,109,89,43,9,1.27],[-90,105,-3,105,22,4,1.11],[24,109,103,102,20,4,1.19],
+     [99,-100,108,89,43,5,1.12],[-90,105,-3,105,22,4,1.11],[24,109,103,102,20,4,1.19],
      [-328,249,-181,210,29,11,1.16],[123,397,208,369,24,8,1.22],[162,206,189,291,14,6,1.22],
      [416,72,459,54,16,9,1.46],[446,268,533,166,39,16,1.28],[377,-299,439,-205,39,13,1.27]
     ])grove(x,y,u,v,n,b,h);
     for(const k of [-1,1]){
      const a=mainPost(0,0);
      a.walk(48*k,-27,4.61,97,.279);
-     a.walk(43*k,12,9.37,4.61,.312);
+     a.walk(43*k,12,9.37,4.61,.325);
      if(k>0)a.walk(0,-59,106,4.51,.275);
      for(let i=0;i<6;i++){
       const y=-69+16*i;
@@ -24680,21 +25611,21 @@ function make(site,room=null){
     // car parks to the perimeter roads without crossing the teaching court.
     for(const nodes of [
      [[-665,12],[-613,29],[-578,36]],[[-575,48],[-536,75],[-478,83],[-448,115],[-443,147]],
-     [[-343,-114],[-377,-79],[-395,-54],[-399,17],[-394,40]],[[-178,-364],[-225,-380],[-252,-401],[-284,-391]],
+     [[-343,-114],[-377,-79],[-395,-54],[-399,17],[-399,34]],[[-178,-364],[-225,-380],[-252,-401],[-284,-391]],
      [[-80,-121],[-85,-167],[-85,-208]],[[29,-271],[50,-296],[57,-311]],[[2,-320],[30,-315],[51,-313]],
      [[186,-195],[208,-191],[209,-159]],[[341,-152],[312,-159],[295,-171]],
      [[497,-418],[511,-391],[539,-377]],[[462,-398],[480,-381],[492,-365]],
      [[571,-271],[557,-245],[532,-216],[489,-184],[422,-173]],
      [[286,166],[324,178],[333,201],[353,209]],[[321,285],[332,267],[356,258]],
-     [[200,84],[204,102],[206,116]],[[161,1],[146,24],[152,61]],[[95,187],[165,209],[219,199],[264,180]],
+     [[200,84],[204,102],[206,116]],[[167,25],[146,24],[152,61]],[[95,187],[165,209],[219,199],[264,180]],
      [[-50,186],[-70,203],[-79,224]],[[-142,281],[-159,298],[-149,326]],
      [[-491,452],[-531,450],[-546,438]],[[-361,282],[-361,359],[-374,414]],
      [[-258,302],[-221,322],[-208,411],[-298,453]],[[254,69],[289,31],[316,-3]],
-     [[75,298],[125,279],[167,259],[177,232]],[[208,-192],[163,-242],[109,-309],[103,-350]]
+     [[75,298],[125,279],[167,259],[177,232]],[[208,-192],[168,-212],[97,-252],[77,-288],[95,-310]]
     ])way(nodes,5.71,.232);
     for(const nodes of [
-     [[134,-275],[165,-253],[202,-266],[235,-292],[271,-320],[283,-353]],
-     [[194,-305],[208,-279],[224,-259]],[[123,-365],[148,-380],[184,-370],[219,-383],[236,-395]],
+     [[101,-250],[165,-253],[202,-266],[235,-292],[271,-320],[283,-353]],
+     [[194,-305],[208,-279],[224,-259],[219,-222],[208,-192]],[[123,-365],[148,-380],[184,-370],[219,-383],[236,-395]],
      [[153,-343],[134,-354],[117,-349]],[[38,284],[-25,307],[-47,353],[28,347],[90,335]],
      [[-213,282],[-237,333],[-316,351]],[[278,-9],[261,-41],[235,-96],[210,-133]],
      [[394,-27],[409,-43],[422,-101],[417,-147],[391,-164],[352,-154]],
@@ -24853,6 +25784,7 @@ function make(site,room=null){
  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  geometry.setAttribute('pigment',new T.Float32BufferAttribute(colors,3));
  geometry.setAttribute('surface',new T.Float32BufferAttribute(surfaces,1));
+ if(!room)fitPlanting(geometry,trees,gardens,panes);
  const model=buildObject(site,geometry,trees,{gardens,signs,marks,panes});
  if(addCampusLights)addCampusLights(model);
  return room?setupRoom(model,room,panels,site):model
