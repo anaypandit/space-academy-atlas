@@ -1,6 +1,6 @@
 import {imageViewer} from './gallery.js?v=9';
 import {walkthrough,readLocation} from './visit.js?v=11';
-import {attachGestures,compassControls} from './gestures.js?v=11';
+import {attachGestures,compassControls} from './gestures.js?v=12';
 import {modelLayer} from './models.js?v=9';
 import {descriptions} from './description.js?v=9';
 import {matchPhoto,views as stopsBySite} from './viewpoints.js?v=9';

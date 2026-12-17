@@ -52,7 +52,6 @@ kbd{font:500 .82rem/1.45 Inter,system-ui,sans-serif;display:inline-block;min-wid
 .examining:not(.original) #shade:before{opacity:var(--air,0);background:linear-gradient(#e8e5dfdd,#e6e2db60 6%,#ffebe520 14%,transparent 29%)}
 .golden.examining:not(.original) #shade:after{opacity:var(--glare,0);background:radial-gradient(ellipse 55% 45% at var(--az,65%) -10%,#ffedd9e6,#ffe3bc63 25%,#ffd5aa17 58%,transparent 100%)}
 .golden.examining:not(.original) #shade:before{background:linear-gradient(#f4e1cfda,#ffd9ba5c 7%,#fce8d11d 19%,transparent 27%)}
-#pivot{position:absolute;z-index:2;pointer-events:none;width:18px;height:18px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);background:#417de36b;box-shadow:0 0 0 1px #07213950,0 1px 9px #0006,0 0 0 7px #326ce849}
 .inspecting canvas{cursor:grabbing!important}
 #map .maplibregl-ctrl-bottom-left{left:var(--offset);bottom:12px;transition:left .3s var(--ease);z-index:1}
 #map .maplibregl-ctrl-scale{margin:0;font:500 .77rem/1.45 Inter,sans-serif;color:white;padding:2px 7px 1px;background:#08142566;border:1px solid #ffffffb3;border-top:0;border-radius:0 0 3px 3px;text-align:center;text-shadow:0 1px 4px #08122b}
