@@ -5,8 +5,8 @@ global.maplibregl=createRequire(import.meta.url)('../dist/maplibre.js');
 const M=maplibregl.MercatorCoordinate;
 global.window=new EventTarget();
 global.document={createElement:()=>({style:{}})};
-const s=new EventTarget();
-Object.assign(s,{appendChild(el){this.pivot=el},getBoundingClientRect:()=>({width:960,height:0,left:330,top:0}),classList:{add(){},remove(){}},closest(){return false}});
+const s=new EventTarget(),classes=new Set();
+Object.assign(s,{appendChild(){assert.fail('Orbiting must not add a marker to the map')},getBoundingClientRect:()=>({width:960,height:0,left:330,top:0}),classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)},closest(){return false}});
 let raf=0,frame,actions=[];
 global.requestAnimationFrame=fn=>{frame=fn;return ++raf};
 global.cancelAnimationFrame=()=>{frame=null};
@@ -24,18 +24,18 @@ assert.equal(press({metaKey:true,pointerType:'touch'}),false);
 assert.equal(press(),true);
 end(850,250);assert.deepEqual(actions.pop(),{around:[-95.098,29.565],zoom:17,duration:325});
 press();move(950,210,5);assert.equal(frame,null);move(950,210);frame();
-assert.equal(s.pivot.hidden,false);
+assert.equal(classes.has('inspecting'),true);
 let turn=actions.pop();assert.equal(turn.pitch,66);assert.ok(Math.abs(turn.bearing-50)<1e-6);
 move(950,45);frame();assert.equal(actions.pop().pitch,71.5);
 move(950,65);end(950,65);assert.equal(actions.pop().pitch,67);
-assert.equal(s.pivot.hidden,true);assert.equal(actions.length,0);
+assert.equal(classes.has('inspecting'),false);assert.equal(actions.length,0);
 press({ctrlKey:true});move(850,640);end(850,640);
 assert.equal(actions.pop().pitch,0);
 press();move(850,390);send(window,'keydown',0,0,{key:'Escape'});end(850,390);
 assert.equal(actions.length,0);assert.equal(frame,null);
 press();move(852,250);end(852,250);assert.equal(actions.length,0);
 press();move(860,264);send(s,'lostpointercapture',860,264);end(860,264);
-assert.equal(actions.length,0);assert.equal(s.pivot.hidden,true);
+assert.equal(actions.length,0);assert.equal(classes.has('inspecting'),false);
 press();end(930,250);assert.ok(Math.abs(actions.pop().bearing-44.2)<1e-6);
 detach();
 // Verify projection of a fixed point against an independent perspective camera.
@@ -127,7 +127,7 @@ const peak=actions.pop().pitch;
 assert.ok(peak>57&&peak<71.5);
 move(810,-95);end(810,-95);
 assert.ok(Math.abs(actions.pop().pitch-(peak-2.25))<1e-8);
-assert.equal(s.pivot.hidden,true);
+assert.equal(classes.has('inspecting'),false);
 // A stale mesh pick from a cancelled fly-to must not move the camera on grab.
 // Generate a point from the current camera to verify valid roof hits still work.
 const current={...map,getCenter:()=>[-95.098,29.565],getZoom:()=>17,getPitch:()=>68};
@@ -177,9 +177,9 @@ send(s,'pointerdown',426,240,{metaKey:true});end(426,240);
 assert.deepEqual(actions.pop(),{around:[96,240],zoom:17,duration:325});
 // The native wheel event stays unmodified and enabled for trackpads too.
 map.unproject=current.unproject;
-press();move(880,250);assert.equal(s.pivot.hidden,false);
+press();move(880,250);assert.equal(classes.has('inspecting'),true);
 assert.equal(send(s,'wheel',426,1,{deltaY:-100}),false);
-assert.equal(s.pivot.hidden,true);assert.equal(frame,null);
+assert.equal(classes.has('inspecting'),false);assert.equal(frame,null);
 send(s,'wheel',426,2,{deltaY:-.83,ctrlKey:true});
 send(s,'wheel',426,250,{deltaY:.73});
 send(s,'wheel',426,260,{deltaY:1.47});
@@ -190,11 +190,12 @@ assert.equal(send(s,'dblclick',426,1),true);
 assert.deepEqual(actions.pop(),{zoom:17,duration:300});
 assert.equal(send(s,'dblclick',426,250),false);
 // Changing the sidebar or phone sheet does not resize the canvas. Horizon
-// checks, the pivot marker and click shortcuts must all follow new padding.
+// checks, the orbit anchor and click shortcuts must all follow new padding.
 let padding={left:354,bottom:72};
 map.getPadding=()=>padding;
 send(s,'pointerdown',426,1,{button:2});move(441,7);
-assert.equal(s.pivot.style.left,'657px');assert.equal(s.pivot.style.top,'289px');
+const padded=makeOrbit(map,96,1,960,650);
+assert.deepEqual([padded.x,padded.y],[657,289]);
 send(window,'pointerup',441,7,{button:2});
 assert.ok(actions.pop().pitch<71.5);
 map.unproject=point=>point;

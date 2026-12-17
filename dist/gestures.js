@@ -77,13 +77,11 @@ export function makeOrbit(map,x,y,width,height,pick){
 
 export function attachGestures(map,interrupt,pick){
  const surface=map.getCanvasContainer();
- const pivot=document.createElement('div');
- pivot.id='pivot';pivot.hidden=true;surface.appendChild(pivot);
  let grab=null,frame=0,blockClick=false;
  function release(){
   const id=grab?.id;grab=null;
   cancelAnimationFrame(frame);frame=0;
-  pivot.hidden=true;surface.classList.remove('inspecting');
+  surface.classList.remove('inspecting');
   if(id!=null&&surface.hasPointerCapture?.(id))surface.releasePointerCapture(id);
   window.removeEventListener('pointermove',move,true);
   window.removeEventListener('pointerup',end,true);
@@ -107,7 +105,6 @@ export function attachGestures(map,interrupt,pick){
    if(dist<3)return;
    g.orbit=makeOrbit(map,g.px,g.py,g.width,g.height,pick);
    g.bearing=g.orbit.bearing;g.pitch=g.orbit.pitch;
-   pivot.style.left=g.orbit.x+'px';pivot.style.top=g.orbit.y+'px';pivot.hidden=false;
   }
   // Work incrementally so reversing direction at a pitch limit has no dead travel.
   const dx=e.clientX-g.prevX,dy=e.clientY-g.prevY;
