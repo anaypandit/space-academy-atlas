@@ -556,7 +556,7 @@ function select(s,fast=false,historyUpdate=true,close=s?.id==='tx'){
  const step=++selection;
  if(campus.site&&campus.site!==s)campus.set(null);
  showLight();body.classList.toggle('golden',golden);
- toggle(s.rendered);setAerial(s);manuallyMoved=false;
+ toggle(true);setAerial(s);manuallyMoved=false;
  // Paint the selected site first. Build the large meshes only if this
  // location is still active and the published/illustrative view is visible.
  const enter=()=>{
@@ -565,7 +565,7 @@ function select(s,fast=false,historyUpdate=true,close=s?.id==='tx'){
   if(!manuallyMoved&&!rotating)fitSite(s,fast,true);
   position()
  };
- if(fast||!s.rendered)enter();
+ if(fast)enter();
  else requestAnimationFrame(()=>setTimeout(enter,0))
 }
 function setAerial(s){
