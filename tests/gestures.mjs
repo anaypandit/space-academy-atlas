@@ -25,7 +25,7 @@ assert.equal(press(),true);
 end(850,250);assert.deepEqual(actions.pop(),{around:[-95.098,29.565],zoom:17,duration:325});
 press();move(950,210,5);assert.equal(frame,null);move(950,210);frame();
 assert.equal(s.pivot.hidden,false);
-let turn=actions.pop();assert.equal(turn.pitch,66);assert.ok(Math.abs(turn.bearing+8)<1e-6);
+let turn=actions.pop();assert.equal(turn.pitch,66);assert.ok(Math.abs(turn.bearing-50)<1e-6);
 move(950,45);frame();assert.equal(actions.pop().pitch,71.5);
 move(950,65);end(950,65);assert.equal(actions.pop().pitch,67);
 assert.equal(s.pivot.hidden,true);assert.equal(actions.length,0);
@@ -36,7 +36,7 @@ assert.equal(actions.length,0);assert.equal(frame,null);
 press();move(852,250);end(852,250);assert.equal(actions.length,0);
 press();move(860,264);send(s,'lostpointercapture',860,264);end(860,264);
 assert.equal(actions.length,0);assert.equal(s.pivot.hidden,true);
-press();end(930,250);assert.ok(Math.abs(actions.pop().bearing+2.2)<1e-6);
+press();end(930,250);assert.ok(Math.abs(actions.pop().bearing-44.2)<1e-6);
 detach();
 // Verify projection of a fixed point against an independent perspective camera.
 const f=325/Math.tan(map.getVerticalFieldOfView()*Math.PI/360);
@@ -155,14 +155,15 @@ for(const [padding,cx,cy] of [[{},480,325],[{left:362},661,325],[{bottom:289},48
 // Command-drag, right-drag, and middle-drag have the same sense above and
 // below the centre, even if the browser only delivers a final pointerup.
 map.getZoom=()=>16;map.getPitch=()=>57;
-for(const y of [150,510])for(const dx of [-58,58]){
+for(const y of [150,510])for(const dx of [-58,58])for(const dy of [-38,38]){
  const drag=opts=>{
   assert.equal(send(s,'pointerdown',810,y,opts),true);
-  assert.equal(send(window,'pointerup',810+dx,y-38,opts),true);
+  assert.equal(send(window,'pointerup',810+dx,y+dy,opts),true);
   return actions.pop()
  };
  const cmd=drag({metaKey:true});
- assert.ok(Math.abs(cmd.bearing-(21-.29*dx))<1e-9&&cmd.pitch>57);
+ assert.ok(Math.abs(cmd.bearing-(21+.29*dx))<1e-9);
+ assert.ok(Math.abs(cmd.pitch-(57-.225*dy))<1e-9);
  for(const opts of [{ctrlKey:true},{button:1},{button:2}])assert.deepEqual(drag(opts),cmd);
 }
 const reconfigured=[];
