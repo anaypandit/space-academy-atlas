@@ -113,7 +113,8 @@ export function attachGestures(map,interrupt,pick){
   const dx=e.clientX-g.prevX,dy=e.clientY-g.prevY;
   g.prevX=e.clientX;g.prevY=e.clientY;
   if(!dx&&!dy)return;
-  g.bearing-=dx*.29;
+  // Drag right to turn the camera right, and up to look toward the horizon.
+  g.bearing+=dx*.29;
   g.pitch=clamp(g.pitch-dy*.225,0,g.orbit.limit);
   if(!frame)frame=requestAnimationFrame(render)
  }

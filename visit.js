@@ -298,8 +298,9 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
   e.preventDefault();pan.focus({preventScroll:true});pan.setPointerCapture(e.pointerId);
   for(const p of pointers.values())p.dragged=true;
   gesture=null;
+  const modifier=e.button===0&&(e.metaKey||e.ctrlKey);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,
-   dragged:pointers.size>0,modifier:e.button===0&&(e.metaKey||e.ctrlKey)});
+   dragged:pointers.size>0,modifier,look:e.button===2||modifier});
   if(pointers.size===2){
    const [a,b]=pointers.values();
    gesture={y:(a.y+b.y)/2,gap:pinch(),type:null,fov:walk.fov,planZoom:walk.planZoom}
@@ -324,8 +325,9 @@ export function walkthrough({campus,map,site,reset,toggleLight,showLight,stop,ic
    return
   }
   if(walk.plan?.width){panPlan(-dx,-dy);return}
-  const speed=walk.fov*d/Math.max(400,pan.clientWidth)*1.12;
-  walk.yaw-=dx*speed;walk.pitch=clamp(walk.pitch+dy*speed,-Math.PI/2,1.51);
+  // Modified drags aim the camera. Plain drags and touch move the scene.
+  const speed=walk.fov*d/Math.max(400,pan.clientWidth)*1.12*(p.look?1:-1);
+  walk.yaw+=dx*speed;walk.pitch=clamp(walk.pitch-dy*speed,-Math.PI/2,1.51);
   redraw()
  };
  pan.onpointerup=e=>{
